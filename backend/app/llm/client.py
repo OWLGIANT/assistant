@@ -158,9 +158,9 @@ class LLMClient:
                 if not line.startswith("data: "):
                     continue
                 data_line = line[6:].strip()
-                text, deltas = openai.parse_stream_chunk(data_line)
-                if text:
-                    yield LLMStreamEvent(text=text)
+                text, deltas, usage, model = openai.parse_stream_chunk(data_line)
+                if text or usage is not None or model:
+                    yield LLMStreamEvent(text=text, usage=usage, model=model)
                 for d in deltas:
                     slot = builders.setdefault(d.index, ["", "", ""])
                     if d.id:

@@ -8,9 +8,11 @@
 字段名不得随意增改,前端按此契约解析。
 """
 
+from datetime import datetime  # 标准库:历史会话与消息时间
 from enum import Enum  # 标准库:枚举——约束 SSE 事件名,防止手写字符串拼错
+from typing import Literal  # 标准库:历史消息角色
 
-from pydantic import BaseModel, Field  # 外部(pydantic):模型基类与字段约束
+from pydantic import BaseModel, ConfigDict, Field  # 外部(pydantic):模型基类与字段约束
 
 from .question import ChatQuestion  # 内部:结构化提问契约
 
@@ -27,6 +29,15 @@ class ChatStreamEventName(str, Enum):
     RUN_ERROR           = "RunError"            # 流式下的统一错误事件
 
 
+class ChatRunStatus(str, Enum):
+    """一次 Agent 运行的持久化状态。"""
+
+    RUNNING       = "running"        # 正在调用模型或执行工具
+    WAITING_INPUT = "waiting_input"  # 已提出结构化问题，等待用户作答
+    COMPLETED     = "completed"      # 已生成最终回答
+    ERROR         = "error"          # 运行失败
+
+
 # ---------- 请求结构体 ----------
 
 class ChatRunRequest(BaseModel):
@@ -37,7 +48,46 @@ class ChatRunRequest(BaseModel):
 
     message:    str = Field(min_length=1)  # Message   用户消息内容(空 → 422)
     session_id: str = ""                   # SessionID 会话 ID(空串=新会话,由后端生成)
+    user_id:    str = ""                   # UserID    归属用户 ID(后续由鉴权状态覆盖)
     stream:     bool = False               # Stream    是否流式响应(True→SSE,False→JSON)
+
+
+# ---------- 历史会话响应结构体 ----------
+
+
+class ChatSessionItem(BaseModel):
+    """历史会话列表项；消息内容通过单独接口加载。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id:         str      # 会话 ID，继续对话时作为 session_id 回传
+    title:      str      # 会话标题，通常来自首条用户消息
+    created_at: datetime # 创建时间
+    updated_at: datetime # 最近更新时间
+
+
+class ChatSessionListOutput(BaseModel):
+    """当前用户的历史会话列表。"""
+
+    items: list[ChatSessionItem]
+
+
+class ChatMessageItem(BaseModel):
+    """历史聊天中的一条用户消息或最终助手回答。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id:         int                  # 数据库消息 ID
+    role:       Literal["user", "assistant"] # 消息角色
+    content:    str                  # 可展示的消息正文
+    created_at: datetime             # 消息创建时间
+
+
+class ChatMessageListOutput(BaseModel):
+    """某个历史会话的可见消息列表，按时间正序返回。"""
+
+    session_id: str
+    items:      list[ChatMessageItem]
 
 
 # ---------- 非流式响应结构体(RunOutput 契约) ----------

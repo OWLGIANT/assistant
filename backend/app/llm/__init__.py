@@ -7,15 +7,18 @@
 from .client import LLMClient
 from .config import LLMConfig
 from .types import (
+    FinishReason,
     LLMMessage,
     LLMRequest,
     LLMResponse,
     LLMToolCall,
     LLMToolSpec,
     LLMUsage,
+    MessageRole,
 )
 
 __all__ = [
+    "FinishReason",
     "LLMClient",
     "LLMConfig",
     "LLMMessage",
@@ -24,4 +27,5 @@ __all__ = [
     "LLMToolCall",
     "LLMToolSpec",
     "LLMUsage",
+    "MessageRole",
 ]

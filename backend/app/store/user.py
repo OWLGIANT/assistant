@@ -21,12 +21,12 @@ class User(Base):
     __tablename__ = "user"
 
     # 字段与 Go 侧 User struct 一一对应,列名/类型/注释按列对齐
-    id:         Mapped[str]      = mapped_column(String(36), primary_key=True)              # ID        用户唯一ID(UUID 字符串)
-    email:      Mapped[str]      = mapped_column(String(255), unique=True, index=True)      # Email     用户邮箱(登录凭证,唯一)
-    password:   Mapped[str]      = mapped_column(String(128))                               # Password  加密后的密码(存哈希,不存明文)
-    lang:       Mapped[str]      = mapped_column(String(8), default="zh")                   # Lang      用户语言偏好(如:zh, en)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)                 # CreatedAt 创建时间(UTC,TIMESTAMPTZ)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow) # UpdatedAt 更新时间(UTC,行更新时自动刷新)
+    id:         Mapped[str]      = mapped_column(String(36), primary_key=True)                              # ID        用户唯一ID(UUID 字符串)
+    email:      Mapped[str]      = mapped_column(String(255), unique=True, index=True)                      # Email     用户邮箱(登录凭证,唯一)
+    password:   Mapped[str]      = mapped_column(String(128))                                               # Password  加密后的密码(存哈希,不存明文)
+    lang:       Mapped[str]      = mapped_column(String(8), default="zh")                                   # Lang      用户语言偏好(如:zh, en)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)                   # CreatedAt 创建时间(UTC,TIMESTAMPTZ)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)  # UpdatedAt 更新时间(UTC,行更新时自动刷新)
 
     def __repr__(self) -> str:
         return f"<User id={self.id!r} email={self.email!r}>"

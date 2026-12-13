@@ -1,6 +1,7 @@
 """聊天路由:对话与问题作答接口,只做 HTTP/SSE 协议适配。
 
-- POST /chat/run:新对话,stream=true 返回 SSE;
+- POST /chat/run:新对话,返回 SSE 事件流;
+- GET /chat/sessions、GET /chat/sessions/{id}/messages:查询历史;
 - POST /chat/questions/{question_id}/answer:提交答案并恢复 Agent;
 - 参数校验、答案规则、暂停点恢复均在 services 层。
 """
@@ -8,9 +9,14 @@
 from fastapi import APIRouter, HTTPException  # FastAPI:路由与可预期 HTTP 错误
 from fastapi.responses import StreamingResponse  # FastAPI:SSE 响应
 
-from app.schemas.chat import ChatRunOutput, ChatRunRequest  # 内部:聊天契约
-from app.schemas.question import QuestionAnswerRequest  # 内部:答题请求
-from app.services import chat as chat_service  # 内部:聊天业务编排
+from app.schemas.chat import (  # 内部:聊天与历史记录契约
+    ChatMessageListOutput,
+    ChatRunRequest,
+    ChatSessionListOutput,
+)
+from app.schemas.question import QuestionAnswer  # 内部:答题请求
+from app.services import chat as chat_service  # 内部:新对话业务
+from app.services import question_run as question_run_service  # 内部:答题恢复业务
 from app.services.question import QuestionFlowError  # 内部:答题业务错误
 
 router = APIRouter()
@@ -35,29 +41,49 @@ def _streaming_response(events) -> StreamingResponse:
     )
 
 
-@router.post("/run", response_model=ChatRunOutput, summary="对话(SSE 流式 / JSON 非流式)")
+@router.post(
+    "/run",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"text/event-stream": {}}}},
+    summary="对话(SSE 流式)",
+)
 async def run_chat(req: ChatRunRequest):
-    """发起新对话;Agent 提问时以 QuestionRequested 事件或 waiting_input 返回。"""
-    if req.stream:
-        return _streaming_response(chat_service.stream_chat(req))
-    return await chat_service.chat_once(req)
+    """发起新对话;Agent 提问时以 QuestionRequested 事件返回。"""
+    return _streaming_response(chat_service.stream_chat(req))
+
+
+@router.get(
+    "/sessions",
+    response_model=ChatSessionListOutput,
+    summary="查询当前用户的历史会话",
+)
+async def list_sessions(user_id: str = "") -> ChatSessionListOutput:
+    """按更新时间倒序返回会话；正式鉴权接入前由调用方传 user_id。"""
+    return await chat_service.list_sessions(user_id)
+
+
+@router.get(
+    "/sessions/{session_id}/messages",
+    response_model=ChatMessageListOutput,
+    summary="查询历史会话消息",
+)
+async def list_session_messages(
+    session_id: str, user_id: str = ""
+) -> ChatMessageListOutput:
+    """校验 user_id 与会话归属后，按时间正序返回可展示消息。"""
+    return await chat_service.list_session_messages(session_id, user_id)
 
 
 @router.post(
     "/questions/{question_id}/answer",
-    response_model=ChatRunOutput,
-    summary="回答 Agent 的结构化问题并续跑",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"text/event-stream": {}}}},
+    summary="回答 Agent 的结构化问题并续跑(SSE)",
 )
-async def answer_question(question_id: str, req: QuestionAnswerRequest):
-    """校验答案;流式模式在建立 SSE 前完成抢占,业务错误可直接返回 HTTP 状态码。"""
-    if req.stream:
-        try:
-            context = await chat_service.prepare_answer(question_id, req)
-        except QuestionFlowError as exc:
-            raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
-        return _streaming_response(chat_service.resume_answer_stream(context))
-
+async def answer_question(question_id: str, req: QuestionAnswer):
+    """校验答案;建立 SSE 前完成抢占,业务错误可直接返回 HTTP 状态码。"""
     try:
-        return await chat_service.answer_question_once(question_id, req)
+        context = await question_run_service.prepare_answer(question_id, req)
     except QuestionFlowError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    return _streaming_response(question_run_service.resume_answer_stream(context))

@@ -33,10 +33,6 @@ export interface QuestionAnswer {
   skipped: boolean
 }
 
-export interface QuestionAnswerRequest extends QuestionAnswer {
-  stream: boolean
-}
-
 export interface QuestionRequestedData {
   run_id: string
   session_id: string

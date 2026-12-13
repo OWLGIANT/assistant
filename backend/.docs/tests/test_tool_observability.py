@@ -9,7 +9,7 @@ import pytest
 
 from app.llm import LLMMessage, LLMToolCall
 from app.schemas.chat import ChatStreamEventName, ToolCallStatus
-from app.services import chat as chat_service
+from app.services import runner as runner
 
 
 class FakeStreamLLM:
@@ -29,9 +29,9 @@ class FakeStreamLLM:
         yield SimpleNamespace(text="", tool_calls=self.tool_calls)
 
 
-def make_context() -> chat_service._RunContext:
+def make_context() -> runner.RunContext:
     """构造仅包含用户消息的最小运行上下文。"""
-    return chat_service._RunContext(
+    return runner.RunContext(
         run_id="run_test",
         session_id="sess_test",
         messages=[LLMMessage(role="user", content="查询天气")],
@@ -40,7 +40,7 @@ def make_context() -> chat_service._RunContext:
 
 async def collect_turn(context):
     """收集一轮模型调用产生的全部事件。"""
-    return [event async for event in chat_service._run_llm_turn(context)]
+    return [event async for event in runner._run_llm_turn(context)]
 
 
 def completed_events(events):
@@ -58,7 +58,7 @@ def test_duplicate_search_is_cached_and_logged(monkeypatch, caplog) -> None:
         LLMToolCall(id="call_1", name="web_search", arguments={"query": "杭州天气"}),
         LLMToolCall(id="call_2", name="web_search", arguments={"query": "杭州天气"}),
     ]
-    monkeypatch.setattr(chat_service, "_llm_client", FakeStreamLLM(calls))
+    monkeypatch.setattr(runner, "_llm_client", FakeStreamLLM(calls))
     execute_count = 0
 
     async def fake_execute(_name, _arguments):
@@ -66,7 +66,7 @@ def test_duplicate_search_is_cached_and_logged(monkeypatch, caplog) -> None:
         execute_count += 1
         return json.dumps({"results": [{"title": "晴"}]}, ensure_ascii=False)
 
-    monkeypatch.setattr(chat_service, "execute_tool", fake_execute)
+    monkeypatch.setattr(runner, "execute_tool", fake_execute)
     caplog.set_level(logging.INFO, logger="app.services.chat")
 
     events = asyncio.run(collect_turn(make_context()))
@@ -87,12 +87,12 @@ def test_duplicate_search_is_cached_and_logged(monkeypatch, caplog) -> None:
 def test_tool_failure_event_contains_reason(monkeypatch) -> None:
     """工具返回 error JSON 时,完成事件标记失败并携带原始原因。"""
     call = LLMToolCall(id="call_fail", name="web_search", arguments={"query": "天气"})
-    monkeypatch.setattr(chat_service, "_llm_client", FakeStreamLLM([call]))
+    monkeypatch.setattr(runner, "_llm_client", FakeStreamLLM([call]))
 
     async def fake_execute(_name, _arguments):
-        return json.dumps({"error": "Bing 与 DDG 均不可用: timeout"})
+        return json.dumps({"error": "DuckDuckGo 搜索失败: timeout"})
 
-    monkeypatch.setattr(chat_service, "execute_tool", fake_execute)
+    monkeypatch.setattr(runner, "execute_tool", fake_execute)
     completed = completed_events(asyncio.run(collect_turn(make_context())))
 
     assert len(completed) == 1
@@ -103,7 +103,7 @@ def test_tool_failure_event_contains_reason(monkeypatch) -> None:
 
 def test_model_stream_total_timeout(monkeypatch) -> None:
     """模型流超过总超时后抛出带秒数的 TimeoutError。"""
-    monkeypatch.setattr(chat_service, "_llm_client", FakeStreamLLM(slow=True))
+    monkeypatch.setattr(runner, "_llm_client", FakeStreamLLM(slow=True))
     context = make_context()
 
     async def scenario():

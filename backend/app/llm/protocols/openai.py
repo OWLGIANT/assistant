@@ -9,7 +9,14 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from ..types import LLMRequest, LLMResponse, LLMUsage, LLMToolCall, LLMToolCallDelta
+from ..types import (
+    FinishReason,
+    LLMRequest,
+    LLMResponse,
+    LLMToolCall,
+    LLMToolCallDelta,
+    LLMUsage,
+)
 
 
 class ProtocolModel(BaseModel):
@@ -46,6 +53,7 @@ class ChatCompletionRequest(ProtocolModel):
     seed:              int | None = None             # 采样种子
     tools:             list[dict[str, Any]] = []      # 可用工具声明(OpenAI function 格式)
     tool_choice:       str | dict[str, Any] | None = None  # auto/none/指定工具
+    stream_options:    dict[str, Any] | None = None   # 流式选项(如 include_usage)
 
 
 # ---------- 非流式响应 ----------
@@ -179,6 +187,7 @@ def build_request(request: LLMRequest, model: str, temperature: float, *, stream
         stop=request.stop,
         stream=stream,
         tools=[t.to_openai_tool() for t in request.tools],
+        stream_options={"include_usage": True} if stream else None,
     )
 
 
@@ -204,22 +213,35 @@ def parse_response(data: dict[str, Any]) -> LLMResponse:
             output_tokens=usage.completion_tokens,
             total_tokens=usage.total_tokens,
         ),
-        finish_reason=(choice.finish_reason if choice and choice.finish_reason else "unknown"),  # type: ignore[arg-type]
+        finish_reason=FinishReason(choice.finish_reason) if choice and choice.finish_reason in FinishReason._value2member_map_ else FinishReason.UNKNOWN,
         model=resp.model or None,
         raw=data,
     )
 
 
-def parse_stream_chunk(data_line: str) -> tuple[str, list[LLMToolCallDelta]]:
-    """解析一行 SSE data → (文本增量, 工具调用分片列表);[DONE]/异常返回空。"""
+def parse_stream_chunk(
+    data_line: str,
+) -> tuple[str, list[LLMToolCallDelta], LLMUsage | None, str]:
+    """解析一行 SSE data → 文本、工具分片、用量、模型名。"""
+    empty = ("", [], None, "")
     if data_line == "[DONE]":
-        return "", []
+        return empty
     try:
         chunk = ChatCompletionChunk.model_validate_json(data_line)
     except ValueError:
-        return "", []
+        return empty
+
+    usage = (
+        LLMUsage(
+            input_tokens=chunk.usage.prompt_tokens,
+            output_tokens=chunk.usage.completion_tokens,
+            total_tokens=chunk.usage.total_tokens,
+        )
+        if chunk.usage
+        else None
+    )
     if not chunk.choices:
-        return "", []
+        return "", [], usage, chunk.model
 
     delta = chunk.choices[0].delta
     text = delta.content or ""
@@ -232,10 +254,10 @@ def parse_stream_chunk(data_line: str) -> tuple[str, list[LLMToolCallDelta]]:
         )
         for tc in delta.tool_calls
     ]
-    return text, tool_deltas
+    return text, tool_deltas, usage, chunk.model
 
 
 def parse_stream_data(data_line: str) -> str | None:
     """兼容旧接口:只取文本增量。"""
-    text, _ = parse_stream_chunk(data_line)
+    text, _, _, _ = parse_stream_chunk(data_line)
     return text or None

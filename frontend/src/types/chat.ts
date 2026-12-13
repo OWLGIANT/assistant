@@ -27,4 +27,22 @@ export interface Conversation {
   messages: ChatMessage[]
   createdAt: string
   updatedAt: string
+  /** 历史消息是否已从后端加载；新建会话无需请求 */
+  historyLoaded?: boolean
+}
+
+/** GET /v1/chat/sessions 返回的会话列表项 */
+export interface ChatSessionSummary {
+  id: string
+  title: string
+  created_at: string
+  updated_at: string
+}
+
+/** GET /v1/chat/sessions/{id}/messages 返回的历史消息 */
+export interface ChatHistoryMessage {
+  id: number
+  role: 'user' | 'assistant'
+  content: string
+  created_at: string
 }

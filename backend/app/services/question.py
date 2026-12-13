@@ -5,7 +5,7 @@ import uuid
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 
-from app.llm import LLMMessage, LLMToolCall
+from app.llm import LLMMessage, LLMToolCall, MessageRole
 from app.schemas.question import ChatQuestion, QuestionAnswer, QuestionSelectionMode
 
 QUESTION_TTL = timedelta(minutes=30)
@@ -139,7 +139,7 @@ def append_answer_to_messages(
     return [
         *messages,
         LLMMessage(
-            role="tool",
+            role=MessageRole.TOOL,
             content=payload,
             tool_call_id=tool_call_id,
             name="ask_user",

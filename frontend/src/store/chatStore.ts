@@ -1,6 +1,10 @@
 import { create } from 'zustand'
 import { createId } from '@/lib/id'
-import type { ChatMessage, Conversation } from '@/types/chat'
+import type {
+  ChatMessage,
+  ChatSessionSummary,
+  Conversation,
+} from '@/types/chat'
 import type { QuestionState } from '@/types/question'
 
 type MessagePatch = Partial<
@@ -14,6 +18,12 @@ interface ChatState {
   createConversation: () => string
   setActiveConversation: (conversationId: string) => void
   removeConversation: (conversationId: string) => void
+  replaceConversationsFromBackend: (sessions: ChatSessionSummary[]) => void
+  setConversationMessages: (
+    conversationId: string,
+    messages: ChatMessage[],
+  ) => void
+  markConversationHistoryLoaded: (conversationId: string) => void
   setBackendSessionId: (conversationId: string, sessionId: string) => void
   appendMessage: (conversationId: string, message: ChatMessage) => void
   updateMessage: (
@@ -74,6 +84,59 @@ export const useChatStore = create<ChatState>()((set) => ({
           : state.activeConversationId,
       }
     })
+  },
+
+  replaceConversationsFromBackend: (sessions) => {
+    set((state) => {
+      // 已加载的本地会话也必须保留；后端列表只补充尚未出现在 store 的会话。
+      const localConversations = state.conversations
+      const localSessionIds = new Set(
+        localConversations
+          .map((conversation) => conversation.backendSessionId)
+          .filter((sessionId): sessionId is string => Boolean(sessionId)),
+      )
+      const backendConversations = sessions
+        .filter((session) => !localSessionIds.has(session.id))
+        .map<Conversation>((session) => ({
+          id: session.id,
+          backendSessionId: session.id,
+          title: session.title,
+          messages: [],
+          createdAt: session.created_at,
+          updatedAt: session.updated_at,
+        }))
+
+      // 本地新建但尚未产生 backendSessionId 的空会话保留在最前面，
+      // 避免页面加载历史时把用户刚点击的“新对话”覆盖掉。
+      const conversations = [...localConversations, ...backendConversations]
+      const activeConversationId =
+        state.activeConversationId &&
+        conversations.some((item) => item.id === state.activeConversationId)
+          ? state.activeConversationId
+          : null
+
+      return { conversations, activeConversationId }
+    })
+  },
+
+  setConversationMessages: (conversationId, messages) => {
+    set((state) => ({
+      conversations: state.conversations.map((conversation) =>
+        conversation.id === conversationId
+          ? { ...conversation, messages, historyLoaded: true }
+          : conversation,
+      ),
+    }))
+  },
+
+  markConversationHistoryLoaded: (conversationId) => {
+    set((state) => ({
+      conversations: state.conversations.map((conversation) =>
+        conversation.id === conversationId
+          ? { ...conversation, historyLoaded: true }
+          : conversation,
+      ),
+    }))
   },
 
   setBackendSessionId: (conversationId, sessionId) => {

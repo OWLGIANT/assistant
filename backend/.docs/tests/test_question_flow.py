@@ -153,12 +153,12 @@ class FakeLLM:
 def question_client(tmp_path, monkeypatch) -> Iterator[TestClient]:
     """隔离数据库并替换 LLM,避免测试访问真实模型/线上数据库。"""
     from app.main import app
-    from app.services import chat as chat_service
+    from app.services import runner
 
     store = ChatStore(f"sqlite+aiosqlite:///{tmp_path / 'question.db'}")
     monkeypatch.setattr(user_service, "_store", store)
-    monkeypatch.setattr(chat_service, "_llm_client", FakeLLM())
-    monkeypatch.setattr(chat_service, "llm_enabled", lambda: True)
+    monkeypatch.setattr(runner, "_llm_client", FakeLLM())
+    monkeypatch.setattr(runner, "llm_enabled", lambda: True)
 
     with TestClient(app) as client:
         yield client
@@ -184,7 +184,7 @@ def test_stream_question_answer_and_duplicate(question_client: TestClient) -> No
     """完整 SSE 流程:提问 → 答案续跑 → 重复答案 409。"""
     response = question_client.post(
         "/api/v1/chat/run",
-        json={"message": "开始迁移", "session_id": "", "stream": True},
+        json={"message": "开始迁移", "session_id": ""},
     )
     assert response.status_code == 200
     events = read_sse(response)
@@ -195,13 +195,13 @@ def test_stream_question_answer_and_duplicate(question_client: TestClient) -> No
 
     bad = question_client.post(
         f"/api/v1/chat/questions/{question_id}/answer",
-        json={"selected_values": ["not-exist"], "stream": True},
+        json={"selected_values": ["not-exist"]},
     )
     assert bad.status_code == 422
 
     answer = question_client.post(
         f"/api/v1/chat/questions/{question_id}/answer",
-        json={"selected_values": ["core"], "stream": True},
+        json={"selected_values": ["core"]},
     )
     assert answer.status_code == 200
     resumed = read_sse(answer)
@@ -211,18 +211,6 @@ def test_stream_question_answer_and_duplicate(question_client: TestClient) -> No
 
     duplicate = question_client.post(
         f"/api/v1/chat/questions/{question_id}/answer",
-        json={"selected_values": ["core"], "stream": True},
+        json={"selected_values": ["core"]},
     )
     assert duplicate.status_code == 409
-
-
-def test_non_stream_waiting_input(question_client: TestClient) -> None:
-    """非流式首次请求返回 waiting_input,而不是误报 completed。"""
-    response = question_client.post(
-        "/api/v1/chat/run",
-        json={"message": "开始迁移", "stream": False},
-    )
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["status"] == "waiting_input"
-    assert payload["question"]["question_id"].startswith("q_")

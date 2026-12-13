@@ -2,6 +2,10 @@
 
 import { env } from '@/config/env'
 import { request } from '@/services/http'
+import type {
+  ChatHistoryMessage,
+  ChatSessionSummary,
+} from '@/types/chat'
 import type { ChatRunOutput } from '@/types/chatSse'
 import type { QuestionAnswer, QuestionRequestedData } from '@/types/question'
 
@@ -103,15 +107,39 @@ async function postSse(
   consumeSseBuffer(buffer + '\n\n', handlers)
 }
 
+/** 查询当前用户的历史会话，按后端返回的最近更新时间排序。 */
+export async function listChatSessions(
+  userId: string,
+): Promise<ChatSessionSummary[]> {
+  const query = new URLSearchParams({ user_id: userId })
+  const data = await request<{ items: ChatSessionSummary[] }>(
+    `/v1/chat/sessions?${query.toString()}`,
+  )
+  return data.items
+}
+
+/** 查询某个会话的可见历史消息。 */
+export async function listChatMessages(
+  sessionId: string,
+  userId: string,
+): Promise<ChatHistoryMessage[]> {
+  const query = new URLSearchParams({ user_id: userId })
+  const data = await request<{ session_id: string; items: ChatHistoryMessage[] }>(
+    `/v1/chat/sessions/${encodeURIComponent(sessionId)}/messages?${query.toString()}`,
+  )
+  return data.items
+}
+
 /** 流式新对话:session_id 由后端在 RunStarted 中返回并由调用方保存。 */
 export async function streamChat(
   message: string,
   sessionId: string,
   handlers: StreamHandlers,
+  userId = '',
 ): Promise<void> {
   await postSse(
     '/v1/chat/run',
-    { message, session_id: sessionId, stream: true },
+    { message, session_id: sessionId, user_id: userId, stream: true },
     handlers,
   )
 }
@@ -133,9 +161,10 @@ export async function answerQuestionStream(
 export async function runChat(
   message: string,
   sessionId = '',
+  userId = '',
 ): Promise<ChatRunOutput> {
   return request<ChatRunOutput>('/v1/chat/run', {
     method: 'POST',
-    body: { message, session_id: sessionId, stream: false },
+    body: { message, session_id: sessionId, user_id: userId, stream: false },
   })
 }

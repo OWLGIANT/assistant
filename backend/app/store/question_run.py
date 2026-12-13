@@ -25,21 +25,19 @@ class QuestionRun(Base):
 
     __tablename__ = "question_runs"
 
-    run_id:         Mapped[str]      = mapped_column(String(64), primary_key=True)
-    session_id:     Mapped[str]      = mapped_column(String(64), index=True)
-    question_id:    Mapped[str]      = mapped_column(String(64), unique=True)
-    tool_call_id:   Mapped[str]      = mapped_column(String(128))
-    status:         Mapped[str]      = mapped_column(String(24), index=True)
-    question_json:  Mapped[str]      = mapped_column(Text)
-    messages_json:  Mapped[str]      = mapped_column(Text)
-    answer_json:    Mapped[str]      = mapped_column(Text, default="")
-    turns:          Mapped[int]      = mapped_column(Integer, default=0)
-    question_count: Mapped[int]      = mapped_column(Integer, default=0)
-    expires_at:     Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
-    created_at:     Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utcnow
-    )
-    updated_at:     Mapped[datetime] = mapped_column(
+    run_id:         Mapped[str]      = mapped_column(String(64), primary_key=True)             # 运行记录 ID
+    session_id:     Mapped[str]      = mapped_column(String(64), index=True)                   # 所属会话 ID
+    question_id:    Mapped[str]      = mapped_column(String(64), unique=True)                  # 待答问题 ID(唯一)
+    tool_call_id:   Mapped[str]      = mapped_column(String(128))                              # 触发提问的工具调用 ID
+    status:         Mapped[str]      = mapped_column(String(24), index=True)                   # 运行状态(pending / answered 等)
+    question_json:  Mapped[str]      = mapped_column(Text)                                     # 待答问题结构(JSON)
+    messages_json:  Mapped[str]      = mapped_column(Text)                                     # 恢复 Agent 所需的完整 LLM 消息(JSON)
+    answer_json:    Mapped[str]      = mapped_column(Text, default="")                         # 用户提交的答案(JSON)
+    turns:          Mapped[int]      = mapped_column(Integer, default=0)                       # 已执行的 Agent 轮数
+    question_count: Mapped[int]      = mapped_column(Integer, default=0)                       # 已提出的问题数量
+    expires_at:     Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)      # 问题过期时间(UTC)
+    created_at:     Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)  # 创建时间(UTC)
+    updated_at:     Mapped[datetime] = mapped_column(                                          # 更新时间(UTC,自动刷新)
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )
 

@@ -2,7 +2,7 @@
 
 用途:
 - Agent 通过 ask_user 工具提出问题后,后端通过 SSE QuestionRequested 事件下发;
-- 前端按 selection_mode/options 渲染卡片,并提交 QuestionAnswerRequest;
+- 前端按 selection_mode/options 渲染卡片,并提交 QuestionAnswer;
 - 后端校验答案后,将答案作为 tool 结果回传模型,恢复 Agent 执行。
 
 本文件只定义传输结构,不保存运行状态,也不负责选项归属、题目过期等业务校验。
@@ -118,14 +118,8 @@ class QuestionAnswer(BaseModel):
         return self
 
 
-class QuestionAnswerRequest(QuestionAnswer):
-    """答题接口请求:答案字段 + 续跑响应方式。"""
-
-    stream: bool = False  # True:续跑以 SSE 返回;False:返回 ChatRunOutput
-
-
 class QuestionAnswerResponse(BaseModel):
-    """答题受理结果;续跑的最终答案仍由 ChatRunOutput 承载。"""
+    """答题受理结果。"""
 
     question_id: str             # 已作答的问题 ID
     run_id:      str             # Agent 运行 ID

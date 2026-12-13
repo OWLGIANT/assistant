@@ -12,7 +12,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from ..types import LLMRequest, LLMResponse, LLMUsage
+from ..types import LLMRequest, LLMResponse, LLMUsage, MessageRole, FinishReason
 
 ANTHROPIC_VERSION = "2023-06-01"
 
@@ -93,10 +93,10 @@ def build_request(request: LLMRequest, model: str, temperature: float, *, stream
     system_parts: list[str] = []
     messages: list[AnthropicMessage] = []
     for m in request.messages:
-        if m.role == "system":
+        if m.role == MessageRole.SYSTEM:
             system_parts.append(m.content)
-        elif m.role in ("user", "assistant"):
-            messages.append(AnthropicMessage(role=m.role, content=m.content))
+        elif m.role in (MessageRole.USER, MessageRole.ASSISTANT):
+            messages.append(AnthropicMessage(role=m.role.value, content=m.content))
         # role=tool 需要 content blocks(tool_result),后续接工具调用时再扩展
     return AnthropicMessagesRequest(
         model=request.model or model,
@@ -114,7 +114,7 @@ def parse_response(data: dict[str, Any]) -> LLMResponse:
     resp = AnthropicMessagesResponse.model_validate(data)
     text = "".join(block.text for block in resp.content if block.type == "text")
     usage = resp.usage or AnthropicUsage()
-    stop_map = {"end_turn": "stop", "max_tokens": "length", "stop_sequence": "stop"}
+    stop_map = {"end_turn": FinishReason.STOP, "max_tokens": FinishReason.LENGTH, "stop_sequence": FinishReason.STOP}
     return LLMResponse(
         text=text,
         usage=LLMUsage(
@@ -122,7 +122,7 @@ def parse_response(data: dict[str, Any]) -> LLMResponse:
             output_tokens=usage.output_tokens,
             total_tokens=usage.input_tokens + usage.output_tokens,
         ),
-        finish_reason=stop_map.get(resp.stop_reason or "", "unknown"),  # type: ignore[arg-type]
+        finish_reason=stop_map.get(resp.stop_reason or "", FinishReason.UNKNOWN),
         model=resp.model or None,
         raw=data,
     )

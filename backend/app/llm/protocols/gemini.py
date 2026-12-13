@@ -12,7 +12,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from ..types import LLMRequest, LLMResponse, LLMUsage
+from ..types import LLMRequest, LLMResponse, LLMUsage, MessageRole, FinishReason
 
 
 class ProtocolModel(BaseModel):
@@ -87,12 +87,12 @@ def build_request(request: LLMRequest, temperature: float) -> GeminiRequest:
     system_parts: list[Part] = []
     contents: list[Content] = []
     for m in request.messages:
-        if m.role == "system":
+        if m.role == MessageRole.SYSTEM:
             system_parts.append(Part(text=m.content))
-        elif m.role in ("user", "assistant"):
+        elif m.role in (MessageRole.USER, MessageRole.ASSISTANT):
             contents.append(
                 Content(
-                    role="model" if m.role == "assistant" else "user",
+                    role="model" if m.role == MessageRole.ASSISTANT else "user",
                     parts=[Part(text=m.content)],
                 )
             )
@@ -112,14 +112,16 @@ def parse_response(data: dict[str, Any]) -> LLMResponse:
     """Gemini 响应 JSON → 业务 LLMResponse。"""
     resp = GeminiResponse.model_validate(data)
     text = ""
-    finish = "unknown"
+    finish = FinishReason.UNKNOWN
     if resp.candidates:
         cand = resp.candidates[0]
         if cand.content:
             text = "".join(p.text for p in cand.content.parts)
-        finish = {"STOP": "stop", "MAX_TOKENS": "length", "SAFETY": "content_filter"}.get(
-            cand.finishReason or "", "unknown"
-        )
+        finish = {
+            "STOP": FinishReason.STOP,
+            "MAX_TOKENS": FinishReason.LENGTH,
+            "SAFETY": FinishReason.CONTENT_FILTER,
+        }.get(cand.finishReason or "", FinishReason.UNKNOWN)
     usage = resp.usageMetadata or UsageMetadata()
     return LLMResponse(
         text=text,
@@ -128,7 +130,7 @@ def parse_response(data: dict[str, Any]) -> LLMResponse:
             output_tokens=usage.candidatesTokenCount,
             total_tokens=usage.totalTokenCount,
         ),
-        finish_reason=finish,  # type: ignore[arg-type]
+        finish_reason=finish,
         raw=data,
     )
 

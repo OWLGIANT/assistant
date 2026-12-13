@@ -1,13 +1,18 @@
 /** AI 助手对话页:左侧会话栏 + 主对话区 + 底部输入器(SPARK 风格)
  *
- * 对话状态走本地 chatStore(会话/消息暂存前端);后端 AI 对话接口接入后
- * 只需把 handleSend 里的占位回复替换为真实请求即可。
+ * 会话列表与历史消息从后端加载；当前对话的流式状态保存在本地 chatStore。
  */
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useChatStore } from '@/store/chatStore'
 import { useAuthStore } from '@/store/authStore'
-import { answerQuestionStream, ChatRequestError, streamChat } from '@/services/chat'
+import {
+  answerQuestionStream,
+  ChatRequestError,
+  listChatMessages,
+  listChatSessions,
+  streamChat,
+} from '@/services/chat'
 import { createId } from '@/lib/id'
 import { QuestionCard } from '@/pages/chat/QuestionCard'
 import type { QuestionAnswer, QuestionState } from '@/types/question'
@@ -21,6 +26,9 @@ export function AssistantPage() {
     appendMessage,
     updateQuestion,
     setBackendSessionId,
+    replaceConversationsFromBackend,
+    setConversationMessages,
+    markConversationHistoryLoaded,
   } = useChatStore()
   const { user, setUser } = useAuthStore()
   const navigate = useNavigate()
@@ -28,6 +36,8 @@ export function AssistantPage() {
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
   const [toolHint, setToolHint] = useState('')
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [historyError, setHistoryError] = useState('')
   const [sideOpen, setSideOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   // 主题/语言:持久化到 localStorage,主题写入 <html data-theme> 驱动 CSS 变量
@@ -38,6 +48,7 @@ export function AssistantPage() {
     () => (localStorage.getItem('assistant_lang') as 'zh' | 'en') ?? 'zh',
   )
   const bottomRef = useRef<HTMLDivElement>(null)
+  const historyRequestRef = useRef(0)
 
   const active = conversations.find((c) => c.id === activeConversationId) ?? null
   const waitingQuestion = active?.messages.some((message) =>
@@ -59,14 +70,89 @@ export function AssistantPage() {
     localStorage.setItem('assistant_lang', lang)
   }, [lang])
 
+  // 登录后从后端恢复会话列表；本地刚创建的会话会被保留。
+  useEffect(() => {
+    if (!user?.id) return
+    let cancelled = false
+
+    async function loadSessions() {
+      setHistoryLoading(true)
+      setHistoryError('')
+      try {
+        const sessions = await listChatSessions(user!.id)
+        if (!cancelled) replaceConversationsFromBackend(sessions)
+      } catch (error) {
+        if (!cancelled) {
+          setHistoryError(error instanceof Error ? error.message : '历史会话加载失败')
+        }
+      } finally {
+        if (!cancelled) setHistoryLoading(false)
+      }
+    }
+
+    void loadSessions()
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id, replaceConversationsFromBackend])
+
   // 新消息自动滚到底
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [active?.messages.length, sending])
 
   function handleNewChat() {
+    historyRequestRef.current += 1
     createConversation()
+    setHistoryLoading(false)
+    setHistoryError('')
     setSideOpen(false)
+  }
+
+  /** 首次打开后端会话时加载消息；已加载或已开始新对话的会话不覆盖。 */
+  async function openConversation(conversationId: string) {
+    setActiveConversation(conversationId)
+    setSideOpen(false)
+    setHistoryError('')
+
+    const conversation = useChatStore
+      .getState()
+      .conversations.find((item) => item.id === conversationId)
+    const sessionId = conversation?.backendSessionId
+    if (!sessionId || conversation?.historyLoaded || !user?.id) return
+
+    const requestId = ++historyRequestRef.current
+    setHistoryLoading(true)
+    try {
+      const messages = await listChatMessages(sessionId, user.id)
+      if (requestId !== historyRequestRef.current) return
+
+      const latest = useChatStore
+        .getState()
+        .conversations.find((item) => item.id === conversationId)
+      // 请求期间用户已经发送消息时，不使用旧快照覆盖当前对话。
+      if (!latest || latest.messages.length > 0) {
+        markConversationHistoryLoaded(conversationId)
+        return
+      }
+
+      setConversationMessages(
+        conversationId,
+        messages.map((message) => ({
+          id: `history-${message.id}`,
+          role: message.role,
+          content: message.content,
+          createdAt: message.created_at,
+          status: 'completed',
+        })),
+      )
+    } catch (error) {
+      if (requestId === historyRequestRef.current) {
+        setHistoryError(error instanceof Error ? error.message : '历史消息加载失败')
+      }
+    } finally {
+      if (requestId === historyRequestRef.current) setHistoryLoading(false)
+    }
   }
 
   function handleLogout() {
@@ -176,6 +262,7 @@ export function AssistantPage() {
         text,
         sessionId,
         buildStreamHandlers(conversationId, assistantId),
+        user?.id ?? '',
       )
     } catch {
       useChatStore
@@ -297,17 +384,20 @@ export function AssistantPage() {
         </div>
 
         <div className="as-session-scroll">
-          {conversations.length === 0 && (
+          {historyLoading && (
+            <div className="as-session-empty">历史记录加载中…</div>
+          )}
+          {historyError && (
+            <div className="as-session-empty">{historyError}</div>
+          )}
+          {!historyLoading && !historyError && conversations.length === 0 && (
             <div className="as-session-empty">暂无历史会话</div>
           )}
           {conversations.map((s) => (
             <div
               key={s.id}
               className={`as-session${s.id === activeConversationId ? ' as-session-active' : ''}`}
-              onClick={() => {
-                setActiveConversation(s.id)
-                setSideOpen(false)
-              }}
+              onClick={() => void openConversation(s.id)}
             >
               <span className="as-session-title">{s.title}</span>
               <span
@@ -410,7 +500,9 @@ export function AssistantPage() {
                   <span className="as-empty-title">问问你的 Agent 助手</span>
                 </div>
                 <div className="as-empty-sub">
-                  对话、数据分析、任务执行与定时调度。它随时待命，只等你开口。
+                  {historyLoading
+                    ? '正在加载历史消息…'
+                    : '对话、数据分析、任务执行与定时调度。它随时待命，只等你开口。'}
                 </div>
               </div>
             ) : (

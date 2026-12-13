@@ -5,10 +5,28 @@ client.py 负责与 OpenAI 兼容协议互转。
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from enum import StrEnum  # 标准库:字符串枚举——可直接当 str 序列化,又有类型约束
+from typing import Any
 
-MessageRole  = Literal["system", "user", "assistant", "tool"]
-FinishReason = Literal["stop", "tool_calls", "length", "content_filter", "error", "unknown"]
+
+class MessageRole(StrEnum):
+    """消息角色(替代裸字符串,等价 Go 的 const 枚举)。"""
+
+    SYSTEM    = "system"     # 系统提示词
+    USER      = "user"       # 用户消息
+    ASSISTANT = "assistant"  # 模型回复/工具调用声明
+    TOOL      = "tool"       # 工具执行结果(必须带 tool_call_id)
+
+
+class FinishReason(StrEnum):
+    """模型结束原因。"""
+
+    STOP           = "stop"            # 正常结束
+    TOOL_CALLS     = "tool_calls"      # 模型要求调用工具
+    LENGTH         = "length"          # 达到 max_tokens
+    CONTENT_FILTER = "content_filter"  # 内容安全拦截
+    ERROR          = "error"           # 运行错误
+    UNKNOWN        = "unknown"         # 未知/未返回
 
 
 @dataclass(frozen=True)
@@ -44,16 +62,17 @@ class LLMToolSpec:
 class LLMMessage:
     """一条对话消息。tool 消息必须带 tool_call_id;assistant 可带 tool_calls。"""
 
-    role:         MessageRole
+    role:         MessageRole | str
     content:      str = ""
     tool_call_id: str | None = None
     name:         str | None = None
     tool_calls:   list[LLMToolCall] = field(default_factory=list)
 
     def __post_init__(self) -> None:
-        if self.role not in ("system", "user", "assistant", "tool"):
-            raise ValueError(f"不支持的消息角色: {self.role}")
-        if self.role == "tool" and not self.tool_call_id:
+        # 允许传裸字符串(如 role="tool"),统一转枚举;非法值直接报错
+        role = MessageRole(self.role)
+        object.__setattr__(self, "role", role)
+        if role == MessageRole.TOOL and not self.tool_call_id:
             raise ValueError("tool 消息必须提供 tool_call_id")
 
 
@@ -97,8 +116,8 @@ class LLMRequest:
         """快速构造单轮文本请求:system(可选)+ 历史消息 + 本轮 user。"""
         conversation = list(history or [])
         if system:
-            conversation.insert(0, LLMMessage(role="system", content=system))
-        conversation.append(LLMMessage(role="user", content=prompt))
+            conversation.insert(0, LLMMessage(role=MessageRole.SYSTEM, content=system))
+        conversation.append(LLMMessage(role=MessageRole.USER, content=prompt))
         return cls(messages=conversation, **options)
 
 
@@ -114,10 +133,12 @@ class LLMToolCallDelta:
 
 @dataclass(frozen=True)
 class LLMStreamEvent:
-    """流式事件增量:text 为文本片段;tool_calls 仅在该轮流结束时给出聚合完整列表。"""
+    """流式事件增量:text 为文本片段;tool_calls 在流结束时聚合返回。"""
 
     text:             str = ""
     tool_calls:       list[LLMToolCall] = field(default_factory=list)
+    usage:            LLMUsage | None = None  # 供应商在流末尾返回的累计用量
+    model:            str = ""                # 供应商响应中的实际模型名
 
 
 @dataclass(frozen=True)
@@ -131,6 +152,6 @@ class LLMResponse:
     text:          str = ""
     tool_calls:    list[LLMToolCall] = field(default_factory=list)
     usage:         LLMUsage = field(default_factory=LLMUsage)
-    finish_reason: FinishReason = "unknown"
+    finish_reason: FinishReason = FinishReason.UNKNOWN
     model:         str | None = None
     raw:           Any = None

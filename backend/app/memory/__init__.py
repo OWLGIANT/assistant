@@ -1,15 +1,13 @@
 """记忆模块:短期对话窗口、历史摘要压缩、长期记忆召回。
 
-职责:在调用 LLM/Agent 前,根据 session_id 组装本轮所需的上下文消息。
-后续实现:
-- 短期:从 store 读取最近 N 轮消息(待 session/message 表就绪);
-- 摘要:超过阈值时把旧对话压缩成摘要;
-- 长期:从 memory 表/向量库召回相关事实。
+当前从 chat_messages 恢复近期的用户问题和最终助手回答;工具调用中间消息
+只用于审计,不直接拼回模型上下文。摘要与长期记忆召回留待后续实现。
 """
 
 from dataclasses import dataclass, field
 
 from app.llm import LLMMessage
+from app.store.session import ChatMessage
 
 
 @dataclass
@@ -20,11 +18,28 @@ class MemoryContext:
     system_prompt: str | None = None                              # 记忆/人格类系统提示词
 
 
-async def build_context(session_id: str, message: str) -> MemoryContext:
-    """组装本轮记忆上下文。
+def _to_llm_history(rows: list[ChatMessage], current_message: str) -> list[LLMMessage]:
+    """只恢复无工具调用的用户/最终助手文本，避免不完整的工具协议消息。"""
+    history = [
+        LLMMessage(role=row.role, content=row.content)
+        for row in rows
+        if row.role in ("user", "assistant")
+        and row.content
+        and not row.tool_calls
+    ]
+    # 最后一条通常是刚保存的本轮用户问题，避免与调用方追加的消息重复。
+    if history and history[-1].role == "user" and history[-1].content == current_message:
+        history.pop()
+    return history[-40:]
 
-    参数:session_id 会话 ID;message 本轮用户消息(供长期记忆相关性召回)。
-    返回:MemoryContext;当前为空实现,后续接入 store 与向量召回。
-    """
-    # TODO: 短期窗口 → 超阈值摘要 → 长期记忆召回
-    return MemoryContext()
+
+async def build_context(
+    session_id: str, message: str, *, store=None
+) -> MemoryContext:
+    """从数据库读取近期对话；store 由业务层注入，避免反向依赖 services。"""
+    if store is None:
+        from app.services.user import get_store
+
+        store = get_store()
+    rows = await store.list_chat_messages(session_id)
+    return MemoryContext(history=_to_llm_history(rows, message))
