@@ -1,0 +1,141 @@
+/** 聊天接口:新对话与问题作答,统一解析 SSE 事件流。 */
+
+import { env } from '@/config/env'
+import { request } from '@/services/http'
+import type { ChatRunOutput } from '@/types/chatSse'
+import type { QuestionAnswer, QuestionRequestedData } from '@/types/question'
+
+export class ChatRequestError extends Error {
+  readonly status: number
+
+  constructor(message: string, status: number) {
+    super(message)
+    this.name = 'ChatRequestError'
+    this.status = status
+  }
+}
+
+export interface StreamHandlers {
+  onStarted?: (data: { run_id: string; session_id: string }) => void
+  onDelta: (delta: string) => void
+  onQuestion?: (data: QuestionRequestedData) => void
+  onToolStarted?: (data: { tool_name: string }) => void
+  onToolCompleted?: (data: { tool_name: string; error: boolean }) => void
+  onCompleted?: (data: { run_id: string; session_id: string; content: string }) => void
+  onError?: (data: { run_id: string; message: string }) => void
+}
+
+/** 解析 SSE 文本缓冲,按 event/data 帧分发,并保留跨 chunk 的残帧。 */
+function consumeSseBuffer(buffer: string, handlers: StreamHandlers): string {
+  const frames = buffer.split('\n\n')
+  const rest = frames.pop() ?? ''
+
+  for (const frame of frames) {
+    let event = ''
+    let data = ''
+    for (const line of frame.split('\n')) {
+      if (line.startsWith('event: ')) event = line.slice(7).trim()
+      if (line.startsWith('data: ')) data += line.slice(6)
+    }
+    if (event === '' || data === '') continue
+
+    try {
+      const payload = JSON.parse(data) as Record<string, unknown>
+      if (event === 'RunStarted') {
+        handlers.onStarted?.(payload as { run_id: string; session_id: string })
+      } else if (event === 'RunContent') {
+        handlers.onDelta(String(payload.delta ?? ''))
+      } else if (event === 'QuestionRequested') {
+        handlers.onQuestion?.(payload as unknown as QuestionRequestedData)
+      } else if (event === 'ToolCallStarted') {
+        handlers.onToolStarted?.(payload as { tool_name: string })
+      } else if (event === 'ToolCallCompleted') {
+        handlers.onToolCompleted?.(payload as { tool_name: string; error: boolean })
+      } else if (event === 'RunCompleted') {
+        handlers.onCompleted?.(
+          payload as unknown as {
+            run_id: string
+            session_id: string
+            content: string
+          },
+        )
+      } else if (event === 'RunError') {
+        handlers.onError?.(payload as { run_id: string; message: string })
+      }
+    } catch {
+      // 单帧解析失败跳过,不中断整条流
+    }
+  }
+  return rest
+}
+
+/** 发起 SSE POST;HTTP 错误在读取流之前抛出。 */
+async function postSse(
+  path: string,
+  body: unknown,
+  handlers: StreamHandlers,
+): Promise<void> {
+  const response = await fetch(`${env.apiBaseUrl.replace(/\/$/, '')}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+    body: JSON.stringify(body),
+  })
+  if (!response.ok || !response.body) {
+    let detail = `HTTP ${response.status}`
+    try {
+      const payload = (await response.json()) as { detail?: unknown }
+      if (typeof payload.detail === 'string') detail = payload.detail
+    } catch {
+      // 非 JSON 错误响应保留 HTTP 状态文案
+    }
+    throw new ChatRequestError(detail, response.status)
+  }
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buffer = consumeSseBuffer(buffer + decoder.decode(value, { stream: true }), handlers)
+  }
+  consumeSseBuffer(buffer + '\n\n', handlers)
+}
+
+/** 流式新对话:session_id 由后端在 RunStarted 中返回并由调用方保存。 */
+export async function streamChat(
+  message: string,
+  sessionId: string,
+  handlers: StreamHandlers,
+): Promise<void> {
+  await postSse(
+    '/v1/chat/run',
+    { message, session_id: sessionId, stream: true },
+    handlers,
+  )
+}
+
+/** 提交问题答案并接收 Agent 续跑事件。 */
+export async function answerQuestionStream(
+  questionId: string,
+  answer: QuestionAnswer,
+  handlers: StreamHandlers,
+): Promise<void> {
+  await postSse(
+    `/v1/chat/questions/${encodeURIComponent(questionId)}/answer`,
+    { ...answer, stream: true },
+    handlers,
+  )
+}
+
+/** 非流式对话:POST /v1/chat/run (stream=false)。 */
+export async function runChat(
+  message: string,
+  sessionId = '',
+): Promise<ChatRunOutput> {
+  return request<ChatRunOutput>('/v1/chat/run', {
+    method: 'POST',
+    body: { message, session_id: sessionId, stream: false },
+  })
+}

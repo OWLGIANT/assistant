@@ -1,0 +1,54 @@
+/* SPARK 主题变量:配色对齐 Trae 浅色风格(白底 + 浅灰面板 + 中性边框),保留珊瑚红做品牌点缀 */
+:root {
+  --spark-gold: #e0483b;
+  --spark-gold-highlight: #c8392b;
+  --spark-bg: #ffffff;
+  --spark-panel-bg: #f7f8fa;
+  --spark-panel-bg-hover: #f2f3f5;
+  --spark-panel-border: rgba(17, 24, 28, 0.08);
+  --spark-panel-border-strong: rgba(17, 24, 28, 0.16);
+  --spark-text-primary: #1a1d21;
+  --spark-text-secondary: #5f6672;
+  --spark-text-tertiary: #9aa1ad;
+  --spark-green: #22a06b;
+  --spark-green-bg: rgba(34, 160, 107, 0.1);
+  --spark-green-border: rgba(34, 160, 107, 0.3);
+  --spark-red: #e5484d;
+  --spark-red-bg: rgba(229, 72, 77, 0.1);
+  --spark-red-border: rgba(229, 72, 77, 0.3);
+  --spark-gold-dim: rgba(224, 72, 59, 0.08);
+  --spark-bg-deeper: #f2f3f5;
+  --spark-glass-bg: rgba(255, 255, 255, 0.8);
+  --spark-shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --spark-shadow-md: 0 2px 8px rgba(16, 24, 40, 0.08);
+  --spark-shadow-lg: 0 8px 28px rgba(16, 24, 40, 0.14);
+  --spark-btn-primary: #1a1d21;
+  --spark-btn-primary-hover: #33383f;
+}
+
+:root[data-theme='dark'] {
+  --spark-gold: #e05c4e;
+  --spark-gold-highlight: #ff7a67;
+  --spark-bg: #0f0f12;
+  --spark-panel-bg: #16161a;
+  --spark-panel-bg-hover: #1c1c21;
+  --spark-panel-border: rgba(230, 226, 216, 0.12);
+  --spark-panel-border-strong: rgba(230, 226, 216, 0.22);
+  --spark-text-primary: #e6e2d8;
+  --spark-text-secondary: #b4afa3;
+  --spark-text-tertiary: #9c9689;
+  --spark-green: #46b478;
+  --spark-green-bg: rgba(70, 180, 120, 0.14);
+  --spark-green-border: rgba(70, 180, 120, 0.35);
+  --spark-red: #eb645a;
+  --spark-red-bg: rgba(235, 100, 90, 0.14);
+  --spark-red-border: rgba(235, 100, 90, 0.35);
+  --spark-gold-dim: rgba(224, 92, 78, 0.1);
+  --spark-bg-deeper: rgb(10, 10, 13);
+  --spark-glass-bg: rgba(22, 22, 26, 0.7);
+  --spark-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --spark-shadow-md: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --spark-shadow-lg: 0 6px 24px rgba(0, 0, 0, 0.5);
+  --spark-btn-primary: #e6e2d8;
+  --spark-btn-primary-hover: #ffffff;
+}

@@ -1,0 +1,753 @@
+/* AI 助手对话页:SPARK 风格(侧栏 + 对话区 + 输入器),移动端侧栏抽屉化 */
+
+.as-root {
+  display: flex;
+  flex-direction: row;
+  height: 100vh;
+  background: var(--spark-bg);
+}
+
+/* ---------- 左侧栏 ---------- */
+.as-side {
+  display: flex;
+  flex-direction: column;
+  width: 256px;
+  flex-shrink: 0;
+  padding: 16px 12px;
+  border-right: 1px solid var(--spark-panel-border);
+  background: var(--spark-panel-bg);
+}
+
+.as-new {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 10px;
+  background: var(--spark-panel-bg);
+  color: var(--spark-text-primary);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.as-new:hover {
+  background: var(--spark-panel-bg-hover);
+  border-color: var(--spark-panel-border-strong);
+}
+
+.as-new-plus {
+  font-size: 14px;
+  line-height: 1;
+  color: var(--spark-gold);
+}
+
+.as-side-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 12px;
+  margin-bottom: 8px;
+}
+
+.as-side-title {
+  font-family: ui-monospace, monospace;
+  font-size: 10.5px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--spark-text-tertiary);
+}
+
+.as-session-scroll {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.as-session {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  margin-bottom: 4px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.as-session:hover {
+  background: var(--spark-panel-bg-hover);
+}
+
+.as-session-active {
+  background: var(--spark-panel-bg-hover);
+}
+
+.as-session-title {
+  flex: 1;
+  font-size: 13px;
+  color: var(--spark-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.as-session-del {
+  font-size: 14px;
+  color: var(--spark-text-tertiary);
+  line-height: 1;
+}
+
+.as-session-del:hover {
+  color: var(--spark-red);
+}
+
+.as-session-empty {
+  padding: 16px 12px;
+  font-size: 12px;
+  color: var(--spark-text-tertiary);
+  text-align: center;
+}
+
+.as-side-foot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--spark-panel-border);
+}
+
+/* 用户卡片:头像 + 邮箱 + 会员徽章(Trae 风格) */
+.as-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 12px;
+  background: var(--spark-panel-bg);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.as-user:hover {
+  background: var(--spark-panel-bg-hover);
+}
+
+.as-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #e0483b, #8f2d24);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.as-user-email {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--spark-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+.as-plan-badge {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--spark-green-bg);
+  color: var(--spark-green);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+/* 弹出菜单(Trae 风格):悬浮在用户卡片上方 */
+.as-menu-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+}
+
+.as-menu {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 60px;
+  z-index: 31;
+  padding: 8px;
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 16px;
+  background: var(--spark-bg);
+  box-shadow: var(--spark-shadow-lg);
+  display: none;
+}
+
+.as-menu-open {
+  display: flex;
+  flex-direction: column;
+}
+
+.as-menu-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+}
+
+.as-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  font-size: 13px;
+  color: var(--spark-text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.as-menu-item:hover {
+  background: var(--spark-panel-bg-hover);
+}
+
+.as-menu-icon {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.as-menu-arrow {
+  margin-left: auto;
+  color: var(--spark-text-tertiary);
+  font-size: 14px;
+}
+
+.as-menu-value {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--spark-text-tertiary);
+}
+
+.as-menu-value + .as-menu-arrow {
+  margin-left: 6px;
+}
+
+.as-menu-dot {
+  margin-left: auto;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #3b82f6;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+.as-menu-divider {
+  height: 1px;
+  margin: 6px 8px;
+  background: var(--spark-panel-border);
+}
+
+/* 弹窗底部的退出登录:浅灰整宽按钮 */
+.as-menu-logout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 11px 0;
+  border: none;
+  border-radius: 12px;
+  background: var(--spark-panel-bg-hover);
+  color: var(--spark-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.as-menu-logout:hover {
+  background: var(--spark-bg-deeper);
+}
+
+.as-logout-icon {
+  font-size: 13px;
+  line-height: 1;
+}
+
+/* ---------- 主对话区 ---------- */
+.as-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.as-header {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--spark-panel-border);
+  background: var(--spark-panel-bg);
+}
+
+.as-burger {
+  background: none;
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 14px;
+  color: var(--spark-text-primary);
+  cursor: pointer;
+}
+
+.as-header-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--spark-text-primary);
+}
+
+.as-scroll {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.as-content {
+  max-width: 768px;
+  margin: 0 auto;
+  padding: 32px 24px;
+}
+
+/* 空态 */
+.as-empty-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: center;
+}
+
+.as-empty-spark {
+  font-size: 24px;
+  color: var(--spark-gold);
+}
+
+.as-empty-title {
+  font-size: 20px;
+  font-weight: bold;
+  color: var(--spark-text-primary);
+}
+
+.as-empty-sub {
+  max-width: 448px;
+  margin: 12px auto 0;
+  font-size: 14px;
+  line-height: 24px;
+  color: var(--spark-text-tertiary);
+  text-align: center;
+}
+
+/* 消息气泡 */
+.as-msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.as-msg-user {
+  justify-content: flex-end;
+}
+
+/* assistant 左侧机器人头像 */
+.as-bot-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  border: 1px solid var(--spark-panel-border);
+  background: var(--spark-panel-bg);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.as-msg-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  max-width: 82%;
+}
+
+.as-msg-user .as-msg-body {
+  align-items: flex-end;
+}
+
+.as-bubble {
+  max-width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 12px;
+  background: var(--spark-panel-bg);
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--spark-text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.as-bubble-user {
+  border-color: transparent;
+  background: var(--spark-panel-bg-hover);
+  color: var(--spark-text-primary);
+}
+
+.as-thinking {
+  color: var(--spark-text-tertiary);
+}
+
+/* ---------- Agent 结构化问题卡片 ---------- */
+.as-question {
+  width: min(680px, 100%);
+  padding: 18px 20px 16px;
+  border: 1px solid var(--spark-panel-border-strong);
+  border-radius: 16px;
+  background: var(--spark-panel-bg);
+  box-shadow: var(--spark-shadow-md);
+}
+
+.as-question-head {
+  margin-bottom: 14px;
+}
+
+.as-question-title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--spark-text-primary);
+}
+
+.as-question-desc {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--spark-text-secondary);
+  white-space: pre-wrap;
+}
+
+.as-question-options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.as-question-option,
+.as-question-other {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--spark-text-primary);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.as-question-option:hover:not(:disabled),
+.as-question-other:hover:not(:disabled) {
+  background: var(--spark-panel-bg-hover);
+}
+
+.as-question-option.is-selected,
+.as-question-other.is-selected {
+  background: var(--spark-gold-dim);
+}
+
+.as-question-option:disabled,
+.as-question-other:disabled {
+  cursor: default;
+}
+
+.as-question-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  border: 1px solid var(--spark-panel-border-strong);
+  border-radius: 6px;
+  color: var(--spark-text-tertiary);
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.as-question-mark.is-single {
+  border-radius: 50%;
+}
+
+.is-selected > .as-question-mark {
+  border-color: var(--spark-gold);
+  background: var(--spark-gold);
+  color: #fff;
+}
+
+.as-question-option-text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.as-question-option-label {
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.as-question-option-desc,
+.as-question-other-hint {
+  color: var(--spark-text-tertiary);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.as-question-other {
+  margin-top: 4px;
+}
+
+.as-question-other-hint {
+  margin-left: 4px;
+}
+
+.as-question-input-wrap {
+  position: relative;
+  margin: 8px 0 4px 34px;
+}
+
+.as-question-input {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  padding: 10px 12px 26px;
+  border: 1px solid var(--spark-panel-border-strong);
+  border-radius: 10px;
+  background: var(--spark-bg);
+  color: var(--spark-text-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 21px;
+}
+
+.as-question-input:focus {
+  outline: none;
+  border-color: var(--spark-gold);
+}
+
+.as-question-input:disabled {
+  opacity: 0.7;
+}
+
+.as-question-count {
+  position: absolute;
+  right: 10px;
+  bottom: 7px;
+  color: var(--spark-text-tertiary);
+  font-size: 10px;
+}
+
+.as-question-error {
+  margin-top: 8px;
+  color: var(--spark-red);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.as-question-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--spark-panel-border);
+}
+
+.as-question-skip,
+.as-question-submit {
+  min-width: 72px;
+  padding: 8px 16px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.as-question-skip {
+  border: 1px solid var(--spark-panel-border);
+  background: var(--spark-panel-bg);
+  color: var(--spark-text-secondary);
+}
+
+.as-question-submit {
+  border: 1px solid var(--spark-btn-primary);
+  background: var(--spark-btn-primary);
+  color: var(--spark-bg);
+}
+
+.as-question-skip:hover:not(:disabled) {
+  background: var(--spark-panel-bg-hover);
+}
+
+.as-question-submit:hover:not(:disabled) {
+  background: var(--spark-btn-primary-hover);
+}
+
+.as-question-skip:disabled,
+.as-question-submit:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.as-question-result {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--spark-panel-border);
+  color: var(--spark-text-tertiary);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+/* 输入器 */
+.as-composer {
+  display: flex;
+  gap: 10px;
+  max-width: 768px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 16px 24px 20px;
+}
+
+.as-composer-input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 12px;
+  background: var(--spark-panel-bg);
+  color: var(--spark-text-primary);
+  transition: border-color 0.15s ease;
+}
+
+.as-composer-input::placeholder {
+  color: var(--spark-text-tertiary);
+}
+
+.as-composer-input:focus {
+  outline: none;
+  border-color: var(--spark-gold);
+}
+
+.as-composer-send {
+  padding: 12px 20px;
+  border: none;
+  border-radius: 12px;
+  background: var(--spark-btn-primary);
+  color: var(--spark-bg);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.as-composer-send:hover {
+  background: var(--spark-btn-primary-hover);
+}
+
+.as-composer-send:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------- 移动端:侧栏抽屉 ---------- */
+@media (max-width: 768px) {
+  .as-side {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 20;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+    box-shadow: var(--spark-shadow-lg);
+  }
+
+  .as-side-open {
+    transform: translateX(0);
+  }
+
+  .as-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    background: rgba(0, 0, 0, 0.35);
+  }
+
+  .as-header {
+    display: flex;
+  }
+
+  .as-content {
+    padding: 20px 16px;
+  }
+
+  .as-composer {
+    padding: 12px 16px 16px;
+  }
+
+  .as-composer-input {
+    font-size: 16px;
+  }
+
+  .as-msg-body {
+    max-width: 88%;
+  }
+
+  .as-question {
+    padding: 14px 12px;
+  }
+
+  .as-question-input-wrap {
+    margin-left: 0;
+  }
+}

@@ -1,0 +1,33 @@
+@import './theme.css';
+@import './auth.css';
+@import './chat.css';
+@import './hub.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family:
+    Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: var(--spark-bg);
+  color: var(--spark-text-primary);
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}

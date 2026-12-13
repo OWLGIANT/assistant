@@ -1,0 +1,185 @@
+/* 能力中心页:连通状态条 + Agents 列表 + 能力宫格(对齐 spark-uni agent-hub) */
+
+.hub-root {
+  min-height: 100vh;
+  background: var(--spark-bg);
+}
+
+.hub-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--spark-panel-border);
+  background: var(--spark-panel-bg);
+}
+
+.hub-back {
+  background: none;
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 8px;
+  padding: 4px 12px;
+  font-size: 15px;
+  color: var(--spark-text-primary);
+  cursor: pointer;
+}
+
+.hub-back:hover {
+  background: var(--spark-panel-bg-hover);
+}
+
+.hub-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--spark-text-primary);
+}
+
+.hub-content {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+/* 连通状态条 */
+.hub-health {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 10px;
+}
+
+.hub-health-ok {
+  background: var(--spark-green-bg);
+}
+
+.hub-health-ok .hub-health-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--spark-green);
+}
+
+.hub-health-bad {
+  background: var(--spark-red-bg);
+}
+
+.hub-health-bad .hub-health-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--spark-red);
+}
+
+.hub-health-pending {
+  background: var(--spark-panel-bg-hover);
+}
+
+.hub-health-pending .hub-health-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--spark-text-tertiary);
+}
+
+.hub-health-text {
+  font-size: 13px;
+  color: var(--spark-text-primary);
+}
+
+.hub-health-refresh {
+  margin-left: auto;
+  background: none;
+  border: none;
+  padding: 4px 8px;
+  font-size: 15px;
+  color: var(--spark-text-secondary);
+  cursor: pointer;
+}
+
+.hub-health-refresh:hover {
+  color: var(--spark-text-primary);
+}
+
+/* 分区标题 */
+.hub-section {
+  margin: 20px 2px 10px;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--spark-text-secondary);
+}
+
+.hub-empty {
+  padding: 16px 0;
+  font-size: 13px;
+  color: var(--spark-text-tertiary);
+  text-align: center;
+  border: 1px dashed var(--spark-panel-border);
+  border-radius: 12px;
+}
+
+/* 能力宫格 */
+.hub-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.hub-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px 12px;
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 12px;
+  background: var(--spark-panel-bg);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.hub-cell:hover {
+  background: var(--spark-panel-bg-hover);
+  border-color: var(--spark-panel-border-strong);
+}
+
+.hub-cell-disabled {
+  opacity: 0.55;
+}
+
+.hub-cell-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  background: var(--spark-gold-dim);
+  font-size: 18px;
+}
+
+.hub-cell-title {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--spark-text-primary);
+}
+
+.hub-cell-desc {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--spark-text-tertiary);
+}
+
+/* 移动端:宫格两列,内容区收窄 */
+@media (max-width: 640px) {
+  .hub-content {
+    padding: 16px;
+  }
+
+  .hub-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

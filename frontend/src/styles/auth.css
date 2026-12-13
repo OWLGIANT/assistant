@@ -1,0 +1,407 @@
+/* 登录/注册页:SPARK 分栏布局(品牌左 / 表单右),≤900px 纵向堆叠 */
+
+
+.lg-main {
+  display: flex;
+  flex-direction: row;
+  min-height: 100vh;
+  background: var(--spark-bg);
+}
+
+/* 左侧品牌区 */
+.lg-brand {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 64px;
+  position: relative;
+  overflow: hidden;
+}
+
+.lg-halo {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(64px);
+  pointer-events: none;
+}
+
+.lg-halo-a {
+  left: -128px;
+  top: 33%;
+  width: 448px;
+  height: 448px;
+  background: var(--spark-gold-dim);
+}
+
+.lg-halo-b {
+  right: -64px;
+  bottom: 0;
+  width: 288px;
+  height: 288px;
+  background: var(--spark-gold-dim);
+}
+
+.lg-brand-top {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+
+.lg-mark {
+  color: var(--spark-gold);
+  font-size: 22px;
+  margin-right: 12px;
+}
+
+.lg-name {
+  font-family: 'SF Mono', ui-monospace, monospace;
+  font-size: 20px;
+  font-weight: bold;
+  letter-spacing: 2px;
+  color: var(--spark-text-primary);
+}
+
+.lg-gold {
+  color: var(--spark-gold);
+}
+
+.lg-hero {
+  max-width: 512px;
+  position: relative;
+}
+
+.lg-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  margin-bottom: 28px;
+  border: 1px solid var(--spark-green-border);
+  border-radius: 999px;
+  background: var(--spark-green-bg);
+}
+
+.lg-chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  margin-right: 8px;
+  background: var(--spark-green);
+}
+
+.lg-chip-text {
+  font-family: ui-monospace, monospace;
+  font-size: 10.5px;
+  letter-spacing: 2px;
+  color: var(--spark-green);
+}
+
+.lg-h1 {
+  font-size: 48px;
+  line-height: 52px;
+  font-weight: bold;
+  letter-spacing: -1px;
+  color: var(--spark-text-primary);
+}
+
+.lg-h1-gold {
+  color: var(--spark-gold);
+}
+
+.lg-sub {
+  max-width: 448px;
+  margin-top: 20px;
+  font-size: 16px;
+  line-height: 26px;
+  color: var(--spark-text-tertiary);
+}
+
+.lg-stats {
+  display: flex;
+  max-width: 448px;
+  position: relative;
+}
+
+.lg-stat {
+  width: 128px;
+  margin-right: 32px;
+}
+
+.lg-stat-v {
+  font-family: ui-monospace, monospace;
+  font-size: 30px;
+  font-weight: bold;
+  color: var(--spark-text-primary);
+}
+
+.lg-stat-l {
+  margin-top: 4px;
+  font-size: 10.5px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--spark-text-tertiary);
+}
+
+/* 右侧表单区 */
+.lg-form-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px;
+}
+
+.lg-form {
+  width: 100%;
+  max-width: 384px;
+}
+
+.lg-title {
+  font-size: 30px;
+  font-weight: bold;
+  color: var(--spark-text-primary);
+}
+
+.lg-desc {
+  margin: 6px 0 28px;
+  font-size: 14px;
+  color: var(--spark-text-tertiary);
+}
+
+.lg-field {
+  margin-bottom: 16px;
+}
+
+.lg-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  color: var(--spark-text-secondary);
+}
+
+.lg-input {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 10px;
+  background: var(--spark-panel-bg);
+  color: var(--spark-text-primary);
+  transition: border-color 0.15s ease;
+}
+
+.lg-input::placeholder {
+  color: var(--spark-text-tertiary);
+}
+
+.lg-input:focus {
+  outline: none;
+  border-color: var(--spark-gold);
+}
+
+.lg-error {
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border: 1px solid var(--spark-red-border);
+  border-radius: 8px;
+  background: var(--spark-red-bg);
+}
+
+.lg-error-text {
+  font-size: 12px;
+  color: var(--spark-red);
+}
+
+.lg-submit {
+  width: 100%;
+  padding: 12px 0;
+  margin-top: 8px;
+  border: none;
+  border-radius: 10px;
+  background: var(--spark-btn-primary);
+  color: var(--spark-bg);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.lg-submit:hover {
+  background: var(--spark-btn-primary-hover);
+}
+
+.lg-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.lg-reg {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 20px;
+}
+
+.lg-reg-text {
+  font-size: 12px;
+  color: var(--spark-text-tertiary);
+}
+
+.lg-reg-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--spark-gold);
+  cursor: pointer;
+}
+
+.lg-reg-link:hover {
+  color: var(--spark-gold-highlight);
+}
+
+.lg-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--spark-panel-border);
+}
+
+.lg-ver {
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--spark-text-tertiary);
+}
+
+/* ---------- 账户页 ---------- */
+.ac-info {
+  margin: 0 0 20px;
+}
+
+.ac-info-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 10px;
+  background: var(--spark-panel-bg);
+}
+
+.ac-info-row dt {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--spark-text-tertiary);
+}
+
+.ac-info-row dd {
+  margin: 0;
+  font-size: 13px;
+  color: var(--spark-text-primary);
+  word-break: break-all;
+  text-align: right;
+}
+
+.ac-notice {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: var(--spark-green);
+}
+
+.ac-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+  font-size: 13px;
+}
+
+.ac-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 12px;
+  color: var(--spark-gold);
+  cursor: pointer;
+}
+
+.ac-link:hover {
+  color: var(--spark-gold-highlight);
+}
+
+.ac-link.ac-danger {
+  color: var(--spark-red);
+}
+
+.ac-delete-confirm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--spark-text-tertiary);
+}
+
+@media (max-width: 900px) {
+  .ac-info-row {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .ac-info-row dd {
+    text-align: left;
+  }
+}
+
+
+/* 移动端:品牌区收缩为顶部横幅,表单铺满 */
+@media (max-width: 900px) {
+  .lg-main {
+    flex-direction: column;
+  }
+
+  .lg-brand {
+    padding: 32px 24px 40px;
+    gap: 24px;
+  }
+
+  .lg-hero {
+    max-width: none;
+  }
+
+  .lg-h1 {
+    font-size: 32px;
+    line-height: 38px;
+  }
+
+  .lg-sub {
+    font-size: 14px;
+    line-height: 22px;
+  }
+
+  .lg-stats {
+    max-width: none;
+  }
+
+  .lg-stat {
+    width: auto;
+    flex: 1;
+    margin-right: 12px;
+  }
+
+  .lg-form-wrap {
+    padding: 32px 24px 48px;
+  }
+
+  .lg-title {
+    font-size: 24px;
+  }
+
+  .lg-input {
+    font-size: 16px;
+  }
+}
