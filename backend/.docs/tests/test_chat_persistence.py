@@ -50,6 +50,16 @@ def persistence(monkeypatch, tmp_path):
     monkeypatch.setattr(user_service, "_store", store)
     monkeypatch.setattr(chat_service.runner, "_llm_client", llm)
     monkeypatch.setattr(chat_service.runner, "llm_enabled", lambda: True)
+
+    async def skip_analysis(**kwargs):
+        """本文件只验证聊天持久化，会话分析由专用集成测试覆盖。"""
+        return kwargs["original_message"]
+
+    monkeypatch.setattr(
+        chat_service.conversation_preparation,
+        "prepare_user_message",
+        skip_analysis,
+    )
     yield store, llm
     asyncio.run(store.close())
 

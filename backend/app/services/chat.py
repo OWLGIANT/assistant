@@ -1,15 +1,15 @@
-"""新对话业务入口：组装上下文、本地回显，并调用 Agent 运行器。"""
+"""新对话业务入口：组装上下文，并调用 Agent 运行器。"""
 
-import asyncio
 import uuid
 from collections.abc import AsyncIterator
+from dataclasses import dataclass
 
 from fastapi import HTTPException, status
 
 from app.core.logging import get_logger
 from app.llm import LLMMessage, MessageRole
 from app.memory import build_context
-from app.rag import retrieve, to_system_context
+from app.rag import retrieve_knowledge, to_system_context
 from app.schemas.chat import (
     ChatMessageItem,
     ChatMessageListOutput,
@@ -19,15 +19,43 @@ from app.schemas.chat import (
     ChatSessionItem,
     ChatSessionListOutput,
     ChatStreamEvent,
-    ChatStreamEventName,
-    RunContentData,
 )
-from app.services import runner
+from app.services import conversation_preparation, runner
 from app.services.user import get_store
+from app.store.session import ChatMessage
 
 logger = get_logger(__name__)
 
-_ECHO_CHAR_DELAY = 1
+
+@dataclass
+class PreparedRun:
+    """本轮前置分析产物及主模型组装所需的消息标识。"""
+
+    model_message: str
+    current_message_id: int
+    history_rows: list[ChatMessage]
+    knowledge_citations: list[dict] | None = None
+
+
+def _citation_payload(retrieval) -> list[dict]:
+    """把本轮实际召回片段转成可持久化的来源快照。"""
+    from app.rag import RetrievalStatus
+
+    if retrieval.status != RetrievalStatus.HITS:
+        return []
+    return [
+        {
+            "document_id": chunk.document_id,
+            "document_title": chunk.document_title,
+            "source": chunk.source,
+            "document_path": chunk.document_path,
+            "section": chunk.section,
+            "chunk_index": chunk.chunk_index,
+            "score": chunk.score,
+            "match_type": chunk.match_type,
+        }
+        for chunk in retrieval.chunks
+    ]
 
 
 def _new_ids(session_id: str = "") -> tuple[str, str]:
@@ -35,12 +63,28 @@ def _new_ids(session_id: str = "") -> tuple[str, str]:
     return run_id, session_id or f"sess_{uuid.uuid4().hex[:12]}"
 
 
-async def _initial_messages(message: str, session_id: str) -> list[LLMMessage]:
+async def _initial_messages(
+    session_id: str,
+    prepared: PreparedRun,
+    *,
+    user_id: str,
+) -> list[LLMMessage]:
     """组装记忆、知识库、系统提示词和本轮用户消息。"""
-    memory = await build_context(session_id, message, store=get_store())
-    chunks = await retrieve(message)
+    message = prepared.model_message
+    memory = await build_context(
+        session_id,
+        message,
+        user_id=user_id,
+        current_message_id=prepared.current_message_id,
+        history_rows=prepared.history_rows,
+        store=get_store(),
+    )
+    retrieval = await retrieve_knowledge(message, store=get_store())
+    prepared.knowledge_citations = _citation_payload(retrieval)
     system = "\n\n".join(
-        part for part in (memory.system_prompt, to_system_context(chunks)) if part
+        part
+        for part in (memory.system_prompt, to_system_context(retrieval))
+        if part
     )
 
     messages = list(memory.history)
@@ -51,11 +95,55 @@ async def _initial_messages(message: str, session_id: str) -> list[LLMMessage]:
 
 ######################################################################################################################################################
 
-async def _prepare_run(req: ChatRunRequest, run_id: str, session_id: str) -> None:
-    """创建会话并先保存用户问题；失败时由调用方记录错误轨迹。"""
+async def _validate_session_access(req: ChatRunRequest, session_id: str) -> None:
+    """显式续写必须匹配非空用户身份；新会话沿用当前匿名创建流程。"""
+    if not req.session_id:
+        return
+    if not req.user_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="会话不存在"
+        )
+    session = await get_store().get_chat_session(
+        session_id, user_id=req.user_id
+    )
+    if session is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="会话不存在"
+        )
+
+
+async def preflight_chat_access(req: ChatRunRequest) -> None:
+    """供流式路由在建立 SSE 前校验续写会话归属。"""
+    await _validate_session_access(req, req.session_id)
+
+
+async def _prepare_run(
+    req: ChatRunRequest, run_id: str, session_id: str
+) -> PreparedRun:
+    """保存原话并执行前置会话分析，返回本轮消息及可复用历史。"""
     store = get_store()
-    await store.ensure_chat_session(session_id, req.user_id, req.message[:24] or "新会话")
-    await store.add_chat_message(session_id, "user", req.message)
+    await _validate_session_access(req, session_id)
+    is_first_message = not await store.has_user_messages(session_id)
+    history_rows = await store.list_chat_messages(session_id)
+    await store.ensure_chat_session(
+        session_id, req.user_id, req.message[:24] or "新会话"
+    )
+    message_row = await store.add_chat_message(session_id, "user", req.message)
+    model_message = await conversation_preparation.prepare_user_message(
+        store=store,
+        session_id=session_id,
+        message_id=message_row.id,
+        original_message=req.message,
+        history_rows=history_rows,
+        is_first_message=is_first_message,
+        llm=runner.get_llm_client(),
+        user_id=req.user_id,
+    )
+    return PreparedRun(
+        model_message=model_message,
+        current_message_id=message_row.id,
+        history_rows=history_rows,
+    )
 
 
 def _run_context(
@@ -65,6 +153,7 @@ def _run_context(
     messages: list[LLMMessage],
     *,
     stream_output: bool,
+    knowledge_citations: list[dict] | None = None,
 ) -> runner.RunContext:
     """构造带归属与审计信息的运行上下文。"""
     return runner.RunContext(
@@ -74,6 +163,7 @@ def _run_context(
         user_id=req.user_id,
         question=req.message,
         stream_output=stream_output,
+        knowledge_citations=list(knowledge_citations or []),
     )
 
 
@@ -109,36 +199,14 @@ async def list_session_messages(session_id: str, user_id: str) -> ChatMessageLis
 async def stream_chat(req: ChatRunRequest) -> AsyncIterator[ChatStreamEvent]:
     """新对话流式入口。"""
     run_id, session_id = _new_ids(req.session_id)
-    agent_id = "llm" if runner.llm_enabled() else "echo"
-    yield runner.started_event(run_id, session_id, agent_id)
-
-    if not runner.llm_enabled():
-        context = _run_context(req, run_id, session_id, [], stream_output=True)
-        try:
-            await _prepare_run(req, run_id, session_id)
-            for char in req.message:
-                await asyncio.sleep(_ECHO_CHAR_DELAY)
-                yield runner.event(
-                    ChatStreamEventName.RUN_CONTENT, RunContentData(delta=char)
-                )
-            await get_store().add_chat_message(session_id, "assistant", req.message)
-            context.status = ChatRunStatus.COMPLETED
-            context.final_text = req.message
-            await runner.persist_run(context, record_usage=False)
-        except Exception as exc:
-            context.status = ChatRunStatus.ERROR
-            context.error_message = str(exc)[:2000] or type(exc).__name__
-            await runner.persist_run(context, record_usage=False)
-            yield runner.error_event(run_id, "消息保存失败", exc)
-            return
-        yield runner.completed_event(run_id, session_id, req.message)
-        return
+    yield runner.started_event(run_id, session_id, "llm")
 
     context = _run_context(req, run_id, session_id, [], stream_output=True)
     try:
-        await _prepare_run(req, run_id, session_id)
-        messages = await _initial_messages(req.message, session_id)
+        prepared = await _prepare_run(req, run_id, session_id)
+        messages = await _initial_messages(session_id, prepared, user_id=req.user_id)
         context.messages = messages
+        context.knowledge_citations = list(prepared.knowledge_citations or [])
     except Exception as exc:
         logger.info("初始化聊天失败 run_id=%s", run_id, exc_info=True)
         context.status = ChatRunStatus.ERROR
@@ -148,30 +216,23 @@ async def stream_chat(req: ChatRunRequest) -> AsyncIterator[ChatStreamEvent]:
         yield runner.error_event(run_id, "模型调用失败", exc)
         return
 
-    async for stream_event in runner.stream_with_errors(context, error_prefix="模型调用失败"):
+    async for stream_event in runner.stream_with_errors(
+        context, error_prefix="模型调用失败"
+    ):
         yield stream_event
 
 
 async def chat_once(req: ChatRunRequest) -> ChatRunOutput:
     """非流式新对话；遇到 ask_user 返回 waiting_input + question。"""
     run_id, session_id = _new_ids(req.session_id)
-    if not runner.llm_enabled():
-        context = _run_context(req, run_id, session_id, [], stream_output=False)
-        await _prepare_run(req, run_id, session_id)
-        await get_store().add_chat_message(session_id, "assistant", req.message)
-        context.status = ChatRunStatus.COMPLETED
-        context.final_text = req.message
-        await runner.persist_run(context, record_usage=False)
-        return ChatRunOutput(
-            run_id=run_id,
-            session_id=session_id,
-            agent_id="echo",
-            content=req.message,
-        )
-
-    await _prepare_run(req, run_id, session_id)
-    messages = await _initial_messages(req.message, session_id)
+    prepared = await _prepare_run(req, run_id, session_id)
+    messages = await _initial_messages(session_id, prepared, user_id=req.user_id)
     context = _run_context(
-        req, run_id, session_id, messages, stream_output=False
+        req,
+        run_id,
+        session_id,
+        messages,
+        stream_output=False,
+        knowledge_citations=prepared.knowledge_citations,
     )
     return await runner.run_to_output(context, with_usage=True)

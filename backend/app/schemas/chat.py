@@ -72,6 +72,19 @@ class ChatSessionListOutput(BaseModel):
     items: list[ChatSessionItem]
 
 
+class ChatCitation(BaseModel):
+    """回答使用的知识库来源快照，不复制整段正文。"""
+
+    document_id: int = 0
+    document_title: str = ""
+    source: str = ""
+    document_path: str = ""
+    section: str = ""
+    chunk_index: int = 0
+    score: float = 0.0
+    match_type: str = "vector"
+
+
 class ChatMessageItem(BaseModel):
     """历史聊天中的一条用户消息或最终助手回答。"""
 
@@ -81,6 +94,7 @@ class ChatMessageItem(BaseModel):
     role:       Literal["user", "assistant"] # 消息角色
     content:    str                  # 可展示的消息正文
     created_at: datetime             # 消息创建时间
+    citations:  list[ChatCitation] = []  # 助手回答的知识库来源快照
 
 
 class ChatMessageListOutput(BaseModel):
@@ -145,6 +159,7 @@ class ChatRunOutput(BaseModel):
     tools:      list[ChatToolCall] = []     # Tools     工具调用明细
     metrics:    ChatMetrics  = ChatMetrics() # Metrics   token 用量
     question:   ChatQuestion | None = None  # Question  waiting_input 时的待答问题
+    citations:  list[ChatCitation] = []     # Citations 本轮知识库来源
 
 
 # ---------- 流式响应事件结构体(SSE 契约) ----------
@@ -182,6 +197,7 @@ class RunCompletedData(BaseModel):
     run_id:     str  # RunID   本轮运行 ID
     session_id: str  # SessionID 会话 ID
     content:    str  # Content 完整答案文本
+    citations:  list[ChatCitation] = []  # 本轮知识库来源快照
 
 
 class RunErrorData(BaseModel):

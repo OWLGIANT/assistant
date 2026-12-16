@@ -18,6 +18,7 @@ from app.llm import (
     MessageRole,
 )
 from app.schemas.chat import (
+    ChatCitation,
     ChatMetrics,
     ChatMetricsDetails,
     ChatRunOutput,
@@ -71,6 +72,7 @@ class RunContext:
     steps:              list[dict] = field(default_factory=list)      # 每轮模型决策与文本摘要
     tools:              list[dict] = field(default_factory=list)     # 每次工具调用的参数、结果和耗时
     prior_duration_ms:  int = 0                                       # 答题前已消耗的运行时长，续跑时累加
+    knowledge_citations: list[dict] = field(default_factory=list)    # 本轮知识库来源快照
 
 
 def get_llm_client() -> LLMClient:
@@ -101,10 +103,19 @@ def started_event(run_id: str, session_id: str, agent_id: str) -> ChatStreamEven
     )
 
 
-def completed_event(run_id: str, session_id: str, content: str) -> ChatStreamEvent:
+def completed_event(
+    run_id: str, session_id: str, content: str, citations: list[dict] | None = None
+) -> ChatStreamEvent:
+    from app.schemas.chat import ChatCitation
+
     return event(
         ChatStreamEventName.RUN_COMPLETED,
-        RunCompletedData(run_id=run_id, session_id=session_id, content=content),
+        RunCompletedData(
+            run_id=run_id,
+            session_id=session_id,
+            content=content,
+            citations=[ChatCitation(**item) for item in (citations or [])],
+        ),
     )
 
 
@@ -176,6 +187,7 @@ def _message_records(
             "role": message.role.value,
             "content": message.content,
             "tool_calls": tool_data,
+            "citations": [],
         }
         if usage is not None and message.role == MessageRole.ASSISTANT:
             record["tokens_in"] = usage.input_tokens
@@ -231,6 +243,7 @@ async def persist_run(context: RunContext, *, record_usage: bool = True) -> None
             tokens_in=context.usage.input_tokens,
             tokens_out=context.usage.output_tokens,
             duration_ms=_duration_ms(context),
+            knowledge_citations=context.knowledge_citations,
         )
         if record_usage and context.status in (
             ChatRunStatus.COMPLETED,
@@ -395,30 +408,48 @@ def _prepare_llm_request(context: RunContext, allow_tools: bool) -> LLMRequest:
 async def _stream_llm_response(
     request: LLMRequest, turn: _ModelTurn
 ) -> AsyncIterator[ChatStreamEvent]:
-    """步骤 2a：消费流式分片，推送文本增量并聚合工具调用与用量。"""
+    """步骤 2a：消费流式分片，推送文本增量并聚合工具调用与用量。
+
+    职责：把 _llm_client.stream_events 产出的每个分片 chunk 归拢到 turn：
+    - 文本增量：立即转成 RUN_CONTENT 事件推给前端（打字机效果），同时本地暂存；
+    - 工具调用：供应商按 index 分片下发，client 层已聚合完整，这里直接覆盖保存；
+    - 用量/模型名：通常只在流末尾出现一次，覆盖保存即可。
+    流正常结束后把暂存文本拼接回 turn.text，供步骤 3 记录和最终回答使用。
+    """
+    # 读取流式调用的总超时时间（秒）；假客户端无 config 属性时兜底 120 秒。
     config = getattr(_llm_client, "config", None)
     timeout = getattr(config, "stream_total_timeout", 120.0)
+    # parts 暂存本次流式响应的全部文本增量，流结束后拼接成完整回答。
     parts: list[str] = []
 
     try:
+        # 整个流必须在 timeout 秒内完成，防止模型卡住导致请求永久挂起。
         async with asyncio.timeout(timeout):
+            # 逐块消费模型输出；chunk 是一次流式分片（文本/工具/用量三类信息）。
             async for chunk in _llm_client.stream_events(request):
                 if chunk.text:
+                    # 文本增量：一边暂存供运行结束汇总，一边推给前端实时显示。
                     parts.append(chunk.text)
                     yield event(
                         ChatStreamEventName.RUN_CONTENT,
                         RunContentData(delta=chunk.text),
                     )
                 if chunk.tool_calls:
+                    # 工具调用在流末尾由 client 层聚合为完整列表后一次性给出；
+                    # 直接覆盖保存，等本轮响应结束后统一执行。
                     turn.tool_calls = chunk.tool_calls
 
+                # 用量和模型名只在流末尾的 usage chunk 中出现，用 getattr 是为了
+                # 兼容没有这两个字段的简化假客户端；出现即覆盖，保留最后一次。
                 chunk_usage = getattr(chunk, "usage", None)
                 if chunk_usage is not None:
                     turn.usage = chunk_usage
                 turn.model = getattr(chunk, "model", "") or turn.model
     except TimeoutError as exc:
+        # 补充具体超时秒数再抛出，交给上层统一转换成 RUN_ERROR 事件。
         raise TimeoutError(f"模型流式调用超过 {timeout:g} 秒未完成") from exc
 
+    # 流正常结束：把暂存的全部文本增量拼接成完整回答写入 turn。
     turn.text = "".join(parts)
 
 
@@ -441,6 +472,23 @@ def _record_model_turn(context: RunContext, turn: _ModelTurn) -> None:
     context.tool_turns += 1
     context.final_text = turn.text
     context.last_had_tool_call = bool(turn.tool_calls)
+    if turn.tool_calls:
+        logger.info(
+            "模型决定调用工具 run=%s turn=%s tools=%s",
+            context.run_id,
+            context.turns,
+            json.dumps(
+                [
+                    {
+                        "id": call.id,
+                        "name": call.name,
+                        "arguments": call.arguments,
+                    }
+                    for call in turn.tool_calls
+                ],
+                ensure_ascii=False,
+            ),
+        )
     context.steps.append(
         {
             "turn": context.turns,
@@ -545,12 +593,14 @@ async def _execute_tool_calls(
 
 
 async def _finish_text_answer(context: RunContext, turn: _ModelTurn) -> None:
-    """分支 4a：保存没有工具调用的最终助手回答。"""
-    await persist_new_messages(
-        context,
-        [LLMMessage(role=MessageRole.ASSISTANT, content=turn.text)],
-        turn.usage,
-    )
+    """保存最终助手回答，并把本轮知识来源附着到该消息。"""
+    message = LLMMessage(role=MessageRole.ASSISTANT, content=turn.text)
+    records = _message_records([message], turn.usage)
+    records[0]["citations"] = context.knowledge_citations
+    try:
+        await get_store().add_chat_messages(context.session_id, records)
+    except Exception:
+        logger.info("最终回答来源落库失败 run=%s", context.run_id, exc_info=True)
 
 
 async def _handle_question_branch(
@@ -675,7 +725,10 @@ async def stream_with_errors(
             yield stream_event
         if context.pending_question is None:
             yield completed_event(
-                context.run_id, context.session_id, context.final_text
+                context.run_id,
+                context.session_id,
+                context.final_text,
+                context.knowledge_citations,
             )
     except Exception as exc:
         logger.info("Agent 运行失败 run=%s", context.run_id, exc_info=True)
@@ -726,5 +779,8 @@ async def run_to_output(
         agent_id="llm",
         content=context.final_text or "".join(parts),
         status="completed",
+        citations=[
+            ChatCitation(**item) for item in context.knowledge_citations
+        ],
         metrics=ChatMetrics(details=ChatMetricsDetails(model=models)),
     )

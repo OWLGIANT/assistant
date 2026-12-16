@@ -1,0 +1,60 @@
+# 线上应用编排(不含数据库,PostgreSQL 由服务器 /root/postgres 的 compose 单独管理)
+# 使用方法:在服务器 /root/assistant 目录执行 docker compose up -d --build
+# 环境变量从同目录 .env 文件读取(线上敏感配置,不入仓库)
+services:
+  backend:
+    build: ./backend
+    container_name: assistant-backend
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      API_V1_PREFIX: /api/v1
+      # 大模型配置,值从同目录 .env 读取
+      LLM_PROVIDER: ${LLM_PROVIDER:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      # 长期记忆与知识库共用 Embedding；未配置时安全跳过向量能力
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1024}
+      EMBEDDING_TIMEOUT: ${EMBEDDING_TIMEOUT:-30}
+      MEMORY_TOP_K: ${MEMORY_TOP_K:-5}
+      MEMORY_RECALL_MIN_SIMILARITY: ${MEMORY_RECALL_MIN_SIMILARITY:-0.58}
+      MEMORY_DEDUPE_SIMILARITY: ${MEMORY_DEDUPE_SIMILARITY:-0.92}
+      KNOWLEDGE_ENABLED: ${KNOWLEDGE_ENABLED:-true}
+      KNOWLEDGE_TOP_K: ${KNOWLEDGE_TOP_K:-5}
+      KNOWLEDGE_CANDIDATE_K: ${KNOWLEDGE_CANDIDATE_K:-20}
+      KNOWLEDGE_HYBRID_ENABLED: ${KNOWLEDGE_HYBRID_ENABLED:-true}
+      KNOWLEDGE_KEYWORD_CANDIDATE_K: ${KNOWLEDGE_KEYWORD_CANDIDATE_K:-20}
+      KNOWLEDGE_KEYWORD_MIN_COVERAGE: ${KNOWLEDGE_KEYWORD_MIN_COVERAGE:-0.25}
+      KNOWLEDGE_RRF_K: ${KNOWLEDGE_RRF_K:-60}
+      KNOWLEDGE_RERANK_ENABLED: ${KNOWLEDGE_RERANK_ENABLED:-false}
+      KNOWLEDGE_RERANK_CANDIDATE_K: ${KNOWLEDGE_RERANK_CANDIDATE_K:-20}
+      RERANK_BASE_URL: ${RERANK_BASE_URL:-}
+      RERANK_API_KEY: ${RERANK_API_KEY:-}
+      RERANK_MODEL: ${RERANK_MODEL:-}
+      RERANK_TIMEOUT: ${RERANK_TIMEOUT:-20}
+      KNOWLEDGE_MIN_SIMILARITY: ${KNOWLEDGE_MIN_SIMILARITY:-0.60}
+      KNOWLEDGE_CHUNK_SIZE: ${KNOWLEDGE_CHUNK_SIZE:-700}
+      KNOWLEDGE_CHUNK_OVERLAP: ${KNOWLEDGE_CHUNK_OVERLAP:-100}
+      KNOWLEDGE_MIN_CHUNK_CHARS: ${KNOWLEDGE_MIN_CHUNK_CHARS:-80}
+      KNOWLEDGE_MAX_UPLOAD_MB: ${KNOWLEDGE_MAX_UPLOAD_MB:-20}
+      # 博查搜索 MCP,值从同目录 .env 读取
+      BOCHA_API_KEY: ${BOCHA_API_KEY:-}
+      BOCHA_MCP_URL: ${BOCHA_MCP_URL:-https://mcp.bocha.cn/mcp}
+      BOCHA_MCP_TIMEOUT: ${BOCHA_MCP_TIMEOUT:-20}
+      # 通过宿主机端口映射访问既有 PostgreSQL 容器(assistant-postgres)
+      DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD}@host.docker.internal:5432/assistant
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  frontend:
+    build: ./frontend
+    container_name: assistant-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8000:80"

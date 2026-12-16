@@ -39,6 +39,7 @@ class AgentTrace(Base):
     tokens_out:  Mapped[int]      = mapped_column(Integer, default=0)                              # 输出 token 数
     cost_usd:    Mapped[float]    = mapped_column(Float, default=0.0)                              # 成本(美元)
     duration_ms: Mapped[int]      = mapped_column(Integer, default=0)                              # 总耗时(毫秒)
+    knowledge_citations: Mapped[list] = mapped_column(JSON, default=list)                         # 本轮知识来源，供答题续跑
     created_at:  Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)         # 创建时间(UTC)
 
     def __repr__(self) -> str:
@@ -68,6 +69,7 @@ class TraceStoreMixin:
         tokens_in: int,
         tokens_out: int,
         duration_ms: int,
+        knowledge_citations: list | None = None,
     ) -> AgentTrace:
         """新增或更新一次运行轨迹，供暂停、续跑和失败时反复落库。"""
         async with self._session() as session:
@@ -87,6 +89,7 @@ class TraceStoreMixin:
             row.tokens_in = tokens_in
             row.tokens_out = tokens_out
             row.duration_ms = duration_ms
+            row.knowledge_citations = knowledge_citations or []
             await session.commit()
             await session.refresh(row)
             return row

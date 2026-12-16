@@ -14,7 +14,9 @@ import {
   streamChat,
 } from '@/services/chat'
 import { createId } from '@/lib/id'
+import { CitationList } from '@/pages/chat/CitationList'
 import { QuestionCard } from '@/pages/chat/QuestionCard'
+import type { ChatCitation } from '@/types/chat'
 import type { QuestionAnswer, QuestionState } from '@/types/question'
 export function AssistantPage() {
   const {
@@ -144,6 +146,7 @@ export function AssistantPage() {
           content: message.content,
           createdAt: message.created_at,
           status: 'completed',
+          citations: message.citations ?? [],
         })),
       )
     } catch (error) {
@@ -218,9 +221,10 @@ export function AssistantPage() {
           error: message,
         })
       },
-      onCompleted: () => {
+      onCompleted: ({ citations }: { citations?: ChatCitation[] }) => {
         useChatStore.getState().updateMessage(conversationId, assistantId, {
           status: 'completed',
+          citations: citations ?? [],
         })
       },
     }
@@ -541,6 +545,9 @@ export function AssistantPage() {
                             ? toolHint || 'AI 思考中…'
                             : m.content || m.error || ''}
                         </div>
+                      )}
+                      {m.role === 'assistant' && m.status === 'completed' && Boolean(m.content) && (
+                        <CitationList citations={m.citations} />
                       )}
                       {m.question && (
                         <QuestionCard

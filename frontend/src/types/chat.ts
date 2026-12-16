@@ -8,6 +8,17 @@ export type ChatMessageStatus =
   | 'completed'
   | 'error'
 
+export interface ChatCitation {
+  document_id: number
+  document_title: string
+  source: string
+  document_path: string
+  section: string
+  chunk_index: number
+  score: number
+  match_type: 'vector' | 'keyword' | 'hybrid'
+}
+
 export interface ChatMessage {
   id: string
   role: ChatRole
@@ -17,6 +28,7 @@ export interface ChatMessage {
   error?: string
   /** Agent 向用户提问时挂载;与该条 assistant 消息关联 */
   question?: QuestionState
+  citations?: ChatCitation[]
 }
 
 export interface Conversation {
@@ -39,10 +51,21 @@ export interface ChatSessionSummary {
   updated_at: string
 }
 
+/** 非流式聊天响应(POST /v1/chat/run, stream=false),与后端 ChatRunOutput 契约一致 */
+export interface ChatRunOutput {
+  run_id: string
+  session_id: string
+  agent_id: string
+  content: string
+  status: 'completed' | 'error'
+  citations?: ChatCitation[]
+}
+
 /** GET /v1/chat/sessions/{id}/messages 返回的历史消息 */
 export interface ChatHistoryMessage {
   id: number
   role: 'user' | 'assistant'
   content: string
   created_at: string
+  citations?: ChatCitation[]
 }

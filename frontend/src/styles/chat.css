@@ -431,6 +431,45 @@
   color: var(--spark-text-tertiary);
 }
 
+/* 知识库来源快照 */
+.as-citations {
+  width: min(680px, 100%);
+  color: var(--spark-text-secondary);
+  font-size: 12px;
+}
+
+.as-citations summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--spark-text-tertiary);
+}
+
+.as-citation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 10px;
+  background: var(--spark-panel-bg);
+}
+
+.as-citation {
+  display: flex;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--spark-text-secondary);
+  text-align: left;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.as-citation:hover { color: var(--spark-gold); }
+.as-citation-index { color: var(--spark-text-tertiary); }
+
 /* ---------- Agent 结构化问题卡片 ---------- */
 .as-question {
   width: min(680px, 100%);

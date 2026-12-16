@@ -57,6 +57,7 @@ export async function request<T>(
   options: RequestOptions = {},
 ): Promise<T> {
   const { body, headers, timeoutMs = 30_000, signal, ...init } = options
+  const isFormData = body instanceof FormData
   const controller = new AbortController()
   const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs)
 
@@ -71,7 +72,7 @@ export async function request<T>(
   const requestHeaders = new Headers(headers)
   requestHeaders.set('Accept', 'application/json')
 
-  if (body !== undefined) {
+  if (body !== undefined && !isFormData) {
     requestHeaders.set('Content-Type', 'application/json')
   }
 

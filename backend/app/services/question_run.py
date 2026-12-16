@@ -4,11 +4,10 @@ from collections.abc import AsyncIterator
 
 from app.core.logging import get_logger
 from app.llm import LLMUsage
-from app.schemas.chat import ChatRunOutput, ChatStreamEvent
+from app.schemas.chat import ChatStreamEvent
 from app.schemas.question import (
     ChatQuestion,
     QuestionAnswer,
-    QuestionAnswerRequest,
     QuestionStatus,
 )
 from app.services import question as question_service
@@ -67,6 +66,9 @@ async def prepare_answer(
         steps=list(trace.steps) if trace else [],
         tools=list(trace.tools) if trace else [],
         prior_duration_ms=trace.duration_ms if trace else 0,
+        knowledge_citations=(
+            list(trace.knowledge_citations or []) if trace else []
+        ),
     )
     if trace:
         context.usage = LLMUsage(
@@ -92,25 +94,3 @@ async def resume_answer_stream(
         context, error_prefix="恢复对话失败"
     ):
         yield stream_event
-
-
-async def answer_question_once(
-    question_id: str, req: QuestionAnswerRequest
-) -> ChatRunOutput:
-    """非流式答题：校验、续跑并汇总结果。"""
-    context = await prepare_answer(question_id, req)
-    try:
-        return await runner.run_to_output(context)
-    except Exception as exc:
-        logger.info("答题续跑失败 run=%s", context.run_id, exc_info=True)
-        context.status = runner.ChatRunStatus.ERROR
-        context.error_message = str(exc)[:2000] or type(exc).__name__
-        context.steps.append({"error": context.error_message})
-        await get_store().update_question_run(context.run_id, status="error")
-        await runner.persist_run(context)
-        return ChatRunOutput(
-            run_id=context.run_id,
-            session_id=context.session_id,
-            agent_id="llm",
-            status="error",
-        )

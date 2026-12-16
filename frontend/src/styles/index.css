@@ -2,6 +2,7 @@
 @import './auth.css';
 @import './chat.css';
 @import './hub.css';
+@import './knowledge.css';
 
 *,
 *::before,

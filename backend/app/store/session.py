@@ -53,6 +53,7 @@ class ChatMessage(Base):
     tokens_in:  Mapped[int]      = mapped_column(Integer, default=0)                              # 输入 token 数
     tokens_out: Mapped[int]      = mapped_column(Integer, default=0)                              # 输出 token 数
     cost_usd:   Mapped[float]    = mapped_column(Float, default=0.0)                              # 折算成本(美元)
+    citations:  Mapped[list]     = mapped_column(JSON, default=list)                              # 知识库来源快照
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)         # 创建时间(UTC)
 
     def __repr__(self) -> str:
@@ -67,6 +68,7 @@ class ChatMessageRecord(TypedDict, total=False):
     tool_calls: list[dict]
     tokens_in: int
     tokens_out: int
+    citations: list[dict]
 
 
 class SessionStoreMixin:
@@ -96,6 +98,23 @@ class SessionStoreMixin:
             )
             await session.commit()
 
+    async def update_generated_title(
+        self, session_id: str, title: str, replace_titles: set[str]
+    ) -> None:
+        """只替换默认标题或本轮首句降级标题，避免覆盖用户自定义名称。"""
+        if not title or not replace_titles:
+            return
+        async with self._session() as session:
+            await session.execute(
+                update(ChatSession)
+                .where(
+                    ChatSession.id == session_id,
+                    ChatSession.title.in_(replace_titles),
+                )
+                .values(title=title[:64], updated_at=utcnow())
+            )
+            await session.commit()
+
     async def add_chat_message(
         self,
         session_id: str,
@@ -105,6 +124,7 @@ class SessionStoreMixin:
         tool_calls: list | None = None,
         tokens_in: int = 0,
         tokens_out: int = 0,
+        citations: list | None = None,
     ) -> ChatMessage:
         """追加一条消息并返回带自增 ID 的记录，ID 可用于后续增量更新。"""
         row = ChatMessage(
@@ -114,6 +134,7 @@ class SessionStoreMixin:
             tool_calls=tool_calls or [],
             tokens_in=tokens_in,
             tokens_out=tokens_out,
+            citations=citations or [],
         )
         async with self._session() as session:
             session.add(row)
@@ -137,6 +158,7 @@ class SessionStoreMixin:
                         tool_calls=item.get("tool_calls", []),
                         tokens_in=item.get("tokens_in", 0),
                         tokens_out=item.get("tokens_out", 0),
+                        citations=item.get("citations", []),
                     )
                 )
             await session.commit()
@@ -192,6 +214,16 @@ class SessionStoreMixin:
         async with self._session() as session:
             return await session.scalar(stmt)
 
+    async def has_user_messages(self, session_id: str) -> bool:
+        """判断会话是否已有用户消息，作为“仅首轮生成标题”的确定性依据。"""
+        stmt = (
+            select(ChatMessage.id)
+            .where(ChatMessage.session_id == session_id, ChatMessage.role == "user")
+            .limit(1)
+        )
+        async with self._session() as session:
+            return await session.scalar(stmt) is not None
+
     async def list_visible_chat_messages(
         self, session_id: str, *, limit: int = 200
     ) -> list[ChatMessage]:
@@ -218,15 +250,57 @@ class SessionStoreMixin:
         return list(reversed(visible))
 
     async def list_chat_messages(
-        self, session_id: str, *, limit: int = 50
+        self,
+        session_id: str,
+        *,
+        limit: int = 50,
+        before_message_id: int | None = None,
     ) -> list[ChatMessage]:
-        """按时间正序返回最近 limit 条消息，供短期对话窗口使用。"""
+        """返回模型可用的可见历史，按时间正序排列。
+
+        工具结果、纯工具调用指令和空正文不进入模型历史；JSON 字段在
+        Python 中过滤，以兼容 SQLite 与 PostgreSQL。before_message_id
+        用于只读取本轮用户消息之前的历史，避免按文本误删重复消息。
+        """
         stmt = (
             select(ChatMessage)
-            .where(ChatMessage.session_id == session_id)
+            .where(
+                ChatMessage.session_id == session_id,
+                ChatMessage.role.in_(("user", "assistant")),
+                ChatMessage.content != "",
+            )
             .order_by(ChatMessage.id.desc())
-            .limit(limit)
+        )
+        if before_message_id is not None:
+            stmt = stmt.where(ChatMessage.id < before_message_id)
+        async with self._session() as session:
+            rows = list((await session.scalars(stmt)).all())
+        visible = [row for row in rows if not row.tool_calls]
+        if limit > 0:
+            visible = visible[:limit]
+        return list(reversed(visible))
+
+    async def list_archived_chat_messages(
+        self,
+        session_id: str,
+        *,
+        after_message_id: int,
+        before_message_id: int,
+        limit: int = 100,
+    ) -> list[ChatMessage]:
+        """按时间正序读取边界之后、近期窗口之前的一批可见旧消息。"""
+        stmt = (
+            select(ChatMessage)
+            .where(
+                ChatMessage.session_id == session_id,
+                ChatMessage.role.in_(("user", "assistant")),
+                ChatMessage.content != "",
+                ChatMessage.id > after_message_id,
+                ChatMessage.id < before_message_id,
+            )
+            .order_by(ChatMessage.id.asc())
         )
         async with self._session() as session:
             rows = list((await session.scalars(stmt)).all())
-            return list(reversed(rows))
+        visible = [row for row in rows if not row.tool_calls]
+        return visible[:limit]

@@ -49,6 +49,7 @@ def _streaming_response(events) -> StreamingResponse:
 )
 async def run_chat(req: ChatRunRequest):
     """发起新对话;Agent 提问时以 QuestionRequested 事件返回。"""
+    await chat_service.preflight_chat_access(req)
     return _streaming_response(chat_service.stream_chat(req))
 
 

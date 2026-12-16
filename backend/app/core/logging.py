@@ -50,10 +50,8 @@ def setup_logging(level: str = "INFO") -> None:
     root.addHandler(handler)
 
     # 第三方客户端自带的请求行降级到 WARNING,避免刷屏(耗时看请求中间件日志)
-    # ddgs:DuckDuckGo 搜索依赖,每次搜索会向多个引擎发请求并逐行打 INFO
-    for name in ("httpx", "httpx2", "httpcore", "ddgs"):
+    for name in ("httpx", "httpx2", "httpcore"):
         logging.getLogger(name).setLevel(logging.WARNING)
-    logging.getLogger("primp").disabled = True
 
     _configured = True
 

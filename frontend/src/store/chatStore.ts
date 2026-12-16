@@ -8,7 +8,7 @@ import type {
 import type { QuestionState } from '@/types/question'
 
 type MessagePatch = Partial<
-  Pick<ChatMessage, 'content' | 'status' | 'error' | 'question'>
+  Pick<ChatMessage, 'content' | 'status' | 'error' | 'question' | 'citations'>
 >
 
 interface ChatState {

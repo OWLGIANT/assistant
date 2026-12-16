@@ -4,9 +4,9 @@ import { env } from '@/config/env'
 import { request } from '@/services/http'
 import type {
   ChatHistoryMessage,
+  ChatRunOutput,
   ChatSessionSummary,
 } from '@/types/chat'
-import type { ChatRunOutput } from '@/types/chatSse'
 import type { QuestionAnswer, QuestionRequestedData } from '@/types/question'
 
 export class ChatRequestError extends Error {
@@ -25,7 +25,12 @@ export interface StreamHandlers {
   onQuestion?: (data: QuestionRequestedData) => void
   onToolStarted?: (data: { tool_name: string }) => void
   onToolCompleted?: (data: { tool_name: string; error: boolean }) => void
-  onCompleted?: (data: { run_id: string; session_id: string; content: string }) => void
+  onCompleted?: (data: {
+    run_id: string
+    session_id: string
+    content: string
+    citations?: import('@/types/chat').ChatCitation[]
+  }) => void
   onError?: (data: { run_id: string; message: string }) => void
 }
 

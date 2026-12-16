@@ -24,6 +24,8 @@ def create_app() -> FastAPI:
         logger.info("Starting %s in %s", settings.app_name, settings.app_env)
         store = user_service.get_store()
         await store.init_db()  # 建库:按模型创建所有表(已存在则跳过)
+        await store.recover_stale_knowledge_documents()
+        await store.backfill_knowledge_search_tokens()
         yield
         await store.close()  # 关库:释放连接池
         logger.info("Shutting down %s", settings.app_name)

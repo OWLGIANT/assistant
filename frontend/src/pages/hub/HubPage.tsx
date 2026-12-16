@@ -18,7 +18,7 @@ interface HubCell {
 const GRID: HubCell[] = [
   { title: '对话', desc: '流式问答', icon: '💬', path: '/' },
   { title: '记忆', desc: '长期记忆管理', icon: '🧠', path: null },
-  { title: '知识库', desc: '文档索引状态', icon: '📖', path: null },
+  { title: '知识库', desc: '资料入库与检索测试', icon: '📖', path: '/knowledge' },
   { title: '评估', desc: '评测运行记录', icon: '🎯', path: null },
   { title: '指标', desc: '用量与成本', icon: '📊', path: null },
   { title: '追踪', desc: '执行链路', icon: '📈', path: null },
