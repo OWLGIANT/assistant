@@ -64,6 +64,8 @@
   flex: 1;
   overflow-y: auto;
   min-height: 0;
+  /* 会话条数变化时固定滚动条位置，避免列表宽度左右跳动 */
+  scrollbar-gutter: stable;
 }
 
 .as-session {
@@ -304,7 +306,7 @@
 }
 
 .as-header {
-  display: none;
+  display: flex;
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
@@ -328,14 +330,128 @@
   color: var(--spark-text-primary);
 }
 
-.as-scroll {
-  flex: 1;
+.as-kb-picker {
+  position: relative;
+  margin-left: auto;
+}
+
+.as-kb-button,
+.as-kb-secondary,
+.as-kb-primary {
+  min-height: 32px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.as-kb-button,
+.as-kb-secondary {
+  border: 1px solid var(--spark-panel-border-strong);
+  background: var(--spark-panel-bg);
+  color: var(--spark-text-secondary);
+}
+
+.as-kb-primary {
+  border: 1px solid var(--spark-btn-primary);
+  background: var(--spark-btn-primary);
+  color: var(--spark-bg);
+}
+
+.as-kb-button:hover,
+.as-kb-secondary:hover {
+  background: var(--spark-panel-bg-hover);
+}
+
+.as-kb-button:disabled,
+.as-kb-primary:disabled,
+.as-kb-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.as-kb-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  width: 340px;
+  padding: 14px;
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 12px;
+  background: var(--spark-panel-bg);
+  box-shadow: var(--spark-shadow-lg);
+}
+
+.as-kb-popover-title {
+  margin-bottom: 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.as-kb-options {
+  display: flex;
+  max-height: 280px;
   overflow-y: auto;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.as-kb-option {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.as-kb-option:hover {
+  background: var(--spark-panel-bg-hover);
+}
+
+.as-kb-option small,
+.as-kb-empty,
+.as-kb-notice {
+  font-size: 11px;
+  color: var(--spark-text-tertiary);
+}
+
+.as-kb-notice {
+  margin-top: 8px;
+  line-height: 1.5;
+}
+
+.as-kb-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--spark-panel-border);
+}
+
+.as-scroll {
+  position: relative;
+  flex: 1;
   min-height: 0;
+  overflow-y: hidden;
+}
+
+/* 与 AutoGPT 一致：首帧滚底完成前隐藏，避免用户看到滚动过程 */
+.as-scroll-settling {
+  opacity: 0;
+}
+
+.as-scroll-viewport {
+  overscroll-behavior: contain;
 }
 
 .as-content {
   max-width: 768px;
+  min-height: 100%;
   margin: 0 auto;
   padding: 32px 24px;
 }
@@ -468,7 +584,19 @@
 }
 
 .as-citation:hover { color: var(--spark-gold); }
-.as-citation-index { color: var(--spark-text-tertiary); }
+.as-citation-index { flex-shrink: 0; color: var(--spark-text-tertiary); }
+
+.as-citation-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.as-citation-score {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--spark-green);
+  font-variant-numeric: tabular-nums;
+}
 
 /* ---------- Agent 结构化问题卡片 ---------- */
 .as-question {

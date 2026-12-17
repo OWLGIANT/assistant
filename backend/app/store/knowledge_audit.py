@@ -15,6 +15,7 @@ class KnowledgeAuditLog(Base):
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
     action: Mapped[str] = mapped_column(String(32), index=True)
+    knowledge_base_id: Mapped[int] = mapped_column(default=0, index=True)
     document_id: Mapped[int] = mapped_column(default=0, index=True)
     document_path: Mapped[str] = mapped_column(String(512), default="")
     actor: Mapped[str] = mapped_column(String(128), default="local")
@@ -31,6 +32,7 @@ class KnowledgeAuditStoreMixin:
         self,
         *,
         action: str,
+        knowledge_base_id: int = 0,
         document_id: int = 0,
         document_path: str = "",
         actor: str = "local",
@@ -41,6 +43,7 @@ class KnowledgeAuditStoreMixin:
             session.add(
                 KnowledgeAuditLog(
                     action=action,
+                    knowledge_base_id=knowledge_base_id,
                     document_id=document_id,
                     document_path=document_path[:512],
                     actor=actor[:128],
@@ -50,16 +53,18 @@ class KnowledgeAuditStoreMixin:
             await session.commit()
 
     async def list_knowledge_audit_logs(
-        self, limit: int = 50
+        self, limit: int = 50, knowledge_base_ids: list[int] | None = None
     ) -> list[KnowledgeAuditLog]:
-        """按时间倒序返回最近管理记录。"""
-        async with self._session() as session:
-            return list(
-                (
-                    await session.scalars(
-                        select(KnowledgeAuditLog)
-                        .order_by(KnowledgeAuditLog.id.desc())
-                        .limit(max(1, min(limit, 200)))
-                    )
-                ).all()
+        """按时间倒序返回管理记录；传入库 ID 时强制隔离审计数据。"""
+        if knowledge_base_ids is not None and not knowledge_base_ids:
+            return []
+        stmt = select(KnowledgeAuditLog)
+        if knowledge_base_ids:
+            stmt = stmt.where(
+                KnowledgeAuditLog.knowledge_base_id.in_(knowledge_base_ids)
             )
+        stmt = stmt.order_by(KnowledgeAuditLog.id.desc()).limit(
+            max(1, min(limit, 200))
+        )
+        async with self._session() as session:
+            return list((await session.scalars(stmt)).all())

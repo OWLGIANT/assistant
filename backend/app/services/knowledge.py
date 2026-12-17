@@ -22,6 +22,7 @@ from app.store.knowledge import (
     KnowledgeDocumentStatus,
     KnowledgeDocumentSummary,
 )
+from app.store.knowledge_base import KnowledgeBaseVisibility
 
 logger = get_logger(__name__)
 
@@ -54,6 +55,7 @@ async def _audit(action: str, *, document=None, detail: str = "") -> None:
     try:
         await get_store().add_knowledge_audit(
             action=action,
+            knowledge_base_id=getattr(document, "knowledge_base_id", 0),
             document_id=getattr(document, "id", 0),
             document_path=getattr(document, "path", ""),
             detail=detail,
@@ -108,6 +110,48 @@ async def schedule_index(document_id: int) -> None:
         await task
 
 
+async def get_rag_settings(user_id: str = ""):
+    """读取当前用户的完整 RAG 策略，未保存字段沿用环境默认值。"""
+    actor = actor_user_id(user_id)
+    return await get_store().get_retrieval_settings(actor)
+
+
+async def save_rag_settings(req, user_id: str = ""):
+    """保存当前用户的 RAG 策略；下一次检索立即读取新值。"""
+    actor = actor_user_id(user_id)
+    values = req.model_dump()
+    rerank_base_url = values["rerank_base_url"].strip()
+    if rerank_base_url:
+        from urllib.parse import urlparse
+
+        parsed = urlparse(rerank_base_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Rerank 地址必须是有效的 http(s) URL",
+            )
+    values["rerank_base_url"] = rerank_base_url.rstrip("/")
+    values["rerank_model"] = values["rerank_model"].strip()
+    if values["rerank_enabled"] and not values["rerank_model"]:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="启用 rerank 时必须填写模型名",
+        )
+    await get_store().save_ingest_defaults(values, actor)
+    return await get_store().get_retrieval_settings(actor)
+
+
+async def get_runtime_info():
+    """返回 Embedding 配置状态，帮助区分检索问题和索引模型问题。"""
+    settings = get_settings()
+    client = get_embedding_client()
+    return {
+        "embedding_configured": client.is_configured,
+        "embedding_model": client.model,
+        "embedding_dimensions": settings.embedding_dimensions,
+    }
+
+
 def _parameter_values(params) -> dict:
     """提取可持久化的文档级参数。"""
     return {
@@ -134,23 +178,189 @@ def validate_chunking_parameters(params) -> None:
         )
 
 
-async def get_ingest_defaults():
-    """读取上传前默认参数。"""
-    return await get_store().get_ingest_defaults()
+async def get_ingest_defaults(user_id: str = ""):
+    """读取当前用户的上传默认参数。"""
+    return await get_store().get_ingest_defaults(actor_user_id(user_id))
 
 
-async def save_ingest_defaults(req):
-    """保存后续新文档默认参数。"""
+async def save_ingest_defaults(req, user_id: str = ""):
+    """保存当前用户后续新文档默认参数。"""
     validate_chunking_parameters(req)
-    return await get_store().save_ingest_defaults(_parameter_values(req))
+    actor = actor_user_id(user_id)
+    return await get_store().save_ingest_defaults(
+        _parameter_values(req), actor
+    )
 
 
-async def upload_documents(files: list[UploadFile], params=None) -> UploadResult:
-    """逐个读取、解析并备份原始文件；单文件失败不影响同批其他文件。"""
-    settings = get_settings()
-    max_bytes = settings.knowledge_max_upload_mb * 1024 * 1024
+def actor_user_id(user_id: str = "") -> str:
+    """开发环境兼容旧的本地单用户；生产环境缺少用户标识时拒绝管理操作。"""
+    normalized = user_id.strip()
+    if normalized:
+        return normalized
+    if get_settings().app_env != "production":
+        return "local"
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="缺少用户身份",
+    )
+
+
+async def list_knowledge_bases(user_id: str):
+    """列出我拥有和其他用户公开的知识库。"""
+    return await get_store().list_visible_knowledge_bases(actor_user_id(user_id))
+
+
+async def create_knowledge_base(user_id: str, req):
+    """创建当前用户拥有的知识库，名称在本人范围内不可重复。"""
+    owner_id = actor_user_id(user_id)
+    name = req.name.strip()
+    if not name:
+        raise HTTPException(status_code=422, detail="知识库名称不能为空")
+    existing = await get_store().list_visible_knowledge_bases(owner_id)
+    if any(item.is_owner and item.name == name for item in existing):
+        raise HTTPException(status_code=409, detail="已有同名知识库")
+    return await get_store().create_knowledge_base(
+        owner_id=owner_id,
+        name=name,
+        description=req.description.strip(),
+        visibility=req.visibility,
+        enabled=req.enabled,
+        domain_type=req.domain_type,
+    )
+
+
+async def get_viewable_knowledge_base(knowledge_base_id: int, user_id: str):
+    """返回可查看的库；不存在和无权访问统一 404，避免探测他人库。"""
+    actor = actor_user_id(user_id)
+    base = await get_store().get_knowledge_base(knowledge_base_id, actor)
+    if base is None or not (
+        base.owner_id == actor
+        or base.visibility == KnowledgeBaseVisibility.PUBLIC
+    ):
+        raise HTTPException(status_code=404, detail="知识库不存在")
+    return base
+
+
+async def get_owned_knowledge_base(knowledge_base_id: int, user_id: str):
+    """仅所有者可修改库、上传文档或管理资料。"""
+    base = await get_viewable_knowledge_base(knowledge_base_id, user_id)
+    if not base.is_owner:
+        raise HTTPException(status_code=404, detail="知识库不存在")
+    return base
+
+
+async def update_knowledge_base(knowledge_base_id: int, user_id: str, req):
+    """局部更新名称、说明、公开范围或启停状态。"""
+    await get_owned_knowledge_base(knowledge_base_id, user_id)
+    values = req.model_dump(exclude_unset=True)
+    if "name" in values:
+        values["name"] = values["name"].strip()
+        if not values["name"]:
+            raise HTTPException(status_code=422, detail="知识库名称不能为空")
+    updated = await get_store().update_knowledge_base(knowledge_base_id, **values)
+    if updated is None:
+        raise HTTPException(status_code=404, detail="知识库不存在")
+    return updated
+
+
+async def delete_knowledge_base(knowledge_base_id: int, user_id: str) -> int:
+    """所有者删除整个知识库；先取消该库所有文档的后台索引任务。"""
+    base = await get_owned_knowledge_base(knowledge_base_id, user_id)
     store = get_store()
-    defaults = await store.get_ingest_defaults()
+    documents = await store.list_knowledge_documents(
+        knowledge_base_id=knowledge_base_id
+    )
+    for document in documents:
+        task = _index_tasks.pop(document.id, None)
+        if task is not None and not task.done():
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+    deleted = await store.delete_knowledge_base(knowledge_base_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="知识库不存在")
+    logger.info(
+        "知识库已删除 id=%s owner=%s name=%s documents=%s",
+        knowledge_base_id,
+        base.owner_id,
+        base.name,
+        len(documents),
+    )
+    return len(documents)
+
+
+async def resolve_managed_knowledge_base_id(
+    knowledge_base_id: int | None, user_id: str
+) -> int:
+    """上传等操作未指定库时使用当前用户第一个库，没有则创建默认私有库。"""
+    actor = actor_user_id(user_id)
+    if knowledge_base_id is not None:
+        return (await get_owned_knowledge_base(knowledge_base_id, actor)).id
+    bases = await get_store().list_visible_knowledge_bases(actor)
+    owned = next((item for item in bases if item.is_owner), None)
+    if owned is not None:
+        return owned.id
+    return await get_store().ensure_default_knowledge_base(actor)
+
+
+async def validate_binding_ids(
+    user_id: str, knowledge_base_ids: list[int]
+) -> list[int]:
+    """绑定只能选择自己的私有/公开库或他人的公开库；停用库允许配置。"""
+    actor = actor_user_id(user_id)
+    ids = list(dict.fromkeys(knowledge_base_ids))
+    visible = await get_store().list_visible_knowledge_bases(actor)
+    allowed = {item.id for item in visible}
+    if any(kb_id not in allowed for kb_id in ids):
+        raise HTTPException(status_code=404, detail="包含不可用的知识库")
+    return ids
+
+
+async def bind_session_knowledge_bases(
+    session_id: str, user_id: str, knowledge_base_ids: list[int]
+) -> list[int]:
+    """校验会话归属后整体替换多库绑定，包括显式空绑定。"""
+    actor = actor_user_id(user_id)
+    session = await get_store().get_chat_session(session_id, user_id=actor)
+    if session is None:
+        raise HTTPException(status_code=404, detail="会话不存在")
+    ids = await validate_binding_ids(actor, knowledge_base_ids)
+    await get_store().set_session_knowledge_bases(session_id, ids)
+    return ids
+
+
+async def get_session_knowledge_binding(session_id: str, user_id: str) -> list[int]:
+    """读取会话绑定；未显式配置时返回 Agent 默认值。"""
+    actor = actor_user_id(user_id)
+    session = await get_store().get_chat_session(session_id, user_id=actor)
+    if session is None:
+        raise HTTPException(status_code=404, detail="会话不存在")
+    if session.knowledge_bases_configured:
+        return await get_store().list_session_knowledge_base_ids(session_id)
+    return await get_store().list_agent_knowledge_base_ids(actor, "llm")
+
+
+async def bind_agent_knowledge_bases(
+    agent_id: str, user_id: str, knowledge_base_ids: list[int]
+) -> list[int]:
+    """保存当前用户的 Agent 多库默认绑定。"""
+    actor = actor_user_id(user_id)
+    ids = await validate_binding_ids(actor, knowledge_base_ids)
+    await get_store().set_agent_knowledge_bases(actor, agent_id, ids)
+    return ids
+
+
+async def upload_documents(
+    files: list[UploadFile], params=None, *, knowledge_base_id: int
+) -> UploadResult:
+    """逐个读取、解析并备份原始文件；单文件失败不影响同批其他文件。"""
+    store = get_store()
+    owner_id = getattr(
+        await store.get_knowledge_base(knowledge_base_id), "owner_id", "local"
+    )
+    rag_settings = await store.get_retrieval_settings(owner_id)
+    max_bytes = rag_settings.max_upload_mb * 1024 * 1024
+    defaults = await store.get_ingest_defaults(owner_id)
     parameter_source = params or defaults
     validate_chunking_parameters(parameter_source)
     parameters = _parameter_values(parameter_source)
@@ -163,10 +373,11 @@ async def upload_documents(files: list[UploadFile], params=None) -> UploadResult
             content = await upload.read(max_bytes + 1)
             if len(content) > max_bytes:
                 raise ValueError(
-                    f"文件超过 {settings.knowledge_max_upload_mb}MB 上限"
+                    f"文件超过 {rag_settings.max_upload_mb}MB 上限"
                 )
             parsed = await asyncio.to_thread(parse_document, filename, content)
             document_id = await store.upsert_knowledge_document(
+                knowledge_base_id=knowledge_base_id,
                 path=filename,
                 title=parsed.title,
                 source_format=parsed.source_format,
@@ -202,9 +413,17 @@ def schedule_upload_indexes(
         background_tasks.add_task(schedule_index, document.id)
 
 
-async def list_documents() -> tuple[list[KnowledgeDocumentSummary], int, int]:
-    """返回文档列表及就绪、失败数量。"""
-    items = await get_store().list_knowledge_documents()
+async def list_documents(
+    user_id: str, knowledge_base_id: int | None = None
+) -> tuple[list[KnowledgeDocumentSummary], int, int]:
+    """返回当前用户可见文档；指定库时校验查看权限。"""
+    actor = actor_user_id(user_id)
+    if knowledge_base_id is not None:
+        await get_viewable_knowledge_base(knowledge_base_id, actor)
+    items = await get_store().list_knowledge_documents(
+        knowledge_base_id=knowledge_base_id,
+        user_id=actor,
+    )
     ready = sum(
         item.status == KnowledgeDocumentStatus.READY for item in items
     )
@@ -214,19 +433,28 @@ async def list_documents() -> tuple[list[KnowledgeDocumentSummary], int, int]:
     return items, ready, failed
 
 
-async def get_document_detail(document_id: int):
-    """返回文档原文、校对稿和当前片段。"""
+async def get_document_detail(document_id: int, user_id: str = ""):
+    """返回有权查看的文档原文、校对稿和当前片段。"""
+    actor = actor_user_id(user_id)
     document = _document_or_404(
-        await get_store().get_knowledge_document_detail(document_id)
+        await get_store().get_knowledge_document_detail(
+            document_id, user_id=actor
+        )
     )
     chunks = await get_store().list_knowledge_chunks(document_id)
     return document, chunks
 
 
 async def update_document(
-    document_id: int, req: KnowledgeDocumentUpdateRequest
+    document_id: int, req: KnowledgeDocumentUpdateRequest, user_id: str = ""
 ) -> KnowledgeDocumentSummary:
-    """保存人工校对内容并排队重建。"""
+    """仅所有者可保存人工校对内容并排队重建。"""
+    actor = actor_user_id(user_id)
+    _document_or_404(
+        await get_store().get_knowledge_document_summary(
+            document_id, user_id=actor, owned_only=True
+        )
+    )
     store = get_store()
     cleaned_text = req.cleaned_text.strip()
     if not cleaned_text:
@@ -264,6 +492,25 @@ async def update_document(
     )
     await _audit("update", document=document, detail="保存人工校对稿并重新索引")
     return document
+
+
+async def update_document_metadata(document_id: int, req, user_id: str = ""):
+    """仅所有者可更新版本、平台和医疗审核来源，不触发重新索引。"""
+    actor = actor_user_id(user_id)
+    store = get_store()
+    _document_or_404(
+        await store.get_knowledge_document_summary(
+            document_id, user_id=actor, owned_only=True
+        )
+    )
+    values = {
+        key: value.isoformat() if hasattr(value, "isoformat") else value
+        for key, value in req.model_dump(exclude_unset=True).items()
+    }
+    if not await store.update_knowledge_document_metadata(document_id, values):
+        raise HTTPException(status_code=404, detail="知识文档不存在")
+    document = await store.get_knowledge_document_summary(document_id)
+    return _document_or_404(document)
 
 
 def preview_chunks(text: str, params) -> dict:
@@ -336,12 +583,16 @@ def preview_chunks(text: str, params) -> dict:
     }
 
 
-async def preview_document_ingest(document_id: int | None, req):
-    """使用请求中的临时参数试跑；document_id 为空时直接预览传入文本。"""
+async def preview_document_ingest(
+    document_id: int | None, req, user_id: str = ""
+):
+    """使用请求中的临时参数试跑；读取已有文档时校验查看权限。"""
     text = req.text or ""
     if document_id is not None:
         document = _document_or_404(
-            await get_store().get_knowledge_document_detail(document_id)
+            await get_store().get_knowledge_document_detail(
+                document_id, user_id=actor_user_id(user_id)
+            )
         )
         text = req.text if req.text is not None else document.cleaned_text
     if not text.strip():
@@ -352,11 +603,16 @@ async def preview_document_ingest(document_id: int | None, req):
     return preview_chunks(text, req)
 
 
-async def reload_document_from_source(document_id: int) -> KnowledgeDocumentSummary:
-    """读取数据库中的原始文件，重新解析并覆盖清洗稿后重建。"""
+async def reload_document_from_source(
+    document_id: int, user_id: str = ""
+) -> KnowledgeDocumentSummary:
+    """仅所有者可从原始文件重新解析并覆盖清洗稿。"""
     store = get_store()
+    actor = actor_user_id(user_id)
     document = _document_or_404(
-        await store.get_knowledge_document_summary(document_id)
+        await store.get_knowledge_document_summary(
+            document_id, user_id=actor, owned_only=True
+        )
     )
     content = await store.get_knowledge_source_content(document_id)
     if content is None:
@@ -382,11 +638,16 @@ async def reload_document_from_source(document_id: int) -> KnowledgeDocumentSumm
     return updated
 
 
-async def retry_document(document_id: int) -> KnowledgeDocumentSummary:
-    """将失败或卡住的文档重新排队。"""
+async def retry_document(
+    document_id: int, user_id: str = ""
+) -> KnowledgeDocumentSummary:
+    """仅所有者可将失败或卡住的文档重新排队。"""
     store = get_store()
+    actor = actor_user_id(user_id)
     _document_or_404(
-        await store.get_knowledge_document_summary(document_id)
+        await store.get_knowledge_document_summary(
+            document_id, user_id=actor, owned_only=True
+        )
     )
     await store.set_knowledge_document_status(
         document_id, KnowledgeDocumentStatus.QUEUED
@@ -398,9 +659,13 @@ async def retry_document(document_id: int) -> KnowledgeDocumentSummary:
     return document
 
 
-async def delete_document(document_id: int) -> None:
-    """取消索引任务并删除文档及片段。"""
-    existing = await get_store().get_knowledge_document_summary(document_id)
+async def delete_document(document_id: int, user_id: str = "") -> None:
+    """仅所有者可取消索引任务并删除文档及片段。"""
+    actor = actor_user_id(user_id)
+    existing = await get_store().get_knowledge_document_summary(
+        document_id, user_id=actor, owned_only=True
+    )
+    _document_or_404(existing)
     task = _index_tasks.pop(document_id, None)
     if task is not None and not task.done():
         task.cancel()
@@ -413,23 +678,54 @@ async def delete_document(document_id: int) -> None:
     await _audit("delete", document=existing, detail="文档及全部片段已删除")
 
 
-async def list_audit_logs(limit: int = 50):
-    """返回最近管理动作。"""
-    return await get_store().list_knowledge_audit_logs(limit)
+async def list_audit_logs(
+    limit: int = 50, user_id: str = "", knowledge_base_id: int | None = None
+):
+    """返回当前用户拥有库的管理记录；公开库不向使用者暴露所有者审计。"""
+    actor = actor_user_id(user_id)
+    if knowledge_base_id is not None:
+        await get_owned_knowledge_base(knowledge_base_id, actor)
+        ids = [knowledge_base_id]
+    else:
+        bases = await get_store().list_visible_knowledge_bases(actor)
+        ids = [item.id for item in bases if item.is_owner]
+    return await get_store().list_knowledge_audit_logs(
+        limit, knowledge_base_ids=ids
+    )
 
 
-async def test_retrieval(req: KnowledgeRetrievalTestRequest):
-    """按请求中的临时阈值执行检索，便于上线前校准。"""
-    settings = get_settings()
+async def test_retrieval(
+    req: KnowledgeRetrievalTestRequest, user_id: str = ""
+):
+    """在指定库或当前用户全部可见库中测试真实召回。"""
+    actor = actor_user_id(user_id)
+    if req.knowledge_base_id is not None:
+        await get_viewable_knowledge_base(req.knowledge_base_id, actor)
+        kb_ids = [req.knowledge_base_id]
+    else:
+        kb_ids = [
+            item.id
+            for item in await get_store().list_visible_knowledge_bases(actor)
+        ]
+    store = get_store()
+    if hasattr(store, "get_retrieval_settings"):
+        rag_settings = await store.get_retrieval_settings(actor)
+    else:
+        from app.store.knowledge import KnowledgeRAGSettings, environment_rag_settings
+
+        rag_settings = KnowledgeRAGSettings(**environment_rag_settings())
     threshold = (
-        settings.knowledge_min_similarity
+        rag_settings.min_similarity
         if req.min_similarity is None
         else req.min_similarity
     )
+    top_k = rag_settings.top_k if req.top_k is None else req.top_k
     result = await retrieve_knowledge(
         req.query,
-        top_k=req.top_k,
+        user_id=actor,
+        knowledge_base_ids=kb_ids,
+        top_k=top_k,
         min_similarity=threshold,
-        store=get_store(),
+        store=store,
     )
-    return result, threshold, get_embedding_client().model
+    return result, threshold, top_k, get_embedding_client().model

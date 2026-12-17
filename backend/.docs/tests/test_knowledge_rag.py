@@ -2,6 +2,7 @@
 
 import asyncio
 
+from app.core.config import get_settings
 from app.memory import MemoryContext
 from app.rag import (
     KnowledgeRetrieval,
@@ -139,10 +140,10 @@ def test_retrieval_threshold_sources_and_empty_status(tmp_path) -> None:
 
     assert empty.status == RetrievalStatus.EMPTY
     assert hit.status == RetrievalStatus.HITS
-    assert hit.chunks[0].source == "《售后手册》 > 退货规则"
+    assert hit.chunks[0].source == "【默认知识库】《售后手册》 > 退货规则"
     assert "售后手册" in to_system_context(hit)
     assert miss.status == RetrievalStatus.NO_MATCH
-    assert "未命中" in to_system_context(miss)
+    assert "未在知识库找到可靠依据" in to_system_context(miss)
 
 
 def test_keyword_channel_finds_exact_model_when_vector_is_unrelated(tmp_path) -> None:
@@ -190,6 +191,239 @@ def test_keyword_channel_finds_exact_model_when_vector_is_unrelated(tmp_path) ->
     assert rows[0].match_type == "keyword"
     assert rows[0].similarity < 0.6
     assert rows[0].rrf_score > 0
+
+
+def test_graph_recalls_one_hop_related_chunk_and_rrf_deduplicates(tmp_path) -> None:
+    from app.rag.graph import GraphRelation
+    from app.store.knowledge import NewKnowledgeChunk
+
+    store = ChatStore(f"sqlite+aiosqlite:///{tmp_path / 'graph.db'}")
+    asyncio.run(store.init_db())
+
+    async def scenario():
+        await store.replace_knowledge_document(
+            path="graph.md",
+            title="售后规则",
+            content_hash="hash",
+            embedding_model="test-model",
+            chunks=[
+                NewKnowledgeChunk(
+                    chunk_index=0,
+                    content="七天无理由退货需要保持商品完好。",
+                    section="退货",
+                    embedding=[1.0, 0.0],
+                ),
+                NewKnowledgeChunk(
+                    chunk_index=1,
+                    content="退货运费由责任方承担。",
+                    section="运费",
+                    embedding=[0.0, 1.0],
+                ),
+            ],
+            graph_relations=[
+                GraphRelation("退货", "商品完好", "要求", 0),
+                GraphRelation("退货", "运费", "产生", 1),
+            ],
+        )
+        return await store.hybrid_search_knowledge_chunks(
+            [1.0, 0.0],
+            query_text="退货",
+            embedding_model="test-model",
+            min_similarity=0.0,
+            keyword_min_coverage=0.0,
+        )
+
+    try:
+        rows = asyncio.run(scenario())
+    finally:
+        asyncio.run(store.close())
+
+    by_index = {row.chunk_index: row for row in rows}
+    assert set(by_index) == {0, 1}
+    assert "graph" in by_index[1].recall_channels
+    assert len({row.chunk_id for row in rows}) == len(rows)
+    assert rows.channel_counts.graph >= 2
+    assert rows.fused_count == 2
+
+
+def test_retrieve_reranks_fused_candidates_and_limits_configured_top_n(
+    tmp_path, monkeypatch
+) -> None:
+    from app.rag import RetrievalStatus
+    from app.store.knowledge import NewKnowledgeChunk
+
+    store = ChatStore(f"sqlite+aiosqlite:///{tmp_path / 'rerank.db'}")
+    asyncio.run(store.init_db())
+    client = FakeEmbedding()
+    document_count = 12
+
+    async def scenario():
+        chunks = [
+            NewKnowledgeChunk(
+                chunk_index=index,
+                content=f"退货规则片段 {index}",
+                section="退货",
+                embedding=[1.0, 0.0],
+            )
+            for index in range(document_count)
+        ]
+        await store.replace_knowledge_document(
+            path="rerank.md",
+            title="售后规则",
+            content_hash="hash",
+            embedding_model=client.model,
+            chunks=chunks,
+        )
+        return await retrieve_knowledge(
+            "退货", store=store, embedding_client=client
+        )
+
+    settings = get_settings()
+    configured_top_n = 4
+    monkeypatch.setattr(settings, "knowledge_top_k", configured_top_n)
+    monkeypatch.setattr(settings, "knowledge_rerank_enabled", True)
+    monkeypatch.setattr(settings, "rerank_model", "fake-reranker")
+    monkeypatch.setattr(settings, "knowledge_graph_enabled", False)
+    monkeypatch.setattr(settings, "knowledge_rerank_candidate_k", 12)
+    calls = []
+
+    class FakeReranker:
+        async def rerank(self, query, documents, *, top_n):
+            calls.append((query, len(documents), top_n))
+            return [(index, 1.0 - index * 0.01) for index in range(top_n)]
+
+    monkeypatch.setattr(
+        "app.llm.rerank.get_rerank_client", lambda **kwargs: FakeReranker()
+    )
+
+    try:
+        result = asyncio.run(scenario())
+    finally:
+        asyncio.run(store.close())
+
+    assert result.status == RetrievalStatus.HITS
+    assert len(result.chunks) == configured_top_n
+    assert result.pipeline.rerank_applied is True
+    assert result.pipeline.rerank_candidates == 12
+    assert calls and calls[0][1] == 12 and calls[0][2] == configured_top_n
+    assert all(chunk.rerank_score is not None for chunk in result.chunks)
+
+
+def test_domain_prompt_and_document_scope_are_combined() -> None:
+    from app.rag.domains import KnowledgeDomain
+
+    game = RetrievedChunk(
+        content="该角色在 2.5 版本获得加强。",
+        source="《角色攻略》",
+        domain_type=KnowledgeDomain.GAME_GUIDE.value,
+        game_version="2.5.0",
+        game_platform="PC",
+    )
+    medical = RetrievedChunk(
+        content="该症状需要结合专业检查判断。",
+        source="《健康资料》",
+        domain_type=KnowledgeDomain.MEDICAL_HEALTH.value,
+        medical_source="正规医学资料",
+        medical_reviewer="张医生",
+        medical_reviewed_at="2026-12-01",
+    )
+    context = to_system_context(
+        KnowledgeRetrieval(RetrievalStatus.HITS, [game, medical])
+    )
+    assert "【游戏攻略】" in context
+    assert "【医疗健康】" in context
+    assert "游戏版本=2.5.0" in context
+    assert "平台=PC" in context
+    assert "审核方=张医生" in context
+    assert "不得根据单一症状确诊" in context
+
+    miss = KnowledgeRetrieval(
+        RetrievalStatus.NO_MATCH,
+        bound_domains=(KnowledgeDomain.MEDICAL_HEALTH.value,),
+    )
+    miss_context = to_system_context(miss)
+    assert "未找到可靠医学资料" in miss_context
+    assert "不得给出诊断" in miss_context
+
+    mixed = KnowledgeRetrieval(
+        RetrievalStatus.HITS,
+        [game],
+        bound_domains=(
+            KnowledgeDomain.GAME_GUIDE.value,
+            KnowledgeDomain.MEDICAL_HEALTH.value,
+        ),
+    )
+    mixed_context = to_system_context(mixed)
+    assert "【游戏攻略】" in mixed_context
+    assert "【其他已绑定领域本轮未命中】" in mixed_context
+    assert "未找到可靠医学资料" in mixed_context
+
+    error_context = to_system_context(
+        KnowledgeRetrieval(
+            RetrievalStatus.ERROR,
+            bound_domains=(KnowledgeDomain.MEDICAL_HEALTH.value,),
+        )
+    )
+    assert "不能据此断言资料库中没有相关内容" in error_context
+    assert "【医疗健康】" in error_context
+
+
+def test_saved_user_rag_settings_apply_immediately_and_are_isolated(tmp_path) -> None:
+    from app.store.knowledge import NewKnowledgeChunk
+
+    store = ChatStore(f"sqlite+aiosqlite:///{tmp_path / 'settings.db'}")
+    asyncio.run(store.init_db())
+    client = FakeEmbedding()
+
+    async def scenario():
+        await store.replace_knowledge_document(
+            path="settings.md",
+            title="配置测试",
+            content_hash="hash",
+            embedding_model=client.model,
+            chunks=[
+                NewKnowledgeChunk(
+                    chunk_index=index,
+                    content=f"退货规则片段 {index}",
+                    section="退货",
+                    embedding=[1.0, 0.0],
+                )
+                for index in range(6)
+            ],
+        )
+        initial = await store.get_retrieval_settings("local")
+        await store.save_ingest_defaults(
+            {
+                "top_k": 2,
+                "rerank_enabled": False,
+                "graph_enabled": False,
+                "knowledge_enabled": False,
+            },
+            "local",
+        )
+        disabled = await retrieve_knowledge(
+            "退货", user_id="local", store=store, embedding_client=client
+        )
+        await store.save_ingest_defaults(
+            {"knowledge_enabled": True}, "local"
+        )
+        enabled = await retrieve_knowledge(
+            "退货", user_id="local", store=store, embedding_client=client
+        )
+        other = await store.get_retrieval_settings("user-b")
+        return initial, disabled, enabled, other
+
+    try:
+        initial, disabled, enabled, other = asyncio.run(scenario())
+    finally:
+        asyncio.run(store.close())
+
+    assert initial.top_k == get_settings().knowledge_top_k
+    assert disabled.status == RetrievalStatus.DISABLED
+    assert enabled.status == RetrievalStatus.HITS
+    assert len(enabled.chunks) == 2
+    assert enabled.pipeline.rerank_applied is False
+    assert other.top_k == get_settings().knowledge_top_k
 
 
 def test_retrieval_error_does_not_raise(tmp_path) -> None:

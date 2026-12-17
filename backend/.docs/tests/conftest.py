@@ -10,6 +10,9 @@ from fastapi.testclient import TestClient
 
 _TEST_DIR = tempfile.mkdtemp(prefix="assistant-backend-tests-")
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_TEST_DIR}/shared.db"
+# 单元测试默认不访问外部 LLM/rerank；真实链路另行显式验收。
+os.environ["KNOWLEDGE_GRAPH_LLM_ENABLED"] = "false"
+os.environ["KNOWLEDGE_RERANK_ENABLED"] = "false"
 
 from app.core.config import get_settings  # noqa: E402
 

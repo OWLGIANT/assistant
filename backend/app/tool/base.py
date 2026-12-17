@@ -5,18 +5,39 @@
 对 LLM 来说两者都是同一份 tools[] 声明。
 """
 
-from dataclasses import dataclass, field
-from typing import Any, Awaitable, Callable
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any
 
 from app.llm import LLMToolSpec  # 业务层工具声明(name/description/parameters)
 
 
+class ToolSource(StrEnum):
+    """工具执行来源，对应前端的本地工具与 MCP 服务筛选。"""
+
+    LOCAL = "local"
+    MCP   = "mcp"
+
+
+class ToolServiceId(StrEnum):
+    """工具所属服务；一个 MCP 服务可包含多个细粒度工具。"""
+
+    INTERACTION  = "interaction"
+    BOCHA_SEARCH = "bocha_search"
+
+
 @dataclass
 class ToolDefinition:
-    """一个已注册的本地工具:模型声明 + 执行函数。"""
+    """一个已注册的工具:模型声明、执行函数和管理台元数据。"""
 
-    spec:    LLMToolSpec                              # 给模型的工具 Schema
-    handler: Callable[[dict[str, Any]], Awaitable[str]]  # 入参 dict → 返回给模型的文本(JSON 字符串)
+    spec: LLMToolSpec                                    # 给模型的 Schema
+    handler: Callable[[dict[str, Any]], Awaitable[str]]  # 参数 → 模型结果文本
+    title: str = ""                                      # 管理台展示名称
+    summary: str = ""                                    # 管理台用途说明
+    source: ToolSource = ToolSource.LOCAL                # 本地或 MCP
+    service: ToolServiceId = ToolServiceId.INTERACTION  # 所属服务
+    required_setting: str = ""                           # 依赖的必填运行配置
 
 
 # 全局工具表:工具名 → 定义(权限白名单,只允许执行这里注册的工具)
@@ -29,6 +50,16 @@ def register_tool(definition: ToolDefinition) -> None:
     if name in _REGISTRY:
         raise ValueError(f"工具已注册: {name}")
     _REGISTRY[name] = definition
+
+
+def get_tool(name: str) -> ToolDefinition | None:
+    """按模型工具名读取注册定义；不存在时返回 None。"""
+    return _REGISTRY.get(name)
+
+
+def all_tools() -> list[ToolDefinition]:
+    """返回全部已注册工具定义，供管理台生成配置清单。"""
+    return list(_REGISTRY.values())
 
 
 def all_specs() -> list[LLMToolSpec]:

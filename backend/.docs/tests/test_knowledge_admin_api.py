@@ -86,7 +86,17 @@ def test_upload_index_edit_retrieve_and_delete(admin_client) -> None:
     assert result["chunks"][0]["score"] == pytest.approx(1.0)
     assert "七天内" in result["chunks"][0]["content"]
     assert result["chunks"][0]["document_id"] == document_id
-    assert result["chunks"][0]["match_type"] in {"vector", "keyword", "hybrid"}
+    assert result["chunks"][0]["match_type"] in {
+        "vector", "keyword", "hybrid", "graph"
+    }
+    assert "pipeline" in result
+    assert {
+        "vector_candidates",
+        "keyword_candidates",
+        "graph_candidates",
+        "fused_candidates",
+        "rerank_applied",
+    } <= set(result["pipeline"])
 
     updated = client.put(
         f"/api/v1/knowledge/documents/{document_id}",
@@ -120,6 +130,128 @@ def test_upload_index_edit_retrieve_and_delete(admin_client) -> None:
         json={"query": "退货", "top_k": 5},
     )
     assert empty.json()["status"] == "empty"
+
+
+def test_retrieval_top_k_defaults_to_settings_and_request_can_override(
+    monkeypatch,
+) -> None:
+    from types import SimpleNamespace
+
+    from app.core.config import get_settings
+    from app.rag import KnowledgeRetrieval, RetrievalStatus
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "knowledge_top_k", 7)
+    captured = []
+
+    class FakeStore:
+        async def list_visible_knowledge_bases(self, user_id):
+            return []
+
+    async def fake_retrieve(query, **kwargs):
+        captured.append(kwargs["top_k"])
+        return KnowledgeRetrieval(RetrievalStatus.DISABLED)
+
+    monkeypatch.setattr(knowledge_service, "get_store", lambda: FakeStore())
+    monkeypatch.setattr(knowledge_service, "retrieve_knowledge", fake_retrieve)
+    monkeypatch.setattr(
+        knowledge_service,
+        "get_embedding_client",
+        lambda: SimpleNamespace(model="fake"),
+    )
+
+    async def run(top_k):
+        req = SimpleNamespace(
+            query="退货",
+            knowledge_base_id=None,
+            top_k=top_k,
+            min_similarity=None,
+        )
+        return await knowledge_service.test_retrieval(req, "local")
+
+    default_result = asyncio.run(run(None))
+    override_result = asyncio.run(run(3))
+
+    assert default_result[2] == 7
+    assert override_result[2] == 3
+    assert captured == [7, 3]
+
+
+def test_document_metadata_updates_without_reindex_and_appears_in_search(
+    admin_client,
+) -> None:
+    client, _ = admin_client
+    content = "# 版本说明\n\nX100-PRO 当前版本的复位方法是长按电源键十秒。"
+    uploaded = client.post(
+        "/api/v1/knowledge/documents/upload",
+        files=[("files", ("game.md", content.encode(), "text/markdown"))],
+    ).json()
+    document_id = uploaded["items"][0]["id"]
+    before = client.get(f"/api/v1/knowledge/documents/{document_id}").json()
+
+    response = client.patch(
+        f"/api/v1/knowledge/documents/{document_id}/metadata",
+        json={
+            "game_version": "2.5.0",
+            "game_platform": "PC",
+            "published_at": "2026-12-01",
+        },
+    )
+    assert response.status_code == 200, response.text
+    after = response.json()
+    assert after["game_version"] == "2.5.0"
+    assert after["game_platform"] == "PC"
+    assert after["published_at"] == "2026-12-01"
+    assert after["revision"] == before["revision"]
+    assert after["status"] == "ready"
+    assert after["chunk_count"] == before["chunk_count"]
+
+    invalid = client.patch(
+        f"/api/v1/knowledge/documents/{document_id}/metadata",
+        json={"published_at": "2026-13-99"},
+    )
+    assert invalid.status_code == 422
+
+    cleared = client.patch(
+        f"/api/v1/knowledge/documents/{document_id}/metadata",
+        json={"game_version": "", "published_at": ""},
+    )
+    search = client.post(
+        "/api/v1/knowledge/retrieve-test",
+        json={"query": "X100-PRO 复位", "top_k": 5, "min_similarity": 0.0},
+    )
+    assert search.status_code == 200
+    hit = next(
+        item for item in search.json()["chunks"]
+        if item["document_id"] == document_id
+    )
+    assert hit["domain_type"] == "general"
+    assert "game_version" in hit
+    assert "medical_reviewer" in hit
+
+    restored = client.patch(
+        f"/api/v1/knowledge/documents/{document_id}/metadata",
+        json={"game_version": "2.5.0", "game_platform": "PC"},
+    )
+    assert restored.status_code == 200
+    search_with_meta = client.post(
+        "/api/v1/knowledge/retrieve-test",
+        json={"query": "X100-PRO 复位", "top_k": 5, "min_similarity": 0.0},
+    ).json()
+    hit_with_meta = next(
+        item for item in search_with_meta["chunks"]
+        if item["document_id"] == document_id
+    )
+    assert hit_with_meta["game_version"] == "2.5.0"
+    assert hit_with_meta["game_platform"] == "PC"
+
+    cleared = client.patch(
+        f"/api/v1/knowledge/documents/{document_id}/metadata",
+        json={"game_version": "", "published_at": ""},
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["game_version"] == ""
+    assert cleared.json()["published_at"] is None
 
 
 def test_upload_rejects_bad_file_without_blocking_valid_file(admin_client) -> None:
@@ -285,13 +417,33 @@ def test_existing_document_table_is_upgraded_in_place(tmp_path) -> None:
                     """
                 )
             )
+        from app.store.base import Base
+        from app.store.knowledge import KnowledgeChunk
+        from app.store.user import User
+
+        async with store._engine.begin() as conn:
+            await conn.run_sync(
+                lambda sync_conn: Base.metadata.create_all(
+                    sync_conn, tables=[User.__table__, KnowledgeChunk.__table__]
+                )
+            )
+            await conn.execute(
+                text(
+                    "INSERT INTO knowledge_chunks "
+                    "(id, document_id, chunk_index, content, section, "
+                    "embedding_model, search_tokens, embedding, created_at) "
+                    "VALUES (1, 1, 0, '旧向量片段', '旧章节', "
+                    "'old-model', '', '[1.0, 0.0]', CURRENT_TIMESTAMP)"
+                )
+            )
         await store.init_db()
         summaries = await store.list_knowledge_documents()
         detail = await store.get_knowledge_document_detail(1)
-        return summaries, detail
+        chunks = await store.list_knowledge_chunks(1)
+        return summaries, detail, chunks
 
     try:
-        documents, detail = asyncio.run(scenario())
+        documents, detail, chunks = asyncio.run(scenario())
     finally:
         asyncio.run(store.close())
 
@@ -300,6 +452,7 @@ def test_existing_document_table_is_upgraded_in_place(tmp_path) -> None:
     assert documents[0].revision == 1
     assert documents[0].chunk_count == 3
     assert detail is not None and detail.cleaned_text == ""
+    assert len(chunks) == 1 and chunks[0].content == "旧向量片段"
 
 
 def test_docx_table_and_gbk_text_are_parsed() -> None:

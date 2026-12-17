@@ -41,23 +41,29 @@ class Settings(BaseSettings):
 
     # 共享客服知识库 RAG（所有用户检索同一份 active 资料）
     knowledge_enabled: bool = True            # 总开关；关闭时完全跳过知识库
-    knowledge_top_k: int = 5                  # 注入主模型的最大片段数
-    knowledge_candidate_k: int = 20           # 向量候选数，参与 RRF 融合
+    knowledge_top_k: int = 5                  # rerank 后默认 TopN，可按需调整
+    knowledge_candidate_k: int = 30           # 向量候选数，参与 RRF 融合
     knowledge_hybrid_enabled: bool = True     # 向量 + BM25/关键词混合检索
-    knowledge_keyword_candidate_k: int = 20   # 关键词候选数
+    knowledge_keyword_candidate_k: int = 30   # 关键词候选数
     knowledge_keyword_min_coverage: float = 0.25  # 查询词至少覆盖比例，抑制单字噪声
+    knowledge_graph_enabled: bool = True      # 实体关系/共现图召回通道
+    knowledge_graph_candidate_k: int = 30     # 图谱一度关系扩展后的候选数
+    knowledge_graph_min_coverage: float = 0.25  # 查询实体至少覆盖比例
+    knowledge_graph_llm_enabled: bool = True  # 主 LLM 抽取关系；失败降级共现图
+    knowledge_graph_batch_chars: int = 12000  # 单次图谱抽取最多发送字符数
     knowledge_rrf_k: int = 60                 # RRF 名次平滑常数
-    knowledge_rerank_enabled: bool = False    # 可选 Cross-Encoder 重排，默认关闭
-    knowledge_rerank_candidate_k: int = 20    # 进入重排的候选数
+    knowledge_rerank_enabled: bool = True     # RRF 后执行 Cross-Encoder 精排
+    knowledge_rerank_candidate_k: int = 30    # 融合后进入 rerank 的候选数
     rerank_base_url: str = ""                 # 留空复用 EMBEDDING_BASE_URL
     rerank_api_key: str = ""                  # 留空复用 EMBEDDING_API_KEY/LLM_API_KEY
-    rerank_model: str = ""                    # 如 BAAI/bge-reranker-v2-m3
+    rerank_model: str = "BAAI/bge-reranker-v2-m3"  # Cross-Encoder 精排模型
     rerank_timeout: float = 20.0
     knowledge_min_similarity: float = 0.60    # 资料片段最低余弦相似度，需用真实问题校准
     knowledge_chunk_size: int = 700           # 单个片段目标字符数
     knowledge_chunk_overlap: int = 100        # 相邻片段重叠字符数
     knowledge_min_chunk_chars: int = 80       # 寻找段落边界时允许的最小片段长度
     knowledge_max_upload_mb: int = 20         # 单个上传文件大小上限（MB）
+    knowledge_legacy_owner_user_id: str = ""  # 旧共享资料迁移所有者；留空取最早注册用户
 
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 

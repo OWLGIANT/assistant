@@ -13,7 +13,16 @@
 from app.mcp import bocha_search
 
 from . import ask_user
-from .base import ToolDefinition, all_specs, execute_tool, register_tool
+from .base import (
+    ToolDefinition,
+    ToolServiceId,
+    ToolSource,
+    all_specs,
+    all_tools,
+    execute_tool,
+    get_tool,
+    register_tool,
+)
 
 
 def _register_builtin() -> None:
@@ -24,6 +33,11 @@ def _register_builtin() -> None:
         ToolDefinition(
             spec=bocha_search.WEB_SEARCH_SPEC,
             handler=bocha_search.search,
+            title="网页搜索",
+            summary="通过博查 MCP 获取实时网页、新闻、天气与时效性信息",
+            source=ToolSource.MCP,
+            service=ToolServiceId.BOCHA_SEARCH,
+            required_setting="bocha_api_key",
         ),
         ask_user.ASK_USER,
     )
@@ -36,7 +50,11 @@ _register_builtin()
 
 __all__ = [
     "ToolDefinition",
+    "ToolServiceId",
+    "ToolSource",
     "all_specs",
+    "all_tools",
     "execute_tool",
+    "get_tool",
     "register_tool",
 ]

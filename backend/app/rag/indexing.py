@@ -8,6 +8,11 @@ from app.store.knowledge import (
 )
 
 from .chunking import chunk_document, document_title
+from .graph import (
+    cooccurrence_relations,
+    extract_relations_with_llm,
+    merge_relations,
+)
 from .keywords import tokenize_keyword_text
 
 logger = get_logger(__name__)
@@ -86,12 +91,38 @@ async def index_document_by_id(
             )
             for index, piece in enumerate(pieces)
         ]
+        knowledge_base = await store.get_knowledge_base(
+            document.knowledge_base_id
+        )
+        rag_settings = await store.get_retrieval_settings(
+            getattr(knowledge_base, "owner_id", "local")
+        )
+        graph_relations = []
+        if rag_settings.graph_enabled:
+            fallback_relations = cooccurrence_relations(chunks)
+            llm_relations = []
+            if rag_settings.graph_llm_enabled:
+                from app.services.runner import get_llm_client
+
+                llm_relations = await extract_relations_with_llm(
+                    chunks,
+                    llm=get_llm_client(),
+                    batch_chars=rag_settings.graph_batch_chars,
+                    domain_type=getattr(
+                        knowledge_base, "domain_type", "general"
+                    ),
+                )
+            graph_relations = merge_relations(
+                llm_relations, fallback_relations
+            )
         _, revision = await store.replace_knowledge_document(
+            knowledge_base_id=document.knowledge_base_id,
             path=document.path,
             title=title,
             content_hash=document.content_hash,
             embedding_model=client.model,
             chunks=chunks,
+            graph_relations=graph_relations,
         )
         logger.info(
             "知识库索引完成 id=%s path=%s revision=%s chunks=%s",

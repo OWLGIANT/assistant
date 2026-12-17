@@ -3,22 +3,34 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { ApiError } from '@/services/http'
+import { useAuthStore } from '@/store/authStore'
 import {
+  createKnowledgeBase,
+  deleteKnowledgeBase,
   deleteKnowledgeDocument,
   getIngestDefaults,
   getKnowledgeDocument,
+  getRAGSettings,
+  getKnowledgeRuntimeInfo,
   listKnowledgeAuditLogs,
+  listKnowledgeBases,
   listKnowledgeDocuments,
   previewDocumentIngest,
   reloadKnowledgeSource,
   retryKnowledgeDocument,
   saveIngestDefaults,
+  saveRAGSettings,
   testKnowledgeRetrieval,
+  updateKnowledgeBase,
   updateKnowledgeDocument,
+  updateKnowledgeDocumentMetadata,
   uploadKnowledgeDocuments,
 } from '@/services/knowledge'
 import { IngestParameterForm } from '@/pages/knowledge/IngestParameterForm'
+import { MarkdownContent } from '@/components/MarkdownContent'
+import { KNOWLEDGE_DOMAIN_LABELS } from '@/types/knowledge'
 import type {
+  KnowledgeBase,
   KnowledgeDocument,
   KnowledgeDocumentDetail,
   KnowledgeDocumentStatus,
@@ -26,6 +38,10 @@ import type {
   IngestParameters,
   IngestPreviewResult,
   KnowledgeSearchResult,
+  KnowledgeRAGSettings,
+  KnowledgeRuntimeInfo,
+  KnowledgeDomainType,
+  KnowledgeDocumentMetadata,
 } from '@/types/knowledge'
 
 const STATUS_LABELS: Record<KnowledgeDocumentStatus, string> = {
@@ -34,6 +50,59 @@ const STATUS_LABELS: Record<KnowledgeDocumentStatus, string> = {
   ready: '已就绪',
   failed: '处理失败',
 }
+
+const DEFAULT_RAG_SETTINGS: KnowledgeRAGSettings = {
+  knowledge_enabled: true,
+  top_k: 5,
+  candidate_k: 30,
+  hybrid_enabled: true,
+  keyword_candidate_k: 30,
+  keyword_min_coverage: 0.25,
+  graph_enabled: true,
+  graph_candidate_k: 30,
+  graph_min_coverage: 0.25,
+  graph_llm_enabled: true,
+  graph_batch_chars: 12000,
+  rrf_k: 60,
+  rerank_enabled: true,
+  rerank_candidate_k: 30,
+  rerank_base_url: '',
+  rerank_model: 'BAAI/bge-reranker-v2-m3',
+  rerank_timeout: 20,
+  min_similarity: 0.6,
+  max_upload_mb: 20,
+}
+
+type NumberSettingKey = {
+  [K in keyof KnowledgeRAGSettings]: KnowledgeRAGSettings[K] extends number ? K : never
+}[keyof KnowledgeRAGSettings]
+
+const RETRIEVAL_NUMBER_FIELDS: {
+  key: NumberSettingKey
+  label: string
+  min: number
+  max: number
+  step?: number
+  hint: string
+}[] = [
+  { key: 'top_k', label: '最终 TopN', min: 1, max: 50, hint: 'rerank 后注入回答和返回的片段数' },
+  { key: 'candidate_k', label: '向量候选数', min: 1, max: 200, hint: '向量通道参与 RRF 的候选上限' },
+  { key: 'keyword_candidate_k', label: '关键词候选数', min: 1, max: 200, hint: 'BM25 / 关键词通道候选上限' },
+  { key: 'keyword_min_coverage', label: '关键词最低覆盖率', min: 0, max: 1, step: 0.05, hint: '过滤与问题重合过少的关键词结果' },
+  { key: 'graph_candidate_k', label: '图谱候选数', min: 1, max: 200, hint: '实体一度关系扩展后的片段上限' },
+  { key: 'graph_min_coverage', label: '实体链接最低覆盖率', min: 0, max: 1, step: 0.05, hint: '查询实体与图谱节点的匹配门槛' },
+  { key: 'rrf_k', label: 'RRF 平滑常数', min: 1, max: 1000, hint: '越大则不同名次之间的分差越小，通常 60' },
+  { key: 'rerank_candidate_k', label: 'Rerank 候选数', min: 1, max: 200, hint: 'RRF 后送入精排模型的最大片段数' },
+  { key: 'min_similarity', label: '向量最低相似度', min: 0, max: 1, step: 0.01, hint: '仅约束向量通道；关键词和图谱可通过精确匹配补回' },
+]
+
+const GRAPH_NUMBER_FIELDS: typeof RETRIEVAL_NUMBER_FIELDS = [
+  { key: 'graph_batch_chars', label: 'LLM 抽取批次字符数', min: 500, max: 100000, step: 500, hint: '仅影响新索引和图谱回填的抽取批次' },
+]
+
+const UPLOAD_NUMBER_FIELDS: typeof RETRIEVAL_NUMBER_FIELDS = [
+  { key: 'max_upload_mb', label: '单文件上传上限（MB）', min: 1, max: 200, hint: '保存后对后续上传立即生效' },
+]
 
 const STATUS_DESCRIPTIONS: Record<KnowledgeDocumentStatus, string> = {
   queued: '稿件已保存，等待向量化',
@@ -55,11 +124,20 @@ function formatTime(value: string | null): string {
 export function KnowledgePage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const userId = useAuthStore((state) => state.user?.id ?? '')
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [bases, setBases] = useState<KnowledgeBase[]>([])
+  const [selectedKbId, setSelectedKbId] = useState<number | null>(null)
+  const [showCreateKb, setShowCreateKb] = useState(false)
+  const [newKbName, setNewKbName] = useState('')
+  const [newKbDescription, setNewKbDescription] = useState('')
+  const [newKbDomain, setNewKbDomain] = useState<KnowledgeDomainType>('general')
+  const [creatingKb, setCreatingKb] = useState(false)
+  const [deleteKbConfirm, setDeleteKbConfirm] = useState(false)
+  const [deletingKb, setDeletingKb] = useState(false)
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([])
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
-  const [showIngestDefaults, setShowIngestDefaults] = useState(false)
   const [uploadParameters, setUploadParameters] = useState<IngestParameters>({
     chunk_size: 700,
     chunk_overlap: 100,
@@ -69,6 +147,9 @@ export function KnowledgePage() {
     contextual_enrichment: false,
   })
   const [savingDefaults, setSavingDefaults] = useState(false)
+  const [ragSettings, setRagSettings] = useState<KnowledgeRAGSettings>(DEFAULT_RAG_SETTINGS)
+  const [runtimeInfo, setRuntimeInfo] = useState<KnowledgeRuntimeInfo | null>(null)
+  const [savingRagSettings, setSavingRagSettings] = useState(false)
   const [reloadConfirm, setReloadConfirm] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -79,6 +160,8 @@ export function KnowledgePage() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [title, setTitle] = useState('')
   const [cleanedText, setCleanedText] = useState('')
+  const [metadataDraft, setMetadataDraft] = useState<KnowledgeDocumentMetadata>({})
+  const [savingMetadata, setSavingMetadata] = useState(false)
   const [parameters, setParameters] = useState<IngestParameters>({
     chunk_size: 700,
     chunk_overlap: 100,
@@ -96,17 +179,20 @@ export function KnowledgePage() {
   const [deleteConfirm, setDeleteConfirm] = useState(false)
 
   const [query, setQuery] = useState('')
-  const [topK, setTopK] = useState(5)
+  const [topK, setTopK] = useState('')
   const [similarity, setSimilarity] = useState('0.60')
   const [searching, setSearching] = useState(false)
   const [searchResult, setSearchResult] = useState<KnowledgeSearchResult | null>(null)
 
-  const refresh = useCallback(async (silent = false) => {
+  const selectedKb = bases.find((item) => item.id === selectedKbId) ?? null
+  const canManageSelectedKb = selectedKb?.is_owner ?? false
+
+  const refresh = useCallback(async (silent = false, kbId = selectedKbId) => {
     if (!silent) setLoading(true)
     try {
       const [result, logs] = await Promise.all([
-        listKnowledgeDocuments(),
-        listKnowledgeAuditLogs().catch(() => []),
+        listKnowledgeDocuments(userId, kbId ?? undefined),
+        listKnowledgeAuditLogs(userId, kbId ?? undefined).catch(() => []),
       ])
       setDocuments(result.items)
       setAuditLogs(logs)
@@ -116,12 +202,43 @@ export function KnowledgePage() {
     } finally {
       if (!silent) setLoading(false)
     }
-  }, [])
+  }, [userId, selectedKbId])
 
   useEffect(() => {
-    void refresh()
-    void getIngestDefaults().then(setUploadParameters).catch(() => undefined)
-  }, [refresh])
+    let cancelled = false
+    async function loadBases() {
+      try {
+        const items = await listKnowledgeBases(userId)
+        if (cancelled) return
+        setBases(items)
+        setSelectedKbId((current) =>
+          current !== null && items.some((item) => item.id === current)
+            ? current
+            : items[0]?.id ?? null,
+        )
+      } catch (err) {
+        if (!cancelled) setError(errorMessage(err))
+      }
+    }
+    void loadBases()
+    void getIngestDefaults(userId).then(setUploadParameters).catch(() => undefined)
+    void getRAGSettings(userId).then(setRagSettings).catch(() => undefined)
+    void getKnowledgeRuntimeInfo().then(setRuntimeInfo).catch(() => undefined)
+    return () => { cancelled = true }
+  }, [userId])
+
+  useEffect(() => {
+    if (selectedKbId === null) {
+      setDocuments([])
+      setLoading(false)
+      return
+    }
+    setSelectedId(null)
+    setDetail(null)
+    setSearchResult(null)
+    setDeleteKbConfirm(false)
+    void refresh(false, selectedKbId)
+  }, [selectedKbId]) // 切换知识库时重新加载；轮询仍调用最新 refresh。
 
   const hasProcessing = documents.some(
     (item) => item.status === 'queued' || item.status === 'processing',
@@ -134,6 +251,10 @@ export function KnowledgePage() {
   }, [hasProcessing, refresh])
 
   const openDocument = useCallback(async (documentId: number) => {
+    if (!userId) {
+      setError('请先登录')
+      return
+    }
     setSelectedId(documentId)
     setDetail(null)
     setShowRaw(false)
@@ -142,10 +263,18 @@ export function KnowledgePage() {
     setDeleteConfirm(false)
     setDetailLoading(true)
     try {
-      const result = await getKnowledgeDocument(documentId)
+      const result = await getKnowledgeDocument(documentId, userId)
       setDetail(result)
       setTitle(result.title)
       setCleanedText(result.cleaned_text)
+      setMetadataDraft({
+        game_version: result.game_version,
+        game_platform: result.game_platform,
+        published_at: result.published_at ?? '',
+        medical_source: result.medical_source,
+        medical_reviewer: result.medical_reviewer,
+        medical_reviewed_at: result.medical_reviewed_at ?? '',
+      })
       setParameters({
         chunk_size: result.chunk_size,
         chunk_overlap: result.chunk_overlap,
@@ -160,17 +289,17 @@ export function KnowledgePage() {
     } finally {
       setDetailLoading(false)
     }
-  }, [])
+  }, [userId])
 
   useEffect(() => {
     if (selectedId === null || !hasProcessing) return
     if (detail && detail.id !== selectedId) return
     if (detail?.status === 'ready' || detail?.status === 'failed') return
     const timer = window.setInterval(() => {
-      void getKnowledgeDocument(selectedId).then(setDetail).catch(() => undefined)
+      void getKnowledgeDocument(selectedId, userId).then(setDetail).catch(() => undefined)
     }, 2000)
     return () => window.clearInterval(timer)
-  }, [selectedId, hasProcessing, detail])
+  }, [selectedId, hasProcessing, detail, userId])
 
   useEffect(() => {
     const documentId = Number(searchParams.get('document'))
@@ -179,8 +308,120 @@ export function KnowledgePage() {
     }
   }, [searchParams, openDocument])
 
+  async function handleCreateKb() {
+    const name = newKbName.trim()
+    if (!name) {
+      setError('请输入知识库名称')
+      return
+    }
+    setCreatingKb(true)
+    setError('')
+    try {
+      const created = await createKnowledgeBase(userId, {
+        name,
+        description: newKbDescription.trim(),
+        visibility: 'private',
+        domain_type: newKbDomain,
+      })
+      setBases((items) => [...items, created])
+      setSelectedKbId(created.id)
+      setShowCreateKb(false)
+      setNewKbName('')
+      setNewKbDescription('')
+      setNotice(`知识库“${created.name}”已创建`)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setCreatingKb(false)
+    }
+  }
+
+  async function handleDomainChange(domainType: KnowledgeDomainType) {
+    if (!selectedKb || !canManageSelectedKb) return
+    try {
+      const updated = await updateKnowledgeBase(userId, selectedKb.id, {
+        domain_type: domainType,
+      })
+      setBases((items) => items.map((item) => item.id === updated.id ? updated : item))
+      setNotice(`领域已切换为“${KNOWLEDGE_DOMAIN_LABELS[domainType]}”，后续回答和新索引使用该领域策略`)
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  async function handleSaveMetadata() {
+    if (selectedId === null) return
+    setSavingMetadata(true)
+    setError('')
+    setNotice('')
+    try {
+      const updated = await updateKnowledgeDocumentMetadata(
+        selectedId, metadataDraft, userId,
+      )
+      setDetail((current) => current ? { ...current, ...updated } : current)
+      setNotice('资料适用范围与审核信息已保存，不会重新向量化')
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setSavingMetadata(false)
+    }
+  }
+
+  async function handleToggleKbEnabled() {
+    if (!selectedKb) return
+    try {
+      const updated = await updateKnowledgeBase(userId, selectedKb.id, {
+        enabled: !selectedKb.enabled,
+      })
+      setBases((items) => items.map((item) => item.id === updated.id ? updated : item))
+      setNotice(updated.enabled ? '知识库已启用，绑定后可参与检索' : '知识库已停用，现有绑定保留但不参与检索')
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  async function handleToggleKbVisibility() {
+    if (!selectedKb) return
+    const visibility = selectedKb.visibility === 'public' ? 'private' : 'public'
+    try {
+      const updated = await updateKnowledgeBase(userId, selectedKb.id, { visibility })
+      setBases((items) => items.map((item) => item.id === updated.id ? updated : item))
+      setNotice(visibility === 'public' ? '已设为公开，其他用户可以绑定和检索，但不能修改资料' : '已设为私有，其他用户的现有绑定立即失效')
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  async function handleDeleteKnowledgeBase() {
+    if (!selectedKb || !canManageSelectedKb) return
+    if (!deleteKbConfirm) {
+      setDeleteKbConfirm(true)
+      return
+    }
+    setDeletingKb(true)
+    setError('')
+    try {
+      const remaining = bases.filter((item) => item.id !== selectedKb.id)
+      await deleteKnowledgeBase(userId, selectedKb.id)
+      setBases(remaining)
+      setSelectedKbId(remaining[0]?.id ?? null)
+      setSelectedId(null)
+      setDetail(null)
+      setDeleteKbConfirm(false)
+      setNotice(`知识库“${selectedKb.name}”及其文档、向量和绑定已删除`)
+      if (remaining.length === 0) {
+        setDocuments([])
+        setAuditLogs([])
+      }
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setDeletingKb(false)
+    }
+  }
+
   async function handleUpload(files: FileList | null) {
-    if (!files?.length) return
+    if (!files?.length || selectedKbId === null || !canManageSelectedKb) return
     setUploading(true)
     setError('')
     setNotice('')
@@ -189,6 +430,8 @@ export function KnowledgePage() {
       const result = await uploadKnowledgeDocuments(
         Array.from(files),
         uploadParameters,
+        userId,
+        selectedKbId,
       )
       setNotice(`已受理 ${result.accepted} 份资料，正在后台建立索引`)
       setRejected(result.rejected.map((item) => `${item.filename}：${item.error}`))
@@ -215,6 +458,7 @@ export function KnowledgePage() {
         title.trim(),
         cleanedText,
         parameters,
+        userId,
       )
       setDetail((current) => current ? { ...current, ...updated } : current)
       setNotice('校对稿已保存，正在重新索引')
@@ -230,7 +474,7 @@ export function KnowledgePage() {
     setSavingDefaults(true)
     setError('')
     try {
-      setUploadParameters(await saveIngestDefaults(uploadParameters))
+      setUploadParameters(await saveIngestDefaults(uploadParameters, userId))
       setNotice('已保存为新上传文档的默认入库参数；已有文档不受影响')
     } catch (err) {
       setError(errorMessage(err))
@@ -239,13 +483,32 @@ export function KnowledgePage() {
     }
   }
 
+  function updateRagNumber(key: NumberSettingKey, raw: string) {
+    setRagSettings((current) => ({ ...current, [key]: raw === '' ? 0 : Number(raw) }))
+  }
+
+  async function handleSaveRagSettings() {
+    setSavingRagSettings(true)
+    setError('')
+    setNotice('')
+    try {
+      const saved = await saveRAGSettings(ragSettings, userId)
+      setRagSettings(saved)
+      setNotice('RAG 配置已保存，后续聊天和检索测试立即生效；已有向量不会自动重建')
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setSavingRagSettings(false)
+    }
+  }
+
   async function handleReloadSource() {
     if (selectedId === null) return
     setSaving(true)
     setError('')
     try {
-      await reloadKnowledgeSource(selectedId)
-      const detail = await getKnowledgeDocument(selectedId)
+      await reloadKnowledgeSource(selectedId, userId)
+      const detail = await getKnowledgeDocument(selectedId, userId)
       setDetail(detail)
       setTitle(detail.title)
       setCleanedText(detail.cleaned_text)
@@ -273,7 +536,7 @@ export function KnowledgePage() {
     setError('')
     try {
       setPreview(
-        await previewDocumentIngest(selectedId, cleanedText, parameters),
+        await previewDocumentIngest(selectedId, cleanedText, parameters, userId),
       )
     } catch (err) {
       setError(errorMessage(err))
@@ -285,7 +548,7 @@ export function KnowledgePage() {
   async function handleRetry(documentId: number) {
     setError('')
     try {
-      const updated = await retryKnowledgeDocument(documentId)
+      const updated = await retryKnowledgeDocument(documentId, userId)
       setDetail((current) => current?.id === documentId ? { ...current, ...updated } : current)
       setNotice('已重新加入索引队列')
       await refresh(true)
@@ -298,7 +561,7 @@ export function KnowledgePage() {
     if (selectedId === null) return
     setSaving(true)
     try {
-      await deleteKnowledgeDocument(selectedId)
+      await deleteKnowledgeDocument(selectedId, userId)
       setSelectedId(null)
       setDetail(null)
       setDeleteConfirm(false)
@@ -320,7 +583,13 @@ export function KnowledgePage() {
       if (threshold !== undefined && (!Number.isFinite(threshold) || threshold < 0 || threshold > 1)) {
         throw new Error('相似度需为 0 到 1 之间的数字')
       }
-      setSearchResult(await testKnowledgeRetrieval(query.trim(), topK, threshold))
+      const parsedTopK = topK.trim() === '' ? undefined : Number(topK)
+      if (parsedTopK !== undefined && (!Number.isInteger(parsedTopK) || parsedTopK < 1 || parsedTopK > 50)) {
+        throw new Error('TopK 需为 1 到 50 之间的整数，或留空使用服务端配置')
+      }
+      setSearchResult(await testKnowledgeRetrieval(
+        query.trim(), parsedTopK, threshold, userId, selectedKbId ?? undefined,
+      ))
     } catch (err) {
       setError(err instanceof Error ? err.message : '检索失败')
     } finally {
@@ -336,24 +605,147 @@ export function KnowledgePage() {
       <div className="hub-header">
         <button className="hub-back" onClick={() => navigate('/hub')}>←</button>
         <span className="hub-title">知识库</span>
-        <span className="kb-header-hint">共享资料 · 客服问答唯一业务依据</span>
+        <span className="kb-header-hint">按产品隔离 · 启用并绑定后参与问答检索</span>
       </div>
 
       <main className="kb-content">
+        <section className="kb-library-bar">
+          <label className="kb-library-select">
+            <span>当前知识库</span>
+            <select
+              className="kb-input"
+              value={selectedKbId ?? ''}
+              onChange={(event) => setSelectedKbId(Number(event.target.value) || null)}
+              disabled={bases.length === 0}
+            >
+              {bases.length === 0 && <option value="">暂无知识库</option>}
+              {bases.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}{item.is_owner ? '' : '（公开）'}
+                </option>
+              ))}
+            </select>
+          </label>
+          {selectedKb && (
+            <label className="kb-library-domain">
+              <span>领域</span>
+              <select
+                className="kb-input"
+                value={selectedKb.domain_type}
+                disabled={!canManageSelectedKb}
+                title={canManageSelectedKb ? '切换回答约束和新索引图谱 Schema' : '仅所有者可修改领域'}
+                onChange={(event) => void handleDomainChange(event.target.value as KnowledgeDomainType)}
+              >
+                {Object.entries(KNOWLEDGE_DOMAIN_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {selectedKb && (
+            <div className="kb-library-meta">
+              <span className={`kb-status ${selectedKb.enabled ? 'kb-status-ready' : 'kb-status-queued'}`}>
+                {selectedKb.enabled ? '已启用' : '已停用'}
+              </span>
+              <span>{selectedKb.visibility === 'public' ? '公开 · 所有人可绑定检索' : '私有 · 仅自己可用'}</span>
+              {!selectedKb.is_owner && <span>只读 · 资料由所有者管理</span>}
+            </div>
+          )}
+          <div className="kb-library-actions">
+            {canManageSelectedKb && selectedKb && (
+              <>
+                <button className="kb-button" onClick={() => void handleToggleKbEnabled()}>
+                  {selectedKb.enabled ? '停用' : '启用'}
+                </button>
+                <button className="kb-button" onClick={() => void handleToggleKbVisibility()}>
+                  设为{selectedKb.visibility === 'public' ? '私有' : '公开'}
+                </button>
+                {deleteKbConfirm ? (
+                  <>
+                    <button
+                      className="kb-button kb-button-danger"
+                      onClick={() => void handleDeleteKnowledgeBase()}
+                      disabled={deletingKb}
+                    >
+                      {deletingKb ? '删除中…' : '确认删除整个库'}
+                    </button>
+                    <button className="kb-button" onClick={() => setDeleteKbConfirm(false)}>
+                      取消
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    className="kb-button kb-button-danger-text"
+                    onClick={() => void handleDeleteKnowledgeBase()}
+                  >
+                    删除知识库
+                  </button>
+                )}
+              </>
+            )}
+            <button className="kb-button kb-button-primary" onClick={() => setShowCreateKb((value) => !value)}>
+              新建知识库
+            </button>
+          </div>
+        </section>
+
+        {deleteKbConfirm && selectedKb && (
+          <div className="kb-error">
+            确认永久删除“{selectedKb.name}”？该库的 {documents.length} 份文档、全部向量片段，以及所有会话和 Agent 绑定都会一并删除，且不可恢复。
+          </div>
+        )}
+
+        {showCreateKb && (
+          <section className="kb-create-library">
+            <label className="kb-field">
+              <span className="kb-field-label">知识库名称</span>
+              <input
+                className="kb-input"
+                value={newKbName}
+                onChange={(event) => setNewKbName(event.target.value)}
+                placeholder="例如：泡泡茶游戏"
+                maxLength={128}
+              />
+            </label>
+            <label className="kb-field">
+              <span className="kb-field-label">说明（可选）</span>
+              <input
+                className="kb-input"
+                value={newKbDescription}
+                onChange={(event) => setNewKbDescription(event.target.value)}
+                maxLength={512}
+              />
+            </label>
+            <label className="kb-field">
+              <span className="kb-field-label">领域类型</span>
+              <select
+                className="kb-input"
+                value={newKbDomain}
+                onChange={(event) => setNewKbDomain(event.target.value as KnowledgeDomainType)}
+              >
+                {Object.entries(KNOWLEDGE_DOMAIN_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </label>
+            <div className="kb-create-actions">
+              <button className="kb-button" onClick={() => setShowCreateKb(false)}>取消</button>
+              <button className="kb-button kb-button-primary" onClick={() => void handleCreateKb()} disabled={creatingKb}>
+                {creatingKb ? '创建中…' : '创建私有知识库'}
+              </button>
+            </div>
+          </section>
+        )}
+
         <section className="kb-summary">
           <div><strong>{documents.length}</strong><span>全部文档</span></div>
           <div><strong className="kb-green">{readyCount}</strong><span>已就绪</span></div>
           <div><strong className={failedCount ? 'kb-red' : ''}>{failedCount}</strong><span>失败待处理</span></div>
           <button
-            className="kb-button"
-            onClick={() => setShowIngestDefaults((value) => !value)}
-          >
-            入库设置
-          </button>
-          <button
             className="kb-button kb-button-primary"
             onClick={() => fileInputRef.current?.click()}
-            disabled={uploading}
+            disabled={uploading || !canManageSelectedKb || selectedKbId === null}
+            title={canManageSelectedKb ? undefined : '仅知识库所有者可上传资料'}
           >
             {uploading ? '解析中…' : '上传资料'}
           </button>
@@ -366,30 +758,6 @@ export function KnowledgePage() {
             onChange={(event) => void handleUpload(event.target.files)}
           />
         </section>
-
-        {showIngestDefaults && (
-          <section className="kb-panel kb-upload-settings">
-            <div className="kb-panel-title">
-              <span>新文档入库默认参数</span>
-              <button className="kb-text-button" onClick={() => setShowIngestDefaults(false)}>收起</button>
-            </div>
-            <p className="kb-param-tip">
-              对接下来选择的上传文件生效；保存后作为后续新文档默认值。不会重建或覆盖已有文档。原始文件会备份到数据库，可在详情中从源文件重新解析。
-            </p>
-            <IngestParameterForm value={uploadParameters} onChange={(value) => {
-              setUploadParameters(value)
-            }} />
-            <div className="kb-default-actions">
-              <span>
-                当前：{uploadParameters.chunk_size} 字 / 重叠 {uploadParameters.chunk_overlap} 字 / H{uploadParameters.heading_level}
-                {uploadParameters.faq_mode ? ' / FAQ' : ''}
-              </span>
-              <button className="kb-button kb-button-primary" onClick={() => void handleSaveDefaults()} disabled={savingDefaults}>
-                {savingDefaults ? '保存中…' : '保存为新文档默认值'}
-              </button>
-            </div>
-          </section>
-        )}
 
         <p className="kb-format-hint">
           支持 Markdown、TXT、PDF、Word，单文件上限由后端配置；扫描版 PDF 需先 OCR。上传即备份源文件。
@@ -439,6 +807,131 @@ export function KnowledgePage() {
             )}
           </section>
 
+          {canManageSelectedKb && (
+          <section className="kb-panel kb-upload-settings">
+            <div className="kb-panel-title">
+              <span>入库设置</span>
+              <span className="kb-panel-subtitle">新上传文档的默认切分方式</span>
+            </div>
+            <p className="kb-param-tip">
+              调整后直接上传，或保存为后续新文档默认值；不会重建已有文档。原始文件会备份到数据库，可在详情中从源文件重新解析。
+            </p>
+            <IngestParameterForm value={uploadParameters} onChange={setUploadParameters} />
+            <div className="kb-default-actions">
+              <span>
+                当前：{uploadParameters.chunk_size} 字 / 重叠 {uploadParameters.chunk_overlap} 字 / H{uploadParameters.heading_level}
+                {uploadParameters.faq_mode ? ' / FAQ' : ''}
+              </span>
+              <button className="kb-button kb-button-primary" onClick={() => void handleSaveDefaults()} disabled={savingDefaults}>
+                {savingDefaults ? '保存中…' : '保存为新文档默认值'}
+              </button>
+            </div>
+          </section>
+          )}
+
+          <section className="kb-panel kb-rag-settings">
+            <div className="kb-panel-title">
+              <span>检索与图谱设置</span>
+              <span className="kb-panel-subtitle">当前用户配置 · 保存后下一次检索立即生效</span>
+            </div>
+
+            <div className="kb-runtime-info">
+              <span>Embedding：{runtimeInfo?.embedding_model || '读取中…'}</span>
+              <span>维度：{runtimeInfo?.embedding_dimensions ?? '-'}</span>
+              <span className={runtimeInfo?.embedding_configured ? 'kb-green' : 'kb-red'}>
+                {runtimeInfo ? (runtimeInfo.embedding_configured ? '已配置' : '未配置') : ''}
+              </span>
+              <span>模型、维度和 API Key 由环境变量管理，不在页面回显或修改</span>
+            </div>
+
+            <div className="kb-settings-group">
+              <div className="kb-settings-group-title">总开关与召回融合</div>
+              <div className="kb-switch-grid">
+                <label><input type="checkbox" checked={ragSettings.knowledge_enabled} onChange={(e) => setRagSettings({ ...ragSettings, knowledge_enabled: e.target.checked })} />启用知识库检索</label>
+                <label><input type="checkbox" checked={ragSettings.hybrid_enabled} onChange={(e) => setRagSettings({ ...ragSettings, hybrid_enabled: e.target.checked })} />关键词召回</label>
+              </div>
+              <div className="kb-param-grid">
+                {RETRIEVAL_NUMBER_FIELDS.map((field) => (
+                  <label className="kb-field" key={field.key} title={field.hint}>
+                    <span className="kb-field-label">{field.label}</span>
+                    <input
+                      className="kb-input"
+                      type="number"
+                      min={field.min}
+                      max={field.max}
+                      step={field.step ?? 1}
+                      value={ragSettings[field.key]}
+                      onChange={(e) => updateRagNumber(field.key, e.target.value)}
+                    />
+                    <span className="kb-field-hint">{field.hint}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="kb-settings-group">
+              <div className="kb-settings-group-title">Rerank 精排</div>
+              <div className="kb-switch-grid">
+                <label><input type="checkbox" checked={ragSettings.rerank_enabled} onChange={(e) => setRagSettings({ ...ragSettings, rerank_enabled: e.target.checked })} />启用 rerank；失败时保留 RRF 顺序</label>
+              </div>
+              <div className="kb-param-grid">
+                <label className="kb-field">
+                  <span className="kb-field-label">Rerank 模型</span>
+                  <input className="kb-input" value={ragSettings.rerank_model} onChange={(e) => setRagSettings({ ...ragSettings, rerank_model: e.target.value })} />
+                  <span className="kb-field-hint">如 BAAI/bge-reranker-v2-m3，需与服务端接口兼容</span>
+                </label>
+                <label className="kb-field">
+                  <span className="kb-field-label">Rerank 地址（可留空）</span>
+                  <input className="kb-input" value={ragSettings.rerank_base_url} placeholder="留空复用 Embedding 地址" onChange={(e) => setRagSettings({ ...ragSettings, rerank_base_url: e.target.value })} />
+                  <span className="kb-field-hint">只填到 /v1，不包含 /rerank；密钥复用后端环境变量</span>
+                </label>
+                <label className="kb-field">
+                  <span className="kb-field-label">超时（秒）</span>
+                  <input className="kb-input" type="number" min={1} max={120} value={ragSettings.rerank_timeout} onChange={(e) => setRagSettings({ ...ragSettings, rerank_timeout: Number(e.target.value) })} />
+                  <span className="kb-field-hint">超时或接口异常不会阻断聊天</span>
+                </label>
+              </div>
+            </div>
+
+            <div className="kb-settings-group">
+              <div className="kb-settings-group-title">知识图谱索引</div>
+              <div className="kb-switch-grid">
+                <label><input type="checkbox" checked={ragSettings.graph_enabled} onChange={(e) => setRagSettings({ ...ragSettings, graph_enabled: e.target.checked })} />启用图谱召回与索引</label>
+                <label><input type="checkbox" checked={ragSettings.graph_llm_enabled} onChange={(e) => setRagSettings({ ...ragSettings, graph_llm_enabled: e.target.checked })} />索引时使用 LLM 抽取实体关系</label>
+              </div>
+              <div className="kb-param-grid">
+                {GRAPH_NUMBER_FIELDS.map((field) => (
+                  <label className="kb-field" key={field.key} title={field.hint}>
+                    <span className="kb-field-label">{field.label}</span>
+                    <input className="kb-input" type="number" min={field.min} max={field.max} step={field.step ?? 1} value={ragSettings[field.key]} onChange={(e) => updateRagNumber(field.key, e.target.value)} />
+                    <span className="kb-field-hint">{field.hint}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="kb-param-tip">关闭 LLM 抽取或抽取失败时，仍会生成片段共现图。修改这里不会自动重建已有文档，可对文档点击“重新索引”或运行图谱回填命令。</p>
+            </div>
+
+            <div className="kb-settings-group">
+              <div className="kb-settings-group-title">上传限制</div>
+              <div className="kb-param-grid">
+                {UPLOAD_NUMBER_FIELDS.map((field) => (
+                  <label className="kb-field" key={field.key} title={field.hint}>
+                    <span className="kb-field-label">{field.label}</span>
+                    <input className="kb-input" type="number" min={field.min} max={field.max} value={ragSettings[field.key]} onChange={(e) => updateRagNumber(field.key, e.target.value)} />
+                    <span className="kb-field-hint">{field.hint}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="kb-save-row kb-rag-save-row">
+              <span>检索参数按当前用户保存；图谱索引按知识库所有者配置执行</span>
+              <button className="kb-button kb-button-primary" onClick={() => void handleSaveRagSettings()} disabled={savingRagSettings}>
+                {savingRagSettings ? '保存中…' : '保存检索配置'}
+              </button>
+            </div>
+          </section>
+
           <section className="kb-panel kb-search">
             <div className="kb-panel-title"><span>检索测试</span></div>
             <label className="kb-field-label">真实用户问题</label>
@@ -456,9 +949,10 @@ export function KnowledgePage() {
                   className="kb-input"
                   type="number"
                   min={1}
-                  max={20}
+                  max={50}
                   value={topK}
-                  onChange={(event) => setTopK(Number(event.target.value))}
+                  placeholder="默认"
+                  onChange={(event) => setTopK(event.target.value)}
                 />
               </label>
               <label>
@@ -482,21 +976,48 @@ export function KnowledgePage() {
             {searchResult && (
               <div className="kb-search-result">
                 <div className="kb-search-summary">
-                  状态：{searchResult.status} · 阈值 {searchResult.min_similarity.toFixed(2)} · 模型 {searchResult.query_embedding_model || '未配置'}
+                  状态：{searchResult.status} · TopK {searchResult.top_k} · 阈值 {searchResult.min_similarity.toFixed(2)} · 模型 {searchResult.query_embedding_model || '未配置'}
                 </div>
+                {searchResult.pipeline && (
+                  <div className="kb-pipeline">
+                    <span>向量 {searchResult.pipeline.vector_candidates}</span>
+                    <span>关键词 {searchResult.pipeline.keyword_candidates}</span>
+                    <span>图谱 {searchResult.pipeline.graph_candidates}</span>
+                    <span>RRF 去重 {searchResult.pipeline.fused_candidates}</span>
+                    <span>
+                      rerank {searchResult.pipeline.rerank_applied
+                        ? `已完成（${searchResult.pipeline.rerank_candidates} 进 ${searchResult.chunks.length}）`
+                        : searchResult.pipeline.rerank_enabled ? '未完成，保留 RRF 顺序' : '未启用'}
+                    </span>
+                    {searchResult.pipeline.rerank_error && (
+                      <span className="kb-pipeline-error">{searchResult.pipeline.rerank_error}</span>
+                    )}
+                  </div>
+                )}
                 {searchResult.chunks.length === 0 ? (
                   <div className="kb-empty">没有达到阈值的片段，可降低阈值或补充资料。</div>
                 ) : searchResult.chunks.map((chunk, index) => (
                   <article className="kb-hit" key={`${chunk.document_path}-${chunk.chunk_index}-${index}`}>
                     <div className="kb-hit-head">
                       <span>[{index + 1}] {chunk.source}</span>
-                      <strong>{(chunk.score * 100).toFixed(1)}%</strong>
+                      <strong>相似度 {(chunk.score * 100).toFixed(1)}%</strong>
                     </div>
-                    <p>{chunk.content}</p>
+                    <MarkdownContent content={chunk.content} className="kb-markdown" />
                     <span className="kb-hit-index">
-                      {chunk.match_type === 'hybrid' ? '语义 + 关键词' : chunk.match_type === 'keyword' ? '关键词精确匹配' : '语义匹配'}
+                      {(chunk.recall_channels?.length
+                        ? chunk.recall_channels
+                        : [chunk.match_type === 'hybrid' ? 'vector' : chunk.match_type]
+                      ).map((channel) => (
+                        channel === 'vector' ? '向量' : channel === 'keyword' ? '关键词' : '图谱'
+                      )).join(' + ')}
                       {' · '}RRF {chunk.rrf_score.toFixed(4)}
                       {chunk.rerank_score != null ? ` · 重排 ${chunk.rerank_score.toFixed(4)}` : ''}
+                      {chunk.game_version ? ` · 版本 ${chunk.game_version}` : ''}
+                      {chunk.game_platform ? ` · ${chunk.game_platform}` : ''}
+                      {chunk.published_at ? ` · 更新 ${chunk.published_at}` : ''}
+                      {chunk.medical_source ? ` · 来源 ${chunk.medical_source}` : ''}
+                      {chunk.medical_reviewer ? ` · 审核 ${chunk.medical_reviewer}` : ''}
+                      {chunk.medical_reviewed_at ? ` · 审核日期 ${chunk.medical_reviewed_at}` : ''}
                       {` · chunk=${chunk.chunk_index} · ${chunk.document_path}`}
                     </span>
                   </article>
@@ -529,8 +1050,14 @@ export function KnowledgePage() {
                 <div className="kb-editor-grid">
                   <label className="kb-field">
                     <span className="kb-field-label">文档标题</span>
-                    <input className="kb-input" value={title} onChange={(event) => setTitle(event.target.value)} />
+                    <input
+                      className="kb-input"
+                      value={title}
+                      readOnly={!canManageSelectedKb}
+                      onChange={(event) => setTitle(event.target.value)}
+                    />
                   </label>
+                  {canManageSelectedKb && (
                   <div className="kb-detail-actions">
                     <button className="kb-button" onClick={() => void handleRetry(detail.id)}>重新索引</button>
                     {detail.has_source && (
@@ -569,7 +1096,9 @@ export function KnowledgePage() {
                       </button>
                     )}
                   </div>
+                  )}
                 </div>
+                {canManageSelectedKb && (
                 <div className="kb-ingest-params">
                   <div className="kb-param-head">
                     <div>
@@ -597,6 +1126,7 @@ export function KnowledgePage() {
                     常规政策/手册可从 700 字、100 重叠开始；FAQ 优先试问答模式。参数没有通用最优值，请用真实问题集的 Recall@5、MRR 和误命中率比较。
                   </p>
                 </div>
+                )}
 
                 {preview && (
                   <div className="kb-ingest-preview">
@@ -609,19 +1139,76 @@ export function KnowledgePage() {
                     {preview.warnings.map((warning) => <div className="kb-preview-warning" key={warning}>{warning}</div>)}
                     {preview.chunks.slice(0, 30).map((chunk) => (
                       <article className="kb-chunk" key={chunk.index}>
-                        <div><strong>#{chunk.index}</strong><span>{chunk.section || '未分节'} · {chunk.char_count} 字</span></div>
-                        <p>{chunk.content}</p>
+                        <div className="kb-chunk-head"><strong>#{chunk.index}</strong><span>{chunk.section || '未分节'} · {chunk.char_count} 字</span></div>
+                        <MarkdownContent content={chunk.content} className="kb-markdown" />
                       </article>
                     ))}
                     {preview.chunks.length > 30 && <div className="kb-empty">仅展示前 30 个片段，保存后可查看全部已索引片段。</div>}
                   </div>
                 )}
 
+                {selectedKb?.domain_type === 'game_guide' && (
+                  <div className="kb-metadata-panel">
+                    <div className="kb-field-label">游戏资料适用范围（仅影响回答来源说明，不重建向量）</div>
+                    <div className="kb-param-grid">
+                      <label className="kb-field">
+                        <span className="kb-field-label">游戏版本</span>
+                        <input className="kb-input" value={metadataDraft.game_version ?? ''} readOnly={!canManageSelectedKb} onChange={(e) => setMetadataDraft({ ...metadataDraft, game_version: e.target.value })} placeholder="如 2.5.0" />
+                      </label>
+                      <label className="kb-field">
+                        <span className="kb-field-label">平台</span>
+                        <input className="kb-input" value={metadataDraft.game_platform ?? ''} readOnly={!canManageSelectedKb} onChange={(e) => setMetadataDraft({ ...metadataDraft, game_platform: e.target.value })} placeholder="如 PC / PS5 / 移动端" />
+                      </label>
+                      <label className="kb-field">
+                        <span className="kb-field-label">资料更新日期</span>
+                        <input className="kb-input" type="date" value={metadataDraft.published_at ?? ''} readOnly={!canManageSelectedKb} onChange={(e) => setMetadataDraft({ ...metadataDraft, published_at: e.target.value })} />
+                      </label>
+                    </div>
+                    {canManageSelectedKb && (
+                      <div className="kb-metadata-actions">
+                        <button className="kb-button" onClick={() => void handleSaveMetadata()} disabled={savingMetadata}>
+                          {savingMetadata ? '保存中…' : '保存版本信息'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {selectedKb?.domain_type === 'medical_health' && (
+                  <div className="kb-metadata-panel">
+                    <div className="kb-field-label">医学资料来源与审核信息（请仅填写真实可核实的信息）</div>
+                    <div className="kb-param-grid">
+                      <label className="kb-field">
+                        <span className="kb-field-label">资料来源</span>
+                        <input className="kb-input" value={metadataDraft.medical_source ?? ''} readOnly={!canManageSelectedKb} onChange={(e) => setMetadataDraft({ ...metadataDraft, medical_source: e.target.value })} placeholder="如 正规医学指南 / 机构名称" />
+                      </label>
+                      <label className="kb-field">
+                        <span className="kb-field-label">审核方</span>
+                        <input className="kb-input" value={metadataDraft.medical_reviewer ?? ''} readOnly={!canManageSelectedKb} onChange={(e) => setMetadataDraft({ ...metadataDraft, medical_reviewer: e.target.value })} placeholder="机构、科室或人员" />
+                      </label>
+                      <label className="kb-field">
+                        <span className="kb-field-label">审核日期</span>
+                        <input className="kb-input" type="date" value={metadataDraft.medical_reviewed_at ?? ''} readOnly={!canManageSelectedKb} onChange={(e) => setMetadataDraft({ ...metadataDraft, medical_reviewed_at: e.target.value })} />
+                      </label>
+                    </div>
+                    {canManageSelectedKb && (
+                      <div className="kb-metadata-actions">
+                        <button className="kb-button" onClick={() => void handleSaveMetadata()} disabled={savingMetadata}>
+                          {savingMetadata ? '保存中…' : '保存审核信息'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <label className="kb-field">
-                  <span className="kb-field-label">清洗正文（可直接修正；保存后按上方参数重新切分和向量化）</span>
+                  <span className="kb-field-label">
+                    {canManageSelectedKb ? '清洗正文（可直接修正；保存后按上方参数重新切分和向量化）' : '清洗正文（只读，资料由知识库所有者维护）'}
+                  </span>
                   <textarea
                     className="kb-textarea kb-cleaned-text"
                     value={cleanedText}
+                    readOnly={!canManageSelectedKb}
                     onChange={(event) => {
                       setCleanedText(event.target.value)
                       setPreview(null)
@@ -630,9 +1217,11 @@ export function KnowledgePage() {
                 </label>
                 <div className="kb-save-row">
                   <span>{cleanedText.length} 字符 · revision {detail.revision}</span>
-                  <button className="kb-button kb-button-primary" onClick={() => void handleSave()} disabled={saving}>
-                    {saving ? '保存中…' : '保存并重新索引'}
-                  </button>
+                  {canManageSelectedKb && (
+                    <button className="kb-button kb-button-primary" onClick={() => void handleSave()} disabled={saving}>
+                      {saving ? '保存中…' : '保存并重新索引'}
+                    </button>
+                  )}
                 </div>
 
                 {showRaw && (
@@ -660,8 +1249,8 @@ export function KnowledgePage() {
                     <div className="kb-field-label">当前已索引片段</div>
                     {detail.chunks.length === 0 ? <div className="kb-empty">暂无片段</div> : detail.chunks.map((chunk) => (
                       <article className="kb-chunk" key={chunk.chunk_index}>
-                        <div><strong>#{chunk.chunk_index}</strong><span>{chunk.section || '未分节'}</span></div>
-                        <p>{chunk.content}</p>
+                        <div className="kb-chunk-head"><strong>#{chunk.chunk_index}</strong><span>{chunk.section || '未分节'}</span></div>
+                        <MarkdownContent content={chunk.content} className="kb-markdown" />
                       </article>
                     ))}
                   </div>

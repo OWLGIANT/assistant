@@ -5,6 +5,7 @@ from typing import TypedDict  # 标准库:批量消息写入的结构化参数
 
 from sqlalchemy import (  # 外部(SQLAlchemy):列类型
     JSON,
+    Boolean,
     DateTime,
     Float,
     Integer,
@@ -33,6 +34,7 @@ class ChatSession(Base):
     title:         Mapped[str]      = mapped_column(String(64), default="新对话")                               # 会话标题(一般取首句截断)
     summary:       Mapped[str]      = mapped_column(Text, default="")                                          # 滚动摘要:窗口外旧消息的压缩
     summary_until: Mapped[int]      = mapped_column(Integer, default=0)                                        # 已摘要到的消息 id 边界
+    knowledge_bases_configured: Mapped[bool] = mapped_column(Boolean, default=False)  # 是否显式设置过会话知识库，避免空绑定回退 Agent
     created_at:    Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)                   # 创建时间(UTC)
     updated_at:    Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)  # 更新时间(UTC,自动刷新)
 
@@ -202,6 +204,13 @@ class SessionStoreMixin:
         )
         async with self._session() as session:
             return list((await session.scalars(stmt)).all())
+
+    async def get_chat_session_by_id(
+        self, session_id: str
+    ) -> ChatSession | None:
+        """仅按 ID 查询会话；内部恢复流程用于取得真实归属，不做用户授权。"""
+        async with self._session() as session:
+            return await session.get(ChatSession, session_id)
 
     async def get_chat_session(
         self, session_id: str, *, user_id: str

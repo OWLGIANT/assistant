@@ -14,7 +14,11 @@
   "dependencies": {
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "react-markdown": "^10.1.0",
     "react-router-dom": "^7.18.7",
+    "remark-breaks": "^4.0.0",
+    "remark-gfm": "^4.0.1",
+    "use-stick-to-bottom": "1.1.6",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

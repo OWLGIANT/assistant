@@ -18,6 +18,78 @@
   padding: 24px;
 }
 
+.kb-library-bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 18px;
+  margin-bottom: 12px;
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 12px;
+  background: var(--spark-panel-bg);
+}
+
+.kb-library-select {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--spark-text-secondary);
+}
+
+.kb-library-select .kb-input {
+  min-width: 220px;
+}
+
+.kb-library-domain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--spark-text-secondary);
+}
+
+.kb-library-domain .kb-input {
+  min-width: 112px;
+}
+
+.kb-library-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--spark-text-tertiary);
+}
+
+.kb-library-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.kb-create-library {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(220px, 2fr) minmax(130px, 0.8fr) auto;
+  align-items: end;
+  gap: 12px;
+  padding: 16px 18px 0;
+  margin-bottom: 12px;
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 12px;
+  background: var(--spark-panel-bg);
+}
+
+.kb-create-library .kb-field {
+  padding: 0;
+}
+
+.kb-create-actions {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 14px;
+}
+
 .kb-summary {
   display: flex;
   align-items: center;
@@ -51,10 +123,6 @@
   margin-left: auto;
 }
 
-.kb-upload-settings {
-  margin-bottom: 14px;
-}
-
 .kb-upload-settings .kb-param-tip {
   margin: 12px 18px 0;
 }
@@ -73,6 +141,7 @@
 
 .kb-default-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -111,7 +180,7 @@
 
 .kb-layout {
   display: grid;
-  grid-template-columns: minmax(340px, 0.9fr) minmax(420px, 1.1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -127,10 +196,17 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 14px 18px;
   border-bottom: 1px solid var(--spark-panel-border);
   font-size: 13px;
   font-weight: 600;
+}
+
+.kb-panel-subtitle {
+  color: var(--spark-text-tertiary);
+  font-size: 11px;
+  font-weight: 400;
 }
 
 .kb-text-button {
@@ -324,7 +400,7 @@
 }
 
 .kb-hit-head,
-.kb-chunk > div {
+.kb-chunk-head {
   display: flex;
   justify-content: space-between;
   gap: 12px;
@@ -334,18 +410,105 @@
 
 .kb-hit-head strong { color: var(--spark-green); }
 
-.kb-hit p,
-.kb-chunk p {
+.kb-hit .kb-markdown,
+.kb-chunk .kb-markdown {
   margin: 8px 0 6px;
   font-size: 13px;
   line-height: 1.75;
-  white-space: pre-wrap;
 }
 
 .kb-hit-index {
   font-family: ui-monospace, monospace;
   font-size: 10px;
   color: var(--spark-text-tertiary);
+}
+
+.kb-pipeline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 8px 0 12px;
+  padding: 9px 11px;
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 8px;
+  background: var(--spark-panel-bg);
+  color: var(--spark-text-secondary);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.kb-pipeline-error {
+  flex-basis: 100%;
+  color: var(--spark-red);
+}
+
+.kb-rag-settings {
+  grid-column: 1 / -1;
+}
+
+.kb-runtime-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0 18px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--spark-bg);
+  color: var(--spark-text-tertiary);
+  font-size: 11px;
+}
+
+.kb-settings-group {
+  margin: 16px 18px 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--spark-panel-border);
+}
+
+.kb-settings-group-title {
+  margin-bottom: 10px;
+  color: var(--spark-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.kb-switch-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+}
+
+.kb-switch-grid label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--spark-text-secondary);
+  font-size: 12px;
+}
+
+.kb-field-hint {
+  min-height: 28px;
+  color: var(--spark-text-tertiary);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.kb-rag-save-row {
+  margin-top: 16px;
+  border-top: 1px solid var(--spark-panel-border);
+}
+
+.kb-metadata-panel {
+  margin: 16px 18px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 10px;
+  background: var(--spark-panel-bg);
+}
+
+.kb-metadata-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
 }
 
 .kb-editor {

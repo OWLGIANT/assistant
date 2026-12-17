@@ -11,12 +11,21 @@ export type ChatMessageStatus =
 export interface ChatCitation {
   document_id: number
   document_title: string
+  knowledge_base_id?: number
+  knowledge_base_name?: string
   source: string
   document_path: string
   section: string
   chunk_index: number
   score: number
-  match_type: 'vector' | 'keyword' | 'hybrid'
+  match_type: 'vector' | 'keyword' | 'hybrid' | 'graph'
+  domain_type?: 'general' | 'product_support' | 'medical_health' | 'game_guide'
+  game_version?: string
+  game_platform?: string
+  published_at?: string | null
+  medical_source?: string
+  medical_reviewer?: string
+  medical_reviewed_at?: string | null
 }
 
 export interface ChatMessage {
@@ -41,6 +50,10 @@ export interface Conversation {
   updatedAt: string
   /** 历史消息是否已从后端加载；新建会话无需请求 */
   historyLoaded?: boolean
+  /** 当前会话绑定的知识库；undefined 表示尚未加载 */
+  knowledgeBaseIds?: number[]
+  /** 当前会话绑定是否已从后端或 Agent 默认值加载 */
+  knowledgeBindingLoaded?: boolean
 }
 
 /** GET /v1/chat/sessions 返回的会话列表项 */

@@ -6,7 +6,7 @@ QuestionRequested,不会像普通工具一样立即执行 handler。
 
 from app.llm import LLMToolSpec  # 内部:模型工具 Schema
 
-from .base import ToolDefinition, register_tool  # 内部:工具定义与注册
+from .base import ToolDefinition, ToolServiceId, ToolSource, register_tool  # 内部:工具定义与注册
 
 
 async def _handle(_arguments: dict) -> str:
@@ -77,6 +77,10 @@ ASK_USER = ToolDefinition(
         },
     ),
     handler=_handle,
+    title="向用户提问",
+    summary="缺少必要决策时生成选项卡片，暂停运行并等待用户回答",
+    source=ToolSource.LOCAL,
+    service=ToolServiceId.INTERACTION,
 )
 
 

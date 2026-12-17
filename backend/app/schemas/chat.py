@@ -49,6 +49,8 @@ class ChatRunRequest(BaseModel):
     message:    str = Field(min_length=1)  # Message   用户消息内容(空 → 422)
     session_id: str = ""                   # SessionID 会话 ID(空串=新会话,由后端生成)
     user_id:    str = ""                   # UserID    归属用户 ID(后续由鉴权状态覆盖)
+    agent_id:   str = "llm"                # AgentID   默认知识库绑定所属 Agent
+    knowledge_base_ids: list[int] | None = Field(default=None, max_length=50)  # 首轮/本轮显式绑定；None 表示沿用会话
     stream:     bool = False               # Stream    是否流式响应(True→SSE,False→JSON)
 
 
@@ -77,12 +79,21 @@ class ChatCitation(BaseModel):
 
     document_id: int = 0
     document_title: str = ""
+    knowledge_base_id: int = 0
+    knowledge_base_name: str = ""
     source: str = ""
     document_path: str = ""
     section: str = ""
     chunk_index: int = 0
     score: float = 0.0
     match_type: str = "vector"
+    domain_type: str = "general"
+    game_version: str = ""
+    game_platform: str = ""
+    published_at: str | None = None
+    medical_source: str = ""
+    medical_reviewer: str = ""
+    medical_reviewed_at: str | None = None
 
 
 class ChatMessageItem(BaseModel):

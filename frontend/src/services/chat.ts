@@ -141,10 +141,17 @@ export async function streamChat(
   sessionId: string,
   handlers: StreamHandlers,
   userId = '',
+  knowledgeBaseIds?: number[],
 ): Promise<void> {
   await postSse(
     '/v1/chat/run',
-    { message, session_id: sessionId, user_id: userId, stream: true },
+    {
+      message,
+      session_id: sessionId,
+      user_id: userId,
+      knowledge_base_ids: knowledgeBaseIds,
+      stream: true,
+    },
     handlers,
   )
 }
@@ -167,9 +174,16 @@ export async function runChat(
   message: string,
   sessionId = '',
   userId = '',
+  knowledgeBaseIds?: number[],
 ): Promise<ChatRunOutput> {
   return request<ChatRunOutput>('/v1/chat/run', {
     method: 'POST',
-    body: { message, session_id: sessionId, user_id: userId, stream: false },
+    body: {
+      message,
+      session_id: sessionId,
+      user_id: userId,
+      knowledge_base_ids: knowledgeBaseIds,
+      stream: false,
+    },
   })
 }

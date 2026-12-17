@@ -24,6 +24,10 @@ interface ChatState {
     messages: ChatMessage[],
   ) => void
   markConversationHistoryLoaded: (conversationId: string) => void
+  setConversationKnowledgeBases: (
+    conversationId: string,
+    knowledgeBaseIds: number[],
+  ) => void
   setBackendSessionId: (conversationId: string, sessionId: string) => void
   appendMessage: (conversationId: string, message: ChatMessage) => void
   updateMessage: (
@@ -134,6 +138,20 @@ export const useChatStore = create<ChatState>()((set) => ({
       conversations: state.conversations.map((conversation) =>
         conversation.id === conversationId
           ? { ...conversation, historyLoaded: true }
+          : conversation,
+      ),
+    }))
+  },
+
+  setConversationKnowledgeBases: (conversationId, knowledgeBaseIds) => {
+    set((state) => ({
+      conversations: state.conversations.map((conversation) =>
+        conversation.id === conversationId
+          ? {
+              ...conversation,
+              knowledgeBaseIds,
+              knowledgeBindingLoaded: true,
+            }
           : conversation,
       ),
     }))

@@ -4,6 +4,7 @@ import { LoginPage } from '@/pages/login/LoginPage'
 import { AccountPage } from '@/pages/account/AccountPage'
 import { HubPage } from '@/pages/hub/HubPage'
 import { KnowledgePage } from '@/pages/knowledge/KnowledgePage'
+import { ToolsPage } from '@/pages/tools/ToolsPage'
 
 export const router = createBrowserRouter([
   {
@@ -25,5 +26,9 @@ export const router = createBrowserRouter([
   {
     path: '/knowledge',
     element: <KnowledgePage />,
+  },
+  {
+    path: '/tools',
+    element: <ToolsPage />,
   },
 ])

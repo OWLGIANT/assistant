@@ -36,9 +36,10 @@ from app.schemas.chat import (
 )
 from app.schemas.question import ChatQuestion, QuestionRequestedData
 from app.services import question as question_service
+from app.services.tool_config import ToolPolicy
 from app.services.user import get_store
 from app.store.session import ChatMessageRecord
-from app.tool import all_specs, execute_tool
+from app.tool import execute_tool
 
 logger = get_logger(__name__)
 
@@ -73,6 +74,7 @@ class RunContext:
     tools:              list[dict] = field(default_factory=list)     # 每次工具调用的参数、结果和耗时
     prior_duration_ms:  int = 0                                       # 答题前已消耗的运行时长，续跑时累加
     knowledge_citations: list[dict] = field(default_factory=list)    # 本轮知识库来源快照
+    tool_policy: ToolPolicy = field(default_factory=ToolPolicy)  # 本轮工具开关快照
 
 
 def get_llm_client() -> LLMClient:
@@ -351,7 +353,16 @@ async def _run_tool(
     cached_result = context.search_cache.get(key) if key else None
     cached = cached_result is not None
 
-    result = cached_result if cached else await execute_tool(call.name, call.arguments)
+    if context.tool_policy.allows_name(call.name):
+        result = (
+            cached_result
+            if cached
+            else await execute_tool(call.name, call.arguments)
+        )
+    else:
+        # 模型可能依据历史消息或臆测调用已停用工具，执行前必须再次拦截。
+        result = context.tool_policy.rejection(call.name)
+        cached = False
     duration_ms = round((time.monotonic() - started_at) * 1000)
 
     error = _tool_error(result)
@@ -401,7 +412,7 @@ def _prepare_llm_request(context: RunContext, allow_tools: bool) -> LLMRequest:
     context.last_had_tool_call = False
     return LLMRequest(
         messages=context.messages,
-        tools=all_specs() if allow_tools else [],
+        tools=context.tool_policy.enabled_specs() if allow_tools else [],
     )
 
 
@@ -671,7 +682,13 @@ async def _run_llm_turn(
 
     # 4b. ask_user：保存暂停点，等待用户作答。
     ask_call = next(
-        (call for call in turn.tool_calls if call.name == "ask_user"), None
+        (
+            call
+            for call in turn.tool_calls
+            if call.name == "ask_user"
+            and context.tool_policy.allows_name(call.name)
+        ),
+        None,
     )
     if ask_call is not None:
         async for question_event in _handle_question_branch(

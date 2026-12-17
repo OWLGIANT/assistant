@@ -126,7 +126,13 @@ def evaluate_rankings(
     )
 
 
-async def run_evaluation(path: Path, *, top_k: int) -> EvaluationReport:
+async def run_evaluation(
+    path: Path,
+    *,
+    top_k: int | None = None,
+    user_id: str = "local",
+    knowledge_base_ids: list[int] | None = None,
+) -> EvaluationReport:
     """连接当前配置的数据库和 Embedding，执行真实检索评测。"""
     samples = load_samples(path)
     settings = get_settings()
@@ -134,10 +140,17 @@ async def run_evaluation(path: Path, *, top_k: int) -> EvaluationReport:
     client = get_embedding_client()
     try:
         await store.init_db()
+        if top_k is None:
+            top_k = (await store.get_retrieval_settings(user_id)).top_k
+        if knowledge_base_ids is None:
+            bases = await store.list_visible_knowledge_bases(user_id)
+            knowledge_base_ids = [item.id for item in bases]
         rankings = []
         for sample in samples:
             result = await retrieve_knowledge(
                 sample.query,
+                user_id=user_id,
+                knowledge_base_ids=knowledge_base_ids,
                 top_k=top_k,
                 store=store,
                 embedding_client=client,
@@ -149,12 +162,23 @@ async def run_evaluation(path: Path, *, top_k: int) -> EvaluationReport:
 
 
 def main() -> int:
-    """CLI：python -m app.rag.evaluate /path/to/questions.jsonl --top-k 5。"""
+    """CLI：python -m app.rag.evaluate /path/to/questions.jsonl [--top-k N]。"""
     parser = argparse.ArgumentParser(description="评测知识库召回质量")
     parser.add_argument("path", help="JSONL 评测集路径")
-    parser.add_argument("--top-k", type=int, default=5)
+    parser.add_argument(
+        "--top-k", type=int, default=None, help="默认读取 KNOWLEDGE_TOP_K"
+    )
+    parser.add_argument("--user-id", default="local")
+    parser.add_argument("--kb-id", type=int, action="append", dest="kb_ids")
     args = parser.parse_args()
-    report = asyncio.run(run_evaluation(Path(args.path), top_k=args.top_k))
+    report = asyncio.run(
+        run_evaluation(
+            Path(args.path),
+            top_k=args.top_k,
+            user_id=args.user_id,
+            knowledge_base_ids=args.kb_ids,
+        )
+    )
     print(
         f"total={report.total} graded={report.graded} "
         f"recall@{args.top_k}={report.recall_at_k:.3f} "

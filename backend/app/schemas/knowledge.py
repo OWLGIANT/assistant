@@ -1,10 +1,67 @@
 """知识库管理与检索测试的 API 契约。"""
 
-from datetime import datetime
+from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.rag.domains import KnowledgeDomain
 from app.store.knowledge import KnowledgeDocumentStatus
+from app.store.knowledge_base import KnowledgeBaseVisibility
+
+
+class KnowledgeBaseItem(BaseModel):
+    """知识库及其公开范围、启停状态和当前用户管理权限。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    owner_id: str
+    name: str
+    description: str
+    visibility: KnowledgeBaseVisibility
+    enabled: bool
+    domain_type: KnowledgeDomain = KnowledgeDomain.GENERAL
+    is_owner: bool = False
+    created_at: datetime
+    updated_at: datetime
+
+
+class KnowledgeBaseListOutput(BaseModel):
+    """当前用户拥有或可使用的知识库。"""
+
+    items: list[KnowledgeBaseItem]
+
+
+class KnowledgeBaseCreateRequest(BaseModel):
+    """创建用户私有或公开知识库。"""
+
+    name: str = Field(min_length=1, max_length=128)
+    description: str = Field(default="", max_length=512)
+    visibility: KnowledgeBaseVisibility = KnowledgeBaseVisibility.PRIVATE
+    enabled: bool = True
+    domain_type: KnowledgeDomain = KnowledgeDomain.GENERAL
+
+
+class KnowledgeBaseUpdateRequest(BaseModel):
+    """所有者对知识库元数据和启停状态的局部更新。"""
+
+    name: str | None = Field(default=None, min_length=1, max_length=128)
+    description: str | None = Field(default=None, max_length=512)
+    visibility: KnowledgeBaseVisibility | None = None
+    enabled: bool | None = None
+    domain_type: KnowledgeDomain | None = None
+
+
+class KnowledgeBindingRequest(BaseModel):
+    """会话或 Agent 的多知识库绑定；空列表表示显式取消全部绑定。"""
+
+    knowledge_base_ids: list[int] = Field(default_factory=list, max_length=50)
+
+
+class KnowledgeBindingOutput(BaseModel):
+    """当前生效的绑定 ID。"""
+
+    knowledge_base_ids: list[int]
 
 
 class KnowledgeDocumentItem(BaseModel):
@@ -13,6 +70,7 @@ class KnowledgeDocumentItem(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    knowledge_base_id: int = 0
     path: str
     title: str
     source_format: str
@@ -31,6 +89,31 @@ class KnowledgeDocumentItem(BaseModel):
     faq_mode: bool = False
     contextual_enrichment: bool = False
     has_source: bool = False
+    game_version: str = ""
+    game_platform: str = ""
+    published_at: str | None = None
+    medical_source: str = ""
+    medical_reviewer: str = ""
+    medical_reviewed_at: str | None = None
+
+
+class KnowledgeDocumentMetadataUpdateRequest(BaseModel):
+    """仅更新资料适用范围与审核来源，不触发重新向量化。"""
+
+    game_version: str | None = Field(default=None, max_length=128)
+    game_platform: str | None = Field(default=None, max_length=128)
+    published_at: date | None = None
+    medical_source: str | None = Field(default=None, max_length=512)
+    medical_reviewer: str | None = Field(default=None, max_length=256)
+    medical_reviewed_at: date | None = None
+
+    @field_validator("published_at", "medical_reviewed_at", mode="before")
+    @classmethod
+    def empty_date_as_none(cls, value):
+        """表单中的空字符串表示清除日期，而不是非法日期。"""
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return None
+        return value
 
 
 class KnowledgeChunkingParameters(BaseModel):
@@ -46,6 +129,40 @@ class KnowledgeChunkingParameters(BaseModel):
 
 class KnowledgeIngestDefaultsOutput(KnowledgeChunkingParameters):
     """新上传文档的默认切分参数。"""
+
+
+class KnowledgeRAGSettings(BaseModel):
+    """用户可在知识库页面调整的检索、图谱、精排和上传策略。"""
+
+    knowledge_enabled: bool = True
+    top_k: int = Field(default=5, ge=1, le=50)
+    candidate_k: int = Field(default=30, ge=1, le=200)
+    hybrid_enabled: bool = True
+    keyword_candidate_k: int = Field(default=30, ge=1, le=200)
+    keyword_min_coverage: float = Field(default=0.25, ge=0.0, le=1.0)
+    graph_enabled: bool = True
+    graph_candidate_k: int = Field(default=30, ge=1, le=200)
+    graph_min_coverage: float = Field(default=0.25, ge=0.0, le=1.0)
+    graph_llm_enabled: bool = True
+    graph_batch_chars: int = Field(default=12000, ge=500, le=100000)
+    rrf_k: int = Field(default=60, ge=1, le=1000)
+    rerank_enabled: bool = True
+    rerank_candidate_k: int = Field(default=30, ge=1, le=200)
+    rerank_base_url: str = Field(default="", max_length=512)
+    rerank_model: str = Field(
+        default="BAAI/bge-reranker-v2-m3", max_length=128
+    )
+    rerank_timeout: float = Field(default=20.0, ge=1.0, le=120.0)
+    min_similarity: float = Field(default=0.60, ge=0.0, le=1.0)
+    max_upload_mb: int = Field(default=20, ge=1, le=200)
+
+
+class KnowledgeRuntimeInfo(BaseModel):
+    """仅供排查的索引基础设施状态；密钥和向量维度不允许页面修改。"""
+
+    embedding_configured: bool
+    embedding_model: str
+    embedding_dimensions: int
 
 
 class KnowledgeDocumentListOutput(BaseModel):
@@ -136,7 +253,8 @@ class KnowledgeRetrievalTestRequest(BaseModel):
     """检索测试参数；仅用于调试，不改变聊天配置。"""
 
     query: str = Field(min_length=1, max_length=2000)
-    top_k: int = Field(default=5, ge=1, le=20)
+    knowledge_base_id: int | None = None
+    top_k: int | None = Field(default=None, ge=1, le=50)
     min_similarity: float | None = Field(default=None, ge=0.0, le=1.0)
 
 
@@ -151,9 +269,34 @@ class KnowledgeRetrievedChunkItem(BaseModel):
     chunk_index: int
     document_id: int = 0
     document_title: str = ""
+    knowledge_base_id: int = 0
+    knowledge_base_name: str = ""
+    domain_type: KnowledgeDomain = KnowledgeDomain.GENERAL
+    game_version: str = ""
+    game_platform: str = ""
+    published_at: str | None = None
+    medical_source: str = ""
+    medical_reviewer: str = ""
+    medical_reviewed_at: str | None = None
     rrf_score: float = 0.0
     rerank_score: float | None = None
     match_type: str = "vector"
+    graph_score: float = 0.0
+    recall_channels: list[str] = Field(default_factory=list)
+
+
+class KnowledgeRetrievalPipelineOutput(BaseModel):
+    """本次检索的实际执行链路和各阶段候选数量。"""
+
+    vector_candidates: int = 0
+    keyword_candidates: int = 0
+    graph_candidates: int = 0
+    fused_candidates: int = 0
+    rerank_candidates: int = 0
+    rerank_enabled: bool = False
+    rerank_applied: bool = False
+    rerank_model: str = ""
+    rerank_error: str = ""
 
 
 class KnowledgeRetrievalTestOutput(BaseModel):
@@ -162,7 +305,11 @@ class KnowledgeRetrievalTestOutput(BaseModel):
     status: str
     query_embedding_model: str
     min_similarity: float
+    top_k: int
     chunks: list[KnowledgeRetrievedChunkItem]
+    pipeline: KnowledgeRetrievalPipelineOutput = Field(
+        default_factory=KnowledgeRetrievalPipelineOutput
+    )
 
 
 class KnowledgeAuditItem(BaseModel):

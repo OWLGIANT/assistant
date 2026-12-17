@@ -9,21 +9,36 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     JSON,
     BigInteger,
+    Boolean,
     DateTime,
     ForeignKey,
+    Index,
     LargeBinary,
     String,
     Text,
+    UniqueConstraint,
     delete,
+    or_,
     select,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.config import get_settings
+from app.core.logging import get_logger
 
 from .base import Base, BigIntPK, utcnow
+from .knowledge_base import KnowledgeBase, KnowledgeBaseVisibility
 
 _EMBEDDING_DIMENSIONS = get_settings().embedding_dimensions
+logger = get_logger(__name__)
+
+
+class RecallChannel(StrEnum):
+    """参与 RRF 融合的召回通道。"""
+
+    VECTOR = "vector"
+    KEYWORD = "keyword"
+    GRAPH = "graph"
 
 
 class KnowledgeDocumentStatus(StrEnum):
@@ -51,6 +66,7 @@ class KnowledgeDocumentSummary:
     """文档列表项，不加载较长的原文和清洗正文。"""
 
     id: int
+    knowledge_base_id: int
     path: str
     title: str
     source_format: str
@@ -70,6 +86,12 @@ class KnowledgeDocumentSummary:
     faq_mode: bool = False
     contextual_enrichment: bool = False
     has_source: bool = False
+    game_version: str = ""
+    game_platform: str = ""
+    published_at: str | None = None
+    medical_source: str = ""
+    medical_reviewer: str = ""
+    medical_reviewed_at: str | None = None
 
 
 @dataclass(frozen=True)
@@ -92,9 +114,95 @@ class KnowledgeChunkRecord:
     similarity: float
     chunk_id: int = 0
     document_id: int = 0
+    knowledge_base_id: int = 0
+    knowledge_base_name: str = ""
+    domain_type: str = "general"
+    game_version: str = ""
+    game_platform: str = ""
+    published_at: str | None = None
+    medical_source: str = ""
+    medical_reviewer: str = ""
+    medical_reviewed_at: str | None = None
     rrf_score: float = 0.0
     rerank_score: float | None = None
     match_type: str = "vector"
+    graph_score: float = 0.0
+    recall_channels: tuple[RecallChannel, ...] = ()
+
+
+@dataclass(frozen=True)
+class RecallChannelStats:
+    """各召回通道在过滤后、融合前返回的候选数量。"""
+
+    vector: int = 0
+    keyword: int = 0
+    graph: int = 0
+
+
+class HybridSearchResult(list[KnowledgeChunkRecord]):
+    """兼容列表用法的融合结果，并携带融合去重前后的可观测计数。"""
+
+    def __init__(
+        self,
+        rows: list[KnowledgeChunkRecord],
+        *,
+        channel_counts: RecallChannelStats,
+        fused_count: int,
+    ) -> None:
+        super().__init__(rows)
+        self.channel_counts = channel_counts
+        self.fused_count = fused_count
+
+
+@dataclass(frozen=True)
+class KnowledgeRAGSettings:
+    """用户级检索策略；字段名与环境配置和 API 契约一一对应。"""
+
+    knowledge_enabled: bool
+    top_k: int
+    candidate_k: int
+    hybrid_enabled: bool
+    keyword_candidate_k: int
+    keyword_min_coverage: float
+    graph_enabled: bool
+    graph_candidate_k: int
+    graph_min_coverage: float
+    graph_llm_enabled: bool
+    graph_batch_chars: int
+    rrf_k: int
+    rerank_enabled: bool
+    rerank_candidate_k: int
+    rerank_base_url: str
+    rerank_model: str
+    rerank_timeout: float
+    min_similarity: float
+    max_upload_mb: int
+
+
+def environment_rag_settings() -> dict:
+    """把 KNOWLEDGE_*/RERANK_* 环境变量映射为统一的页面配置字段。"""
+    settings = get_settings()
+    return {
+        "knowledge_enabled": settings.knowledge_enabled,
+        "top_k": settings.knowledge_top_k,
+        "candidate_k": settings.knowledge_candidate_k,
+        "hybrid_enabled": settings.knowledge_hybrid_enabled,
+        "keyword_candidate_k": settings.knowledge_keyword_candidate_k,
+        "keyword_min_coverage": settings.knowledge_keyword_min_coverage,
+        "graph_enabled": settings.knowledge_graph_enabled,
+        "graph_candidate_k": settings.knowledge_graph_candidate_k,
+        "graph_min_coverage": settings.knowledge_graph_min_coverage,
+        "graph_llm_enabled": settings.knowledge_graph_llm_enabled,
+        "graph_batch_chars": settings.knowledge_graph_batch_chars,
+        "rrf_k": settings.knowledge_rrf_k,
+        "rerank_enabled": settings.knowledge_rerank_enabled,
+        "rerank_candidate_k": settings.knowledge_rerank_candidate_k,
+        "rerank_base_url": settings.rerank_base_url,
+        "rerank_model": settings.rerank_model,
+        "rerank_timeout": settings.rerank_timeout,
+        "min_similarity": settings.knowledge_min_similarity,
+        "max_upload_mb": settings.knowledge_max_upload_mb,
+    }
 
 
 @dataclass(frozen=True)
@@ -121,10 +229,21 @@ class KnowledgeDocument(Base):
     """一份资料文件；path 是幂等入库的稳定业务键。"""
 
     __tablename__ = "knowledge_documents"
+    __table_args__ = (
+        UniqueConstraint(
+            "knowledge_base_id", "path", name="uq_knowledge_document_path"
+        ),
+    )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
-    # 上传文件名或 CLI 扫描目录内的相对路径
-    path: Mapped[str] = mapped_column(String(512), unique=True, index=True)
+    knowledge_base_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("knowledge_bases.id", ondelete="CASCADE"),
+        index=True,
+        default=1,
+    )  # 所属知识库；权限和检索范围均以此为准
+    # 上传文件名或 CLI 扫描目录内的相对路径；同一知识库内唯一
+    path: Mapped[str] = mapped_column(String(512), index=True)
     title: Mapped[str] = mapped_column(String(512), default="")  # 文档标题
     source_format: Mapped[str] = mapped_column(String(16), default="md")
     status: Mapped[str] = mapped_column(
@@ -150,6 +269,22 @@ class KnowledgeDocument(Base):
     heading_level: Mapped[int] = mapped_column(default=6)
     faq_mode: Mapped[bool] = mapped_column(default=False)
     contextual_enrichment: Mapped[bool] = mapped_column(default=False)
+    game_version: Mapped[str] = mapped_column(
+        String(128), default="", server_default=""
+    )
+    game_platform: Mapped[str] = mapped_column(
+        String(128), default="", server_default=""
+    )
+    published_at: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    medical_source: Mapped[str] = mapped_column(
+        String(512), default="", server_default=""
+    )
+    medical_reviewer: Mapped[str] = mapped_column(
+        String(256), default="", server_default=""
+    )
+    medical_reviewed_at: Mapped[str | None] = mapped_column(
+        String(10), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
     )
@@ -172,6 +307,42 @@ class KnowledgeIngestDefaults(Base):
     heading_level: Mapped[int] = mapped_column(default=6)
     faq_mode: Mapped[bool] = mapped_column(default=False)
     contextual_enrichment: Mapped[bool] = mapped_column(default=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class KnowledgeUserIngestDefaults(Base):
+    """用户级入库与检索策略；未保存的字段由环境配置兜底。"""
+
+    __tablename__ = "knowledge_user_ingest_defaults"
+
+    user_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    chunk_size: Mapped[int] = mapped_column(default=700)
+    chunk_overlap: Mapped[int] = mapped_column(default=100)
+    min_chunk_chars: Mapped[int] = mapped_column(default=80)
+    heading_level: Mapped[int] = mapped_column(default=6)
+    faq_mode: Mapped[bool] = mapped_column(default=False)
+    contextual_enrichment: Mapped[bool] = mapped_column(default=False)
+    knowledge_enabled: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    top_k: Mapped[int | None] = mapped_column(nullable=True)
+    candidate_k: Mapped[int | None] = mapped_column(nullable=True)
+    hybrid_enabled: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    keyword_candidate_k: Mapped[int | None] = mapped_column(nullable=True)
+    keyword_min_coverage: Mapped[float | None] = mapped_column(nullable=True)
+    graph_enabled: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    graph_candidate_k: Mapped[int | None] = mapped_column(nullable=True)
+    graph_min_coverage: Mapped[float | None] = mapped_column(nullable=True)
+    graph_llm_enabled: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    graph_batch_chars: Mapped[int | None] = mapped_column(nullable=True)
+    rrf_k: Mapped[int | None] = mapped_column(nullable=True)
+    rerank_enabled: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    rerank_candidate_k: Mapped[int | None] = mapped_column(nullable=True)
+    rerank_base_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    rerank_model: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    rerank_timeout: Mapped[float | None] = mapped_column(nullable=True)
+    min_similarity: Mapped[float | None] = mapped_column(nullable=True)
+    max_upload_mb: Mapped[int | None] = mapped_column(nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )
@@ -204,6 +375,40 @@ class KnowledgeChunk(Base):
     )
 
 
+class KnowledgeGraphEdge(Base):
+    """片段内的实体关系或共现边；查询时沿实体一度扩展到关联片段。"""
+
+    __tablename__ = "knowledge_graph_edges"
+    __table_args__ = (
+        Index("ix_knowledge_graph_source", "knowledge_base_id", "source_entity"),
+        Index("ix_knowledge_graph_target", "knowledge_base_id", "target_entity"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    knowledge_base_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("knowledge_bases.id", ondelete="CASCADE"),
+        index=True,
+    )  # 与片段使用同一知识库可见范围
+    document_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("knowledge_documents.id", ondelete="CASCADE"),
+        index=True,
+    )  # 文档重建时整份替换
+    chunk_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("knowledge_chunks.id", ondelete="CASCADE"),
+        index=True,
+    )  # 命中实体后返回的原始片段
+    chunk_index: Mapped[int] = mapped_column()  # 文档内片段顺序
+    source_entity: Mapped[str] = mapped_column(String(128))  # 归一化后的起点实体
+    target_entity: Mapped[str] = mapped_column(String(128))  # 归一化后的终点实体
+    relation: Mapped[str] = mapped_column(String(64), default="相关")  # 关系或“共现”
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
 def _cosine_distance(left: list[float], right: list[float]) -> float:
     """SQLite 测试使用的余弦距离；生产 PostgreSQL 由 <=> 计算。"""
     if len(left) != len(right):
@@ -221,6 +426,7 @@ def _document_summary(row: KnowledgeDocument) -> KnowledgeDocumentSummary:
     settings = get_settings()
     return KnowledgeDocumentSummary(
         id=row.id,
+        knowledge_base_id=row.knowledge_base_id,
         path=row.path,
         title=row.title,
         source_format=row.source_format,
@@ -248,19 +454,38 @@ def _document_summary(row: KnowledgeDocument) -> KnowledgeDocumentSummary:
         faq_mode=row.faq_mode,
         contextual_enrichment=row.contextual_enrichment,
         has_source=getattr(row, "has_source", bool(row.source_content)),
+        game_version=row.game_version or "",
+        game_platform=row.game_platform or "",
+        published_at=row.published_at,
+        medical_source=row.medical_source or "",
+        medical_reviewer=row.medical_reviewer or "",
+        medical_reviewed_at=row.medical_reviewed_at,
     )
 
 
 class KnowledgeStoreMixin:
-    """知识库 SQL；资料为所有用户共享，不使用 user_id 过滤。"""
+    """文档与片段 SQL；管理操作限定知识库，检索额外限定可见性和绑定 ID。"""
+
+    @staticmethod
+    def _visible_clause(user_id: str):
+        """当前用户拥有或知识库公开；空用户只能访问公开资料。"""
+        return or_(
+            KnowledgeBase.owner_id == user_id,
+            KnowledgeBase.visibility == KnowledgeBaseVisibility.PUBLIC.value,
+        )
 
     async def get_knowledge_document(
-        self, path: str
+        self, path: str, knowledge_base_id: int | None = None
     ) -> KnowledgeDocumentState | None:
-        """按稳定路径读取文档版本。"""
+        """按知识库内稳定路径读取文档版本。"""
+        conditions = [KnowledgeDocument.path == path]
+        if knowledge_base_id is not None:
+            conditions.append(
+                KnowledgeDocument.knowledge_base_id == knowledge_base_id
+            )
         async with self._session() as session:
             row = await session.scalar(
-                select(KnowledgeDocument).where(KnowledgeDocument.path == path)
+                select(KnowledgeDocument).where(*conditions)
             )
         if row is None:
             return None
@@ -272,8 +497,14 @@ class KnowledgeStoreMixin:
             status=KnowledgeDocumentStatus(row.status),
         )
 
-    async def list_knowledge_documents(self) -> list[KnowledgeDocumentSummary]:
-        """按最近更新时间倒序列出资料，不加载原始文件 BLOB。"""
+    async def list_knowledge_documents(
+        self,
+        *,
+        knowledge_base_id: int | None = None,
+        user_id: str | None = None,
+        owned_only: bool = False,
+    ) -> list[KnowledgeDocumentSummary]:
+        """列出指定库资料；传 user_id 时强制可见性，owned_only 用于管理列表。"""
         source_present = KnowledgeDocument.source_content.is_not(None).label(
             "has_source"
         )
@@ -282,15 +513,29 @@ class KnowledgeStoreMixin:
             for column in KnowledgeDocument.__table__.columns
             if column.name != "source_content"
         ]
+        conditions = []
+        if knowledge_base_id is not None:
+            conditions.append(
+                KnowledgeDocument.knowledge_base_id == knowledge_base_id
+            )
+        if user_id is not None:
+            if owned_only:
+                conditions.append(KnowledgeBase.owner_id == user_id)
+            else:
+                conditions.append(self._visible_clause(user_id))
+        stmt = select(*columns, source_present)
+        if user_id is not None:
+            stmt = stmt.join(
+                KnowledgeBase,
+                KnowledgeBase.id == KnowledgeDocument.knowledge_base_id,
+            )
+        if conditions:
+            stmt = stmt.where(*conditions)
+        stmt = stmt.order_by(
+            KnowledgeDocument.updated_at.desc(), KnowledgeDocument.id.desc()
+        )
         async with self._session() as session:
-            rows = (
-                await session.execute(
-                    select(*columns, source_present).order_by(
-                        KnowledgeDocument.updated_at.desc(),
-                        KnowledgeDocument.id.desc(),
-                    )
-                )
-            ).mappings().all()
+            rows = (await session.execute(stmt)).mappings().all()
         summaries = []
         settings = get_settings()
         for row in rows:
@@ -298,6 +543,7 @@ class KnowledgeStoreMixin:
             summaries.append(
                 KnowledgeDocumentSummary(
                     id=row["id"],
+                    knowledge_base_id=row["knowledge_base_id"],
                     path=row["path"],
                     title=row["title"],
                     source_format=row["source_format"],
@@ -325,24 +571,60 @@ class KnowledgeStoreMixin:
                     faq_mode=row["faq_mode"],
                     contextual_enrichment=row["contextual_enrichment"],
                     has_source=bool(row["has_source"]),
+                    game_version=row["game_version"] or "",
+                    game_platform=row["game_platform"] or "",
+                    published_at=row["published_at"],
+                    medical_source=row["medical_source"] or "",
+                    medical_reviewer=row["medical_reviewer"] or "",
+                    medical_reviewed_at=row["medical_reviewed_at"],
                 )
             )
         return summaries
 
     async def get_knowledge_document_summary(
-        self, document_id: int
+        self,
+        document_id: int,
+        *,
+        user_id: str | None = None,
+        owned_only: bool = False,
     ) -> KnowledgeDocumentSummary | None:
-        """按 ID 查询文档状态。"""
+        """按 ID 查询文档；传 user_id 时校验可见性或所有者。"""
         async with self._session() as session:
-            row = await session.get(KnowledgeDocument, document_id)
+            stmt = select(KnowledgeDocument).where(KnowledgeDocument.id == document_id)
+            if user_id is not None:
+                stmt = stmt.join(
+                    KnowledgeBase,
+                    KnowledgeBase.id == KnowledgeDocument.knowledge_base_id,
+                )
+                stmt = stmt.where(
+                    KnowledgeBase.owner_id == user_id
+                    if owned_only
+                    else self._visible_clause(user_id)
+                )
+            row = await session.scalar(stmt)
         return _document_summary(row) if row is not None else None
 
     async def get_knowledge_document_detail(
-        self, document_id: int
+        self,
+        document_id: int,
+        *,
+        user_id: str | None = None,
+        owned_only: bool = False,
     ) -> KnowledgeDocumentDetail | None:
-        """按 ID 查询原文和清洗正文。"""
+        """按 ID 查询原文和清洗正文；管理编辑必须传 owned_only。"""
         async with self._session() as session:
-            row = await session.get(KnowledgeDocument, document_id)
+            stmt = select(KnowledgeDocument).where(KnowledgeDocument.id == document_id)
+            if user_id is not None:
+                stmt = stmt.join(
+                    KnowledgeBase,
+                    KnowledgeBase.id == KnowledgeDocument.knowledge_base_id,
+                )
+                stmt = stmt.where(
+                    KnowledgeBase.owner_id == user_id
+                    if owned_only
+                    else self._visible_clause(user_id)
+                )
+            row = await session.scalar(stmt)
         if row is None:
             return None
         summary = _document_summary(row)
@@ -352,29 +634,54 @@ class KnowledgeStoreMixin:
             cleaned_text=row.cleaned_text or "",
         )
 
-    async def get_ingest_defaults(self) -> KnowledgeIngestDefaults:
-        """读取全局上传默认值；首次读取按环境配置创建单行。"""
+    async def get_ingest_defaults(self, user_id: str = "local"):
+        """读取用户默认值；首次读取继承旧全局配置或环境默认值。"""
         settings = get_settings()
         async with self._session() as session:
-            row = await session.get(KnowledgeIngestDefaults, 1)
+            row = await session.get(KnowledgeUserIngestDefaults, user_id)
             if row is None:
-                row = KnowledgeIngestDefaults(
-                    id=1,
-                    chunk_size=settings.knowledge_chunk_size,
-                    chunk_overlap=settings.knowledge_chunk_overlap,
-                    min_chunk_chars=settings.knowledge_min_chunk_chars,
-                    heading_level=6,
+                legacy = await session.get(KnowledgeIngestDefaults, 1)
+                row = KnowledgeUserIngestDefaults(
+                    user_id=user_id,
+                    chunk_size=(
+                        legacy.chunk_size if legacy else settings.knowledge_chunk_size
+                    ),
+                    chunk_overlap=(
+                        legacy.chunk_overlap
+                        if legacy else settings.knowledge_chunk_overlap
+                    ),
+                    min_chunk_chars=(
+                        legacy.min_chunk_chars
+                        if legacy else settings.knowledge_min_chunk_chars
+                    ),
+                    heading_level=legacy.heading_level if legacy else 6,
+                    faq_mode=legacy.faq_mode if legacy else False,
+                    contextual_enrichment=(
+                        legacy.contextual_enrichment if legacy else False
+                    ),
                 )
                 session.add(row)
                 await session.commit()
                 await session.refresh(row)
             return row
 
-    async def save_ingest_defaults(self, values: dict) -> KnowledgeIngestDefaults:
-        """更新后续新文档的默认参数，不批量修改已有文档。"""
-        row = await self.get_ingest_defaults()
+    async def get_retrieval_settings(
+        self, user_id: str = "local"
+    ) -> KnowledgeRAGSettings:
+        """返回环境默认值与用户已保存检索配置的合并结果。"""
+        values = environment_rag_settings()
+        row = await self.get_ingest_defaults(user_id)
+        for key in values:
+            saved = getattr(row, key, None)
+            if saved is not None:
+                values[key] = saved
+        return KnowledgeRAGSettings(**values)
+
+    async def save_ingest_defaults(self, values: dict, user_id: str = "local"):
+        """更新当前用户后续新文档的默认参数，不影响其他用户。"""
+        await self.get_ingest_defaults(user_id)
         async with self._session() as session:
-            row = await session.get(KnowledgeIngestDefaults, 1)
+            row = await session.get(KnowledgeUserIngestDefaults, user_id)
             for key, value in values.items():
                 setattr(row, key, value)
             row.updated_at = utcnow()
@@ -385,6 +692,7 @@ class KnowledgeStoreMixin:
     async def upsert_knowledge_document(
         self,
         *,
+        knowledge_base_id: int | None = None,
         path: str,
         title: str,
         source_format: str,
@@ -396,12 +704,20 @@ class KnowledgeStoreMixin:
         parameters: dict | None = None,
     ) -> int:
         """保存待索引的新文档或新原稿；旧片段在成功重建前暂时保留但不召回。"""
+        if knowledge_base_id is None:
+            knowledge_base_id = await self.ensure_default_knowledge_base("local")
         async with self._session() as session:
+            conditions = [KnowledgeDocument.path == path]
+            if knowledge_base_id is not None:
+                conditions.append(
+                    KnowledgeDocument.knowledge_base_id == knowledge_base_id
+                )
             row = await session.scalar(
-                select(KnowledgeDocument).where(KnowledgeDocument.path == path)
+                select(KnowledgeDocument).where(*conditions)
             )
             if row is None:
                 row = KnowledgeDocument(
+                    knowledge_base_id=knowledge_base_id,
                     path=path,
                     title=title,
                     source_format=source_format,
@@ -521,6 +837,33 @@ class KnowledgeStoreMixin:
             await session.commit()
             return True
 
+    async def update_knowledge_document_metadata(
+        self, document_id: int, values: dict[str, str | None]
+    ) -> bool:
+        """仅更新版本/审核等来源元数据，不排队、不改变 revision 和向量。"""
+        allowed = {
+            "game_version",
+            "game_platform",
+            "published_at",
+            "medical_source",
+            "medical_reviewer",
+            "medical_reviewed_at",
+        }
+        async with self._session() as session:
+            row = await session.get(KnowledgeDocument, document_id)
+            if row is None:
+                return False
+            for key, value in values.items():
+                if key not in allowed:
+                    continue
+                if key.endswith("_at"):
+                    setattr(row, key, value or None)
+                else:
+                    setattr(row, key, value or "")
+            row.updated_at = utcnow()
+            await session.commit()
+            return True
+
     async def list_knowledge_chunks(
         self, document_id: int
     ) -> list[KnowledgeChunkPreview]:
@@ -545,21 +888,31 @@ class KnowledgeStoreMixin:
     async def replace_knowledge_document(
         self,
         *,
+        knowledge_base_id: int | None = None,
         path: str,
         title: str,
         content_hash: str,
         embedding_model: str,
         chunks: list[NewKnowledgeChunk],
+        graph_relations: list | None = None,
     ) -> tuple[int, int]:
-        """同事务替换文档全部片段并标记就绪；失败时旧版本保持不变。"""
+        """同事务替换文档全部片段、图谱边并标记就绪；失败时旧版本保持不变。"""
         from app.rag.keywords import tokenize_keyword_text
 
+        if knowledge_base_id is None:
+            knowledge_base_id = await self.ensure_default_knowledge_base("local")
         async with self._session() as session:
+            conditions = [KnowledgeDocument.path == path]
+            if knowledge_base_id is not None:
+                conditions.append(
+                    KnowledgeDocument.knowledge_base_id == knowledge_base_id
+                )
             row = await session.scalar(
-                select(KnowledgeDocument).where(KnowledgeDocument.path == path)
+                select(KnowledgeDocument).where(*conditions)
             )
             if row is None:
                 row = KnowledgeDocument(
+                    knowledge_base_id=knowledge_base_id,
                     path=path,
                     title=title,
                     source_format="md",
@@ -572,6 +925,11 @@ class KnowledgeStoreMixin:
                 session.add(row)
                 await session.flush()
             else:
+                await session.execute(
+                    delete(KnowledgeGraphEdge).where(
+                        KnowledgeGraphEdge.document_id == row.id
+                    )
+                )
                 await session.execute(
                     delete(KnowledgeChunk).where(
                         KnowledgeChunk.document_id == row.id
@@ -586,21 +944,38 @@ class KnowledgeStoreMixin:
                 row.error_message = ""
                 row.indexed_at = utcnow()
                 row.updated_at = utcnow()
+            chunk_ids: dict[int, int] = {}
             for chunk in chunks:
+                stored = KnowledgeChunk(
+                    document_id=row.id,
+                    chunk_index=chunk.chunk_index,
+                    content=chunk.content,
+                    section=chunk.section,
+                    embedding_model=embedding_model,
+                    search_tokens=chunk.search_tokens
+                    or " ".join(
+                        tokenize_keyword_text(
+                            f"{title} {chunk.section} {chunk.content}"
+                        )
+                    ),
+                    embedding=chunk.embedding,
+                )
+                session.add(stored)
+                await session.flush()
+                chunk_ids[chunk.chunk_index] = stored.id
+            for relation in graph_relations or []:
+                chunk_id = chunk_ids.get(relation.chunk_index)
+                if chunk_id is None:
+                    continue
                 session.add(
-                    KnowledgeChunk(
+                    KnowledgeGraphEdge(
+                        knowledge_base_id=row.knowledge_base_id,
                         document_id=row.id,
-                        chunk_index=chunk.chunk_index,
-                        content=chunk.content,
-                        section=chunk.section,
-                        embedding_model=embedding_model,
-                        search_tokens=chunk.search_tokens
-                        or " ".join(
-                            tokenize_keyword_text(
-                                f"{title} {chunk.section} {chunk.content}"
-                            )
-                        ),
-                        embedding=chunk.embedding,
+                        chunk_id=chunk_id,
+                        chunk_index=relation.chunk_index,
+                        source_entity=relation.source[:128],
+                        target_entity=relation.target[:128],
+                        relation=relation.relation[:64],
                     )
                 )
             await session.commit()
@@ -614,6 +989,11 @@ class KnowledgeStoreMixin:
             )
             if row is None:
                 return False
+            await session.execute(
+                delete(KnowledgeGraphEdge).where(
+                    KnowledgeGraphEdge.document_id == row.id
+                )
+            )
             await session.execute(
                 delete(KnowledgeChunk).where(
                     KnowledgeChunk.document_id == row.id
@@ -630,6 +1010,11 @@ class KnowledgeStoreMixin:
             if row is None:
                 return False
             await session.execute(
+                delete(KnowledgeGraphEdge).where(
+                    KnowledgeGraphEdge.document_id == row.id
+                )
+            )
+            await session.execute(
                 delete(KnowledgeChunk).where(
                     KnowledgeChunk.document_id == row.id
                 )
@@ -637,6 +1022,47 @@ class KnowledgeStoreMixin:
             await session.delete(row)
             await session.commit()
             return True
+
+    async def replace_knowledge_graph_relations(
+        self, document_id: int, relations: list
+    ) -> int:
+        """仅替换一份文档的图谱边，供历史片段回填；不改变向量和修订号。"""
+        async with self._session() as session:
+            document = await session.get(KnowledgeDocument, document_id)
+            if document is None:
+                return 0
+            chunks = (
+                await session.scalars(
+                    select(KnowledgeChunk).where(
+                        KnowledgeChunk.document_id == document_id
+                    )
+                )
+            ).all()
+            chunk_ids = {chunk.chunk_index: chunk.id for chunk in chunks}
+            await session.execute(
+                delete(KnowledgeGraphEdge).where(
+                    KnowledgeGraphEdge.document_id == document_id
+                )
+            )
+            saved = 0
+            for relation in relations:
+                chunk_id = chunk_ids.get(relation.chunk_index)
+                if chunk_id is None:
+                    continue
+                session.add(
+                    KnowledgeGraphEdge(
+                        knowledge_base_id=document.knowledge_base_id,
+                        document_id=document_id,
+                        chunk_id=chunk_id,
+                        chunk_index=relation.chunk_index,
+                        source_entity=relation.source[:128],
+                        target_entity=relation.target[:128],
+                        relation=relation.relation[:64],
+                    )
+                )
+                saved += 1
+            await session.commit()
+            return saved
 
     async def backfill_knowledge_search_tokens(self) -> int:
         """为升级前的旧片段补预分词，不重新生成向量。"""
@@ -679,8 +1105,47 @@ class KnowledgeStoreMixin:
                 await session.commit()
         return len(rows)
 
-    async def has_knowledge_chunks(self, embedding_model: str) -> bool:
-        """判断当前模型是否有就绪资料，用于区分空库和低相关未命中。"""
+    async def _resolve_search_scope(
+        self, user_id: str, knowledge_base_ids: list[int] | None
+    ) -> list[int]:
+        """None 兼容离线/底层调用为全部可见库；[] 保持显式空范围。"""
+        if knowledge_base_ids is not None:
+            return knowledge_base_ids
+        bases = await self.list_visible_knowledge_bases(user_id or "local")
+        return [item.id for item in bases]
+
+    @staticmethod
+    def _retrieval_conditions(
+        *,
+        embedding_model: str,
+        user_id: str,
+        knowledge_base_ids: list[int],
+    ) -> list:
+        """所有召回通道共用的强制条件：用户可见、库启用、在绑定范围内。"""
+        return [
+            KnowledgeChunk.embedding_model == embedding_model,
+            KnowledgeDocument.status == KnowledgeDocumentStatus.READY.value,
+            KnowledgeBase.enabled.is_(True),
+            KnowledgeDocument.knowledge_base_id.in_(knowledge_base_ids),
+            or_(
+                KnowledgeBase.owner_id == (user_id or "local"),
+                KnowledgeBase.visibility == KnowledgeBaseVisibility.PUBLIC.value,
+            ),
+        ]
+
+    async def has_knowledge_chunks(
+        self,
+        embedding_model: str,
+        *,
+        user_id: str = "",
+        knowledge_base_ids: list[int] | None = None,
+    ) -> bool:
+        """判断指定检索范围是否有就绪片段；空绑定直接视为空库。"""
+        knowledge_base_ids = await self._resolve_search_scope(
+            user_id, knowledge_base_ids
+        )
+        if not knowledge_base_ids:
+            return False
         async with self._session() as session:
             chunk_id = await session.scalar(
                 select(KnowledgeChunk.id)
@@ -688,10 +1153,16 @@ class KnowledgeStoreMixin:
                     KnowledgeDocument,
                     KnowledgeDocument.id == KnowledgeChunk.document_id,
                 )
+                .join(
+                    KnowledgeBase,
+                    KnowledgeBase.id == KnowledgeDocument.knowledge_base_id,
+                )
                 .where(
-                    KnowledgeChunk.embedding_model == embedding_model,
-                    KnowledgeDocument.status
-                    == KnowledgeDocumentStatus.READY.value,
+                    *self._retrieval_conditions(
+                        embedding_model=embedding_model,
+                        user_id=user_id,
+                        knowledge_base_ids=knowledge_base_ids,
+                    )
                 )
                 .limit(1)
             )
@@ -702,12 +1173,17 @@ class KnowledgeStoreMixin:
         query_embedding: list[float],
         *,
         embedding_model: str,
+        user_id: str = "",
+        knowledge_base_ids: list[int] | None = None,
         top_k: int = 5,
         candidate_k: int = 20,
         min_similarity: float = 0.60,
     ) -> list[KnowledgeChunkRecord]:
-        """只检索当前模型且就绪文档的片段，按余弦相似度返回 top_k。"""
-        if top_k <= 0 or candidate_k <= 0:
+        """只检索指定可见、启用、绑定库的片段，按余弦相似度返回 top_k。"""
+        knowledge_base_ids = await self._resolve_search_scope(
+            user_id, knowledge_base_ids
+        )
+        if top_k <= 0 or candidate_k <= 0 or not knowledge_base_ids:
             return []
         max_distance = 1.0 - min_similarity
         limit = max(top_k, candidate_k)
@@ -717,15 +1193,26 @@ class KnowledgeStoreMixin:
                 query_embedding
             )
             stmt = (
-                select(KnowledgeChunk, KnowledgeDocument, distance.label("distance"))
+                select(
+                    KnowledgeChunk,
+                    KnowledgeDocument,
+                    KnowledgeBase.name,
+                    distance.label("distance"),
+                )
                 .join(
                     KnowledgeDocument,
                     KnowledgeDocument.id == KnowledgeChunk.document_id,
                 )
+                .join(
+                    KnowledgeBase,
+                    KnowledgeBase.id == KnowledgeDocument.knowledge_base_id,
+                )
                 .where(
-                    KnowledgeChunk.embedding_model == embedding_model,
-                    KnowledgeDocument.status
-                    == KnowledgeDocumentStatus.READY.value,
+                    *self._retrieval_conditions(
+                        embedding_model=embedding_model,
+                        user_id=user_id,
+                        knowledge_base_ids=knowledge_base_ids,
+                    ),
                     distance <= max_distance,
                 )
                 .order_by(distance.asc(), KnowledgeChunk.id.asc())
@@ -734,20 +1221,26 @@ class KnowledgeStoreMixin:
             async with self._session() as session:
                 rows = (await session.execute(stmt)).all()
             ranked = [
-                (chunk, document, 1.0 - float(row_distance))
-                for chunk, document, row_distance in rows
+                (chunk, document, kb_name, 1.0 - float(row_distance))
+                for chunk, document, kb_name, row_distance in rows
             ]
         else:
             stmt = (
-                select(KnowledgeChunk, KnowledgeDocument)
+                select(KnowledgeChunk, KnowledgeDocument, KnowledgeBase.name)
                 .join(
                     KnowledgeDocument,
                     KnowledgeDocument.id == KnowledgeChunk.document_id,
                 )
+                .join(
+                    KnowledgeBase,
+                    KnowledgeBase.id == KnowledgeDocument.knowledge_base_id,
+                )
                 .where(
-                    KnowledgeChunk.embedding_model == embedding_model,
-                    KnowledgeDocument.status
-                    == KnowledgeDocumentStatus.READY.value,
+                    *self._retrieval_conditions(
+                        embedding_model=embedding_model,
+                        user_id=user_id,
+                        knowledge_base_ids=knowledge_base_ids,
+                    )
                 )
             )
             async with self._session() as session:
@@ -757,15 +1250,16 @@ class KnowledgeStoreMixin:
                     (
                         chunk,
                         document,
+                        kb_name,
                         1.0
                         - _cosine_distance(chunk.embedding or [], query_embedding),
                     )
-                    for chunk, document in rows
+                    for chunk, document, kb_name in rows
                 ),
-                key=lambda item: (-item[2], item[0].id),
+                key=lambda item: (-item[3], item[0].id),
             )
             ranked = [
-                item for item in ranked if item[2] >= min_similarity
+                item for item in ranked if item[3] >= min_similarity
             ][:limit]
 
         return [
@@ -778,8 +1272,16 @@ class KnowledgeStoreMixin:
                 similarity=similarity,
                 chunk_id=chunk.id,
                 document_id=document.id,
+                knowledge_base_id=document.knowledge_base_id,
+                knowledge_base_name=kb_name,
+                game_version=document.game_version or "",
+                game_platform=document.game_platform or "",
+                published_at=document.published_at,
+                medical_source=document.medical_source or "",
+                medical_reviewer=document.medical_reviewer or "",
+                medical_reviewed_at=document.medical_reviewed_at,
             )
-            for chunk, document, similarity in ranked[:top_k]
+            for chunk, document, kb_name, similarity in ranked[:top_k]
         ]
 
     async def search_keyword_chunks(
@@ -788,11 +1290,19 @@ class KnowledgeStoreMixin:
         *,
         embedding_model: str,
         query_embedding: list[float],
+        user_id: str = "",
+        knowledge_base_ids: list[int] | None = None,
         candidate_k: int = 20,
         min_coverage: float = 0.35,
     ) -> list[KnowledgeChunkRecord]:
-        """BM25/关键词召回；覆盖率不足的片段不返回，相似度仅供前端展示。"""
+        """BM25/关键词召回；与向量通道使用完全相同的知识库范围。"""
         from sqlalchemy import func
+
+        knowledge_base_ids = await self._resolve_search_scope(
+            user_id, knowledge_base_ids
+        )
+        if not knowledge_base_ids:
+            return []
 
         from app.rag.keywords import (
             bm25_scores,
@@ -817,14 +1327,25 @@ class KnowledgeStoreMixin:
                 select(
                     KnowledgeChunk,
                     KnowledgeDocument,
+                    KnowledgeBase.name,
                     distance.label("distance"),
                     rank.label("rank"),
                 )
-                .join(KnowledgeDocument)
+                .select_from(KnowledgeChunk)
+                .join(
+                    KnowledgeDocument,
+                    KnowledgeDocument.id == KnowledgeChunk.document_id,
+                )
+                .join(
+                    KnowledgeBase,
+                    KnowledgeBase.id == KnowledgeDocument.knowledge_base_id,
+                )
                 .where(
-                    KnowledgeChunk.embedding_model == embedding_model,
-                    KnowledgeDocument.status
-                    == KnowledgeDocumentStatus.READY.value,
+                    *self._retrieval_conditions(
+                        embedding_model=embedding_model,
+                        user_id=user_id,
+                        knowledge_base_ids=knowledge_base_ids,
+                    ),
                     document_vector.op("@@")(query_vector),
                 )
                 .order_by(rank.desc(), distance.asc(), KnowledgeChunk.id.asc())
@@ -833,38 +1354,49 @@ class KnowledgeStoreMixin:
             async with self._session() as session:
                 rows = (await session.execute(stmt)).all()
             candidates = [
-                (chunk, document, 1.0 - float(row_distance))
-                for chunk, document, row_distance, _rank in rows
+                (chunk, document, kb_name, 1.0 - float(row_distance))
+                for chunk, document, kb_name, row_distance, _rank in rows
             ]
         else:
             stmt = (
-                select(KnowledgeChunk, KnowledgeDocument)
-                .join(KnowledgeDocument)
+                select(KnowledgeChunk, KnowledgeDocument, KnowledgeBase.name)
+                .select_from(KnowledgeChunk)
+                .join(
+                    KnowledgeDocument,
+                    KnowledgeDocument.id == KnowledgeChunk.document_id,
+                )
+                .join(
+                    KnowledgeBase,
+                    KnowledgeBase.id == KnowledgeDocument.knowledge_base_id,
+                )
                 .where(
-                    KnowledgeChunk.embedding_model == embedding_model,
-                    KnowledgeDocument.status
-                    == KnowledgeDocumentStatus.READY.value,
+                    *self._retrieval_conditions(
+                        embedding_model=embedding_model,
+                        user_id=user_id,
+                        knowledge_base_ids=knowledge_base_ids,
+                    )
                 )
             )
             async with self._session() as session:
                 rows = (await session.execute(stmt)).all()
             scores = bm25_scores(
-                query_tokens, [chunk.search_tokens for chunk, _doc in rows]
+                query_tokens, [chunk.search_tokens for chunk, _doc, _kb in rows]
             )
             candidates = [
                 (
                     chunk,
                     document,
+                    kb_name,
                     1.0 - _cosine_distance(chunk.embedding or [], query_embedding),
                     score,
                 )
-                for (chunk, document), score in zip(rows, scores, strict=True)
+                for (chunk, document, kb_name), score in zip(rows, scores, strict=True)
                 if score > 0
             ]
-            candidates.sort(key=lambda item: (-item[3], -item[2], item[0].id))
+            candidates.sort(key=lambda item: (-item[4], -item[3], item[0].id))
             candidates = [
-                (chunk, document, similarity)
-                for chunk, document, similarity, _score in candidates
+                (chunk, document, kb_name, similarity)
+                for chunk, document, kb_name, similarity, _score in candidates
             ]
 
         return [
@@ -877,11 +1409,250 @@ class KnowledgeStoreMixin:
                 similarity=similarity,
                 chunk_id=chunk.id,
                 document_id=document.id,
+                knowledge_base_id=document.knowledge_base_id,
+                knowledge_base_name=kb_name,
                 match_type="keyword",
+                game_version=document.game_version or "",
+                game_platform=document.game_platform or "",
+                published_at=document.published_at,
+                medical_source=document.medical_source or "",
+                medical_reviewer=document.medical_reviewer or "",
+                medical_reviewed_at=document.medical_reviewed_at,
             )
-            for chunk, document, similarity in candidates
+            for chunk, document, kb_name, similarity in candidates
             if query_coverage(query_tokens, chunk.search_tokens) >= min_coverage
         ][:candidate_k]
+
+    async def search_graph_chunks(
+        self,
+        query_text: str,
+        *,
+        embedding_model: str,
+        query_embedding: list[float],
+        user_id: str = "",
+        knowledge_base_ids: list[int] | None = None,
+        candidate_k: int = 30,
+        min_coverage: float = 0.25,
+    ) -> list[KnowledgeChunkRecord]:
+        """查询实体链接到图谱节点，沿一度关系返回关联原始片段。"""
+        from app.rag.graph import normalize_entity
+        from app.rag.keywords import tokenize_keyword_text
+
+        knowledge_base_ids = await self._resolve_search_scope(
+            user_id, knowledge_base_ids
+        )
+        query_tokens = list(dict.fromkeys(tokenize_keyword_text(query_text)))
+        if not query_tokens or candidate_k <= 0 or not knowledge_base_ids:
+            return []
+
+        normalized_tokens = [
+            normalized
+            for token in query_tokens[:40]
+            if (normalized := normalize_entity(token))
+        ]
+        entity_conditions = []
+        for token in normalized_tokens:
+            pattern = f"%{token}%"
+            entity_conditions.extend(
+                [
+                    KnowledgeGraphEdge.source_entity.like(pattern),
+                    KnowledgeGraphEdge.target_entity.like(pattern),
+                ]
+            )
+        exact_entity = normalize_entity(query_text)
+        if exact_entity:
+            entity_conditions.extend(
+                [
+                    KnowledgeGraphEdge.source_entity == exact_entity,
+                    KnowledgeGraphEdge.target_entity == exact_entity,
+                ]
+            )
+
+        # 第一步只解析查询命中的实体；第二步用实体集合取全部相邻边，
+        # 不能把 WHERE 条件继续限制为“边的另一端也包含查询词”。
+        async with self._session() as session:
+            entity_rows = (
+                await session.execute(
+                    select(
+                        KnowledgeGraphEdge.source_entity,
+                        KnowledgeGraphEdge.target_entity,
+                    )
+                    .join(
+                        KnowledgeChunk,
+                        KnowledgeChunk.id == KnowledgeGraphEdge.chunk_id,
+                    )
+                    .join(
+                        KnowledgeDocument,
+                        KnowledgeDocument.id == KnowledgeGraphEdge.document_id,
+                    )
+                    .join(
+                        KnowledgeBase,
+                        KnowledgeBase.id == KnowledgeGraphEdge.knowledge_base_id,
+                    )
+                    .where(
+                        *self._retrieval_conditions(
+                            embedding_model=embedding_model,
+                            user_id=user_id,
+                            knowledge_base_ids=knowledge_base_ids,
+                        ),
+                        or_(*entity_conditions),
+                    )
+                    .limit(200)
+                )
+            ).all()
+        linked_entities = set()
+        for source, target in entity_rows:
+            for entity in (source, target):
+                matched = sum(
+                    token in entity for token in normalized_tokens
+                )
+                coverage = (
+                    matched / len(normalized_tokens)
+                    if normalized_tokens
+                    else 0.0
+                )
+                if coverage >= min_coverage or (
+                    exact_entity and exact_entity == entity
+                ):
+                    linked_entities.add(entity)
+        if not linked_entities:
+            return []
+
+        distance = KnowledgeChunk.embedding.cast(Vector()).cosine_distance(
+            query_embedding
+        )
+        base_conditions = [
+            *self._retrieval_conditions(
+                embedding_model=embedding_model,
+                user_id=user_id,
+                knowledge_base_ids=knowledge_base_ids,
+            ),
+            or_(
+                KnowledgeGraphEdge.source_entity.in_(sorted(linked_entities)),
+                KnowledgeGraphEdge.target_entity.in_(sorted(linked_entities)),
+            ),
+        ]
+        if self._engine.dialect.name == "postgresql":
+            stmt = (
+                select(
+                    KnowledgeGraphEdge,
+                    KnowledgeChunk,
+                    KnowledgeDocument,
+                    KnowledgeBase.name,
+                    distance.label("distance"),
+                )
+                .select_from(KnowledgeGraphEdge)
+                .join(
+                    KnowledgeChunk,
+                    KnowledgeChunk.id == KnowledgeGraphEdge.chunk_id,
+                )
+                .join(
+                    KnowledgeDocument,
+                    KnowledgeDocument.id == KnowledgeGraphEdge.document_id,
+                )
+                .join(
+                    KnowledgeBase,
+                    KnowledgeBase.id == KnowledgeGraphEdge.knowledge_base_id,
+                )
+                .where(*base_conditions)
+                .order_by(KnowledgeGraphEdge.id.asc())
+                .limit(max(candidate_k * 8, 120))
+            )
+            async with self._session() as session:
+                rows = (await session.execute(stmt)).all()
+            edge_rows = [
+                (edge, chunk, document, kb_name, 1.0 - float(row_distance))
+                for edge, chunk, document, kb_name, row_distance in rows
+            ]
+        else:
+            stmt = (
+                select(
+                    KnowledgeGraphEdge,
+                    KnowledgeChunk,
+                    KnowledgeDocument,
+                    KnowledgeBase.name,
+                )
+                .select_from(KnowledgeGraphEdge)
+                .join(
+                    KnowledgeChunk,
+                    KnowledgeChunk.id == KnowledgeGraphEdge.chunk_id,
+                )
+                .join(
+                    KnowledgeDocument,
+                    KnowledgeDocument.id == KnowledgeGraphEdge.document_id,
+                )
+                .join(
+                    KnowledgeBase,
+                    KnowledgeBase.id == KnowledgeGraphEdge.knowledge_base_id,
+                )
+                .where(*base_conditions)
+            )
+            async with self._session() as session:
+                rows = (await session.execute(stmt)).all()
+            edge_rows = [
+                (
+                    edge,
+                    chunk,
+                    document,
+                    kb_name,
+                    1.0 - _cosine_distance(chunk.embedding or [], query_embedding),
+                )
+                for edge, chunk, document, kb_name in rows
+            ]
+
+        grouped: dict[int, dict] = {}
+        for edge, chunk, document, kb_name, similarity in edge_rows:
+            # 相邻边的另一端可以不含原查询词；它通过已链接实体获得召回资格。
+            entities = (edge.source_entity, edge.target_entity)
+            coverage = sum(
+                entity in linked_entities for entity in entities
+            ) / len(entities)
+            item = grouped.setdefault(
+                chunk.id,
+                {
+                    "chunk": chunk,
+                    "document": document,
+                    "kb_name": kb_name,
+                    "similarity": similarity,
+                    "coverage": 1.0,
+                    "edges": 0,
+                },
+            )
+            item["coverage"] = max(item["coverage"], coverage)
+            item["edges"] += 1
+
+        ranked = sorted(
+            grouped.values(),
+            key=lambda item: (
+                -item["coverage"],
+                -item["edges"],
+                -item["similarity"],
+                item["chunk"].id,
+            ),
+        )
+        return [
+            KnowledgeChunkRecord(
+                content=item["chunk"].content,
+                document_path=item["document"].path,
+                title=item["document"].title,
+                section=item["chunk"].section,
+                chunk_index=item["chunk"].chunk_index,
+                similarity=item["similarity"],
+                chunk_id=item["chunk"].id,
+                document_id=item["document"].id,
+                knowledge_base_id=item["document"].knowledge_base_id,
+                knowledge_base_name=item["kb_name"],
+                match_type="graph",
+                graph_score=item["coverage"],
+                game_version=item["document"].game_version or "",
+                game_platform=item["document"].game_platform or "",
+                published_at=item["document"].published_at,
+                medical_source=item["document"].medical_source or "",
+                medical_reviewer=item["document"].medical_reviewer or "",
+                medical_reviewed_at=item["document"].medical_reviewed_at,
+            )
+            for item in ranked[:candidate_k]
+        ]
 
     async def hybrid_search_knowledge_chunks(
         self,
@@ -889,83 +1660,117 @@ class KnowledgeStoreMixin:
         *,
         query_text: str,
         embedding_model: str,
-        top_k: int = 5,
-        candidate_k: int = 20,
+        user_id: str = "",
+        knowledge_base_ids: list[int] | None = None,
+        top_k: int | None = None,
+        candidate_k: int = 30,
         min_similarity: float = 0.60,
         hybrid_enabled: bool = True,
-        keyword_candidate_k: int = 20,
-        keyword_min_coverage: float = 0.35,
+        keyword_candidate_k: int = 30,
+        keyword_min_coverage: float = 0.25,
+        graph_enabled: bool = True,
+        graph_candidate_k: int = 30,
+        graph_min_coverage: float = 0.25,
         rrf_k: int = 60,
-    ) -> list[KnowledgeChunkRecord]:
-        """融合向量和关键词名次；rrf_score 不是概率，score 仍是余弦相似度。"""
+    ) -> HybridSearchResult:
+        """融合向量、关键词和图谱名次；RRF 分不是概率，score 仍是余弦相似度。"""
         from app.rag.keywords import reciprocal_rank_fusion
 
+        if top_k is None:
+            top_k = get_settings().knowledge_top_k
         vector_rows = await self.search_knowledge_chunks(
             query_embedding,
             embedding_model=embedding_model,
-            top_k=max(top_k, candidate_k),
+            user_id=user_id,
+            knowledge_base_ids=knowledge_base_ids,
+            top_k=candidate_k,
             candidate_k=candidate_k,
             min_similarity=min_similarity,
         )
-        keyword_rows = (
-            await self.search_keyword_chunks(
-                query_text,
-                embedding_model=embedding_model,
-                query_embedding=query_embedding,
-                candidate_k=keyword_candidate_k,
-                min_coverage=keyword_min_coverage,
-            )
-            if hybrid_enabled
-            else []
-        )
-        vector_ids = [row.chunk_id for row in vector_rows]
-        keyword_ids = [row.chunk_id for row in keyword_rows]
-        fused = reciprocal_rank_fusion([vector_ids, keyword_ids], k=rrf_k)
-        merged = {row.chunk_id: row for row in vector_rows}
-        merged.update({row.chunk_id: row for row in keyword_rows})
-        import re
-
-        from app.rag.keywords import tokenize_keyword_text
-
-        exact_tokens = {
-            token
-            for token in tokenize_keyword_text(query_text)
-            if re.search(r"[a-z0-9]", token)
+        keyword_rows = []
+        if hybrid_enabled:
+            try:
+                keyword_rows = await self.search_keyword_chunks(
+                    query_text,
+                    embedding_model=embedding_model,
+                    query_embedding=query_embedding,
+                    user_id=user_id,
+                    knowledge_base_ids=knowledge_base_ids,
+                    candidate_k=keyword_candidate_k,
+                    min_coverage=keyword_min_coverage,
+                )
+            except Exception:
+                logger.info("关键词召回失败，继续其他通道", exc_info=True)
+        graph_rows = []
+        if graph_enabled:
+            try:
+                graph_rows = await self.search_graph_chunks(
+                    query_text,
+                    embedding_model=embedding_model,
+                    query_embedding=query_embedding,
+                    user_id=user_id,
+                    knowledge_base_ids=knowledge_base_ids,
+                    candidate_k=graph_candidate_k,
+                    min_coverage=graph_min_coverage,
+                )
+            except Exception:
+                logger.info("图谱召回失败，继续其他通道", exc_info=True)
+        channel_rows = {
+            RecallChannel.VECTOR: vector_rows,
+            RecallChannel.KEYWORD: keyword_rows,
+            RecallChannel.GRAPH: graph_rows,
         }
-        ordered = []
-        for row in merged.values():
-            row_tokens = set(
-                tokenize_keyword_text(f"{row.title} {row.section} {row.content}")
-            )
-            exact_match = bool(exact_tokens & row_tokens)
-            if (
-                row.chunk_id in vector_ids
-                or row.similarity >= min_similarity
-                or exact_match
-            ):
-                ordered.append(row)
-        ordered.sort(
+        rankings = [
+            [row.chunk_id for row in rows]
+            for rows in channel_rows.values()
+            if rows
+        ]
+        fused = reciprocal_rank_fusion(rankings, k=rrf_k)
+        merged: dict[int, KnowledgeChunkRecord] = {}
+        matched_channels: dict[int, set[RecallChannel]] = {}
+        for channel, rows in channel_rows.items():
+            for row in rows:
+                matched_channels.setdefault(row.chunk_id, set()).add(channel)
+                if row.chunk_id not in merged:
+                    merged[row.chunk_id] = row
+        ordered = sorted(
+            merged.values(),
             key=lambda row: (
                 -fused.get(row.chunk_id, 0.0),
                 -row.similarity,
                 row.chunk_id,
             ),
+        )[:top_k]
+        result = HybridSearchResult(
+            [
+                KnowledgeChunkRecord(
+                    **{
+                        **row.__dict__,
+                        "rrf_score": fused.get(row.chunk_id, 0.0),
+                        "recall_channels": tuple(
+                            channel
+                            for channel in RecallChannel
+                            if channel in matched_channels[row.chunk_id]
+                        ),
+                        "match_type": (
+                            "hybrid"
+                            if RecallChannel.VECTOR in matched_channels[row.chunk_id]
+                            and RecallChannel.KEYWORD in matched_channels[row.chunk_id]
+                            else "vector"
+                            if RecallChannel.VECTOR in matched_channels[row.chunk_id]
+                            else "keyword"
+                            if RecallChannel.KEYWORD in matched_channels[row.chunk_id]
+                            else "graph"
+                        ),
+                    }
+                )
+                for row in ordered
+            ],
+            channel_counts=RecallChannelStats(
+                vector=len(vector_rows),
+                keyword=len(keyword_rows),
+                graph=len(graph_rows),
+            ),
+            fused_count=len(merged),
         )
-        ordered = ordered[:top_k]
-        return [
-            KnowledgeChunkRecord(
-                **{
-                    **row.__dict__,
-                    "rrf_score": fused.get(row.chunk_id, 0.0),
-                    "match_type": (
-                        "hybrid"
-                        if row.chunk_id in vector_ids
-                        and row.chunk_id in keyword_ids
-                        else "vector"
-                        if row.chunk_id in vector_ids
-                        else "keyword"
-                    ),
-                }
-            )
-            for row in ordered
-        ]
+        return result

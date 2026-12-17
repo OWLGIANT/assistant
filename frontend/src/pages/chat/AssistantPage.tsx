@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { StickToBottom } from 'use-stick-to-bottom'
 import { useChatStore } from '@/store/chatStore'
 import { useAuthStore } from '@/store/authStore'
 import {
@@ -14,9 +15,18 @@ import {
   streamChat,
 } from '@/services/chat'
 import { createId } from '@/lib/id'
+import {
+  bindAgentKnowledgeBases,
+  bindSessionKnowledgeBases,
+  listAgentKnowledgeBases,
+  listKnowledgeBases,
+  listSessionKnowledgeBases,
+} from '@/services/knowledge'
 import { CitationList } from '@/pages/chat/CitationList'
 import { QuestionCard } from '@/pages/chat/QuestionCard'
+import { MarkdownContent } from '@/components/MarkdownContent'
 import type { ChatCitation } from '@/types/chat'
+import type { KnowledgeBase } from '@/types/knowledge'
 import type { QuestionAnswer, QuestionState } from '@/types/question'
 export function AssistantPage() {
   const {
@@ -28,6 +38,7 @@ export function AssistantPage() {
     appendMessage,
     updateQuestion,
     setBackendSessionId,
+    setConversationKnowledgeBases,
     replaceConversationsFromBackend,
     setConversationMessages,
     markConversationHistoryLoaded,
@@ -38,10 +49,23 @@ export function AssistantPage() {
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
   const [toolHint, setToolHint] = useState('')
+  const [sessionsLoading, setSessionsLoading] = useState(Boolean(user?.id))
+  const [sessionsError, setSessionsError] = useState('')
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyError, setHistoryError] = useState('')
+  const [scrollSettled, setScrollSettled] = useState(false)
+  const [previousConversationId, setPreviousConversationId] = useState(
+    activeConversationId,
+  )
   const [sideOpen, setSideOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [kbPickerOpen, setKbPickerOpen] = useState(false)
+  const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[]>([])
+  const [newChatKbIds, setNewChatKbIds] = useState<number[]>([])
+  const [newChatBindingLoaded, setNewChatBindingLoaded] = useState(false)
+  const [draftKbIds, setDraftKbIds] = useState<number[]>([])
+  const [kbSaving, setKbSaving] = useState(false)
+  const [kbNotice, setKbNotice] = useState('')
   // 主题/语言:持久化到 localStorage,主题写入 <html data-theme> 驱动 CSS 变量
   const [theme, setTheme] = useState<'light' | 'dark'>(
     () => (localStorage.getItem('assistant_theme') as 'light' | 'dark') ?? 'light',
@@ -49,10 +73,21 @@ export function AssistantPage() {
   const [lang, setLang] = useState<'zh' | 'en'>(
     () => (localStorage.getItem('assistant_lang') as 'zh' | 'en') ?? 'zh',
   )
-  const bottomRef = useRef<HTMLDivElement>(null)
   const historyRequestRef = useRef(0)
 
   const active = conversations.find((c) => c.id === activeConversationId) ?? null
+  const selectedKbIds = active
+    ? (active.knowledgeBaseIds ?? [])
+    : newChatKbIds
+  const kbSelectionReady = active
+    ? (active.knowledgeBindingLoaded ?? false)
+    : newChatBindingLoaded
+  if (activeConversationId !== previousConversationId) {
+    setPreviousConversationId(activeConversationId)
+    setScrollSettled(false)
+  }
+  const messagesReady = (active?.messages.length ?? 0) > 0 || !historyLoading
+  const hideForScroll = messagesReady && !scrollSettled
   const waitingQuestion = active?.messages.some((message) =>
     ['pending', 'failed'].includes(message.question?.status ?? ''),
   ) ?? false
@@ -78,17 +113,17 @@ export function AssistantPage() {
     let cancelled = false
 
     async function loadSessions() {
-      setHistoryLoading(true)
-      setHistoryError('')
+      setSessionsLoading(true)
+      setSessionsError('')
       try {
         const sessions = await listChatSessions(user!.id)
         if (!cancelled) replaceConversationsFromBackend(sessions)
       } catch (error) {
         if (!cancelled) {
-          setHistoryError(error instanceof Error ? error.message : '历史会话加载失败')
+          setSessionsError(error instanceof Error ? error.message : '历史会话加载失败')
         }
       } finally {
-        if (!cancelled) setHistoryLoading(false)
+        if (!cancelled) setSessionsLoading(false)
       }
     }
 
@@ -98,14 +133,95 @@ export function AssistantPage() {
     }
   }, [user?.id, replaceConversationsFromBackend])
 
-  // 新消息自动滚到底
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [active?.messages.length, sending])
+    if (!user?.id) return
+    void listKnowledgeBases(user.id).then(setKnowledgeBases).catch(() => undefined)
+  }, [user?.id])
+
+  // 尚无本地会话时，为首条消息预载 Agent 默认绑定。
+  useEffect(() => {
+    if (active || newChatBindingLoaded || !user?.id) return
+    void listAgentKnowledgeBases(user.id, 'llm')
+      .then((ids) => {
+        setNewChatKbIds(ids)
+        setNewChatBindingLoaded(true)
+      })
+      .catch(() => setNewChatBindingLoaded(true))
+  }, [active, newChatBindingLoaded, user?.id])
+
+  // 每个本地会话独立保存绑定；历史会话只在首次打开时读取一次。
+  useEffect(() => {
+    if (!active || active.knowledgeBindingLoaded || !user?.id) return
+    const conversationId = active.id
+    const sessionId = active.backendSessionId
+    const load = sessionId
+      ? listSessionKnowledgeBases(user.id, sessionId)
+      : listAgentKnowledgeBases(user.id, 'llm')
+    void load
+      .then((ids) => setConversationKnowledgeBases(conversationId, ids))
+      .catch(() => setConversationKnowledgeBases(conversationId, []))
+  }, [
+    active?.id,
+    active?.backendSessionId,
+    active?.knowledgeBindingLoaded,
+    user?.id,
+    setConversationKnowledgeBases,
+  ])
+
+  function openKnowledgePicker() {
+    setDraftKbIds(selectedKbIds)
+    setKbNotice('')
+    setKbPickerOpen((open) => !open)
+  }
+
+  function toggleKbSelection(kbId: number) {
+    setDraftKbIds((ids) => ids.includes(kbId)
+      ? ids.filter((id) => id !== kbId)
+      : [...ids, kbId])
+  }
+
+  async function saveKnowledgeBinding(asAgentDefault = false) {
+    if (!user?.id) return
+    const sessionId = active?.backendSessionId ?? ''
+    if (!asAgentDefault && !sessionId) {
+      if (activeConversationId) {
+        setConversationKnowledgeBases(activeConversationId, draftKbIds)
+      } else {
+        setNewChatKbIds(draftKbIds)
+      }
+      setKbPickerOpen(false)
+      return
+    }
+    setKbSaving(true)
+    setKbNotice('')
+    try {
+      const ids = asAgentDefault
+        ? await bindAgentKnowledgeBases(user.id, 'llm', draftKbIds)
+        : await bindSessionKnowledgeBases(user.id, sessionId, draftKbIds)
+      if (!asAgentDefault && activeConversationId) {
+        setConversationKnowledgeBases(activeConversationId, ids)
+      }
+      setDraftKbIds(ids)
+      setKbNotice(asAgentDefault ? '已保存为 Agent 默认知识库' : '当前会话知识库已更新')
+      if (!asAgentDefault) setKbPickerOpen(false)
+    } catch (error) {
+      setKbNotice(error instanceof Error ? error.message : '保存失败')
+    } finally {
+      setKbSaving(false)
+    }
+  }
+
+  // 首帧先完成会话切换后的贴底，再显示消息，避免从旧会话位置平滑滚动。
+  useEffect(() => {
+    if (scrollSettled || !messagesReady) return
+    const raf = requestAnimationFrame(() => setScrollSettled(true))
+    return () => cancelAnimationFrame(raf)
+  }, [scrollSettled, messagesReady, activeConversationId])
 
   function handleNewChat() {
     historyRequestRef.current += 1
-    createConversation()
+    const conversationId = createConversation()
+    setConversationKnowledgeBases(conversationId, newChatKbIds)
     setHistoryLoading(false)
     setHistoryError('')
     setSideOpen(false)
@@ -113,8 +229,10 @@ export function AssistantPage() {
 
   /** 首次打开后端会话时加载消息；已加载或已开始新对话的会话不覆盖。 */
   async function openConversation(conversationId: string) {
+    const requestId = ++historyRequestRef.current
     setActiveConversation(conversationId)
     setSideOpen(false)
+    setHistoryLoading(false)
     setHistoryError('')
 
     const conversation = useChatStore
@@ -123,7 +241,6 @@ export function AssistantPage() {
     const sessionId = conversation?.backendSessionId
     if (!sessionId || conversation?.historyLoaded || !user?.id) return
 
-    const requestId = ++historyRequestRef.current
     setHistoryLoading(true)
     try {
       const messages = await listChatMessages(sessionId, user.id)
@@ -267,6 +384,7 @@ export function AssistantPage() {
         sessionId,
         buildStreamHandlers(conversationId, assistantId),
         user?.id ?? '',
+        kbSelectionReady ? selectedKbIds : undefined,
       )
     } catch {
       useChatStore
@@ -388,13 +506,13 @@ export function AssistantPage() {
         </div>
 
         <div className="as-session-scroll">
-          {historyLoading && (
+          {sessionsLoading && conversations.length === 0 && (
             <div className="as-session-empty">历史记录加载中…</div>
           )}
-          {historyError && (
-            <div className="as-session-empty">{historyError}</div>
+          {sessionsError && conversations.length === 0 && (
+            <div className="as-session-empty">{sessionsError}</div>
           )}
-          {!historyLoading && !historyError && conversations.length === 0 && (
+          {!sessionsLoading && !sessionsError && conversations.length === 0 && (
             <div className="as-session-empty">暂无历史会话</div>
           )}
           {conversations.map((s) => (
@@ -493,10 +611,66 @@ export function AssistantPage() {
             ☰
           </button>
           <span className="as-header-title">AI 助手</span>
+          <div className="as-kb-picker">
+            <button className="as-kb-button" type="button" onClick={openKnowledgePicker}>
+              知识库 {selectedKbIds.length > 0 ? `(${selectedKbIds.length})` : ''}
+            </button>
+            {kbPickerOpen && (
+              <div className="as-kb-popover">
+                <div className="as-kb-popover-title">当前会话可检索的知识库（可多选）</div>
+                <div className="as-kb-options">
+                  {knowledgeBases.length === 0 && (
+                    <div className="as-kb-empty">还没有可用知识库，请先到知识库页面创建或上传。</div>
+                  )}
+                  {knowledgeBases.map((kb) => (
+                    <label key={kb.id} className="as-kb-option">
+                      <input
+                        type="checkbox"
+                        checked={draftKbIds.includes(kb.id)}
+                        onChange={() => toggleKbSelection(kb.id)}
+                      />
+                      <span>{kb.name}</span>
+                      <small>
+                        {!kb.enabled ? '已停用' : kb.visibility === 'public' ? '公开' : '私有'}
+                        {!kb.is_owner ? ' · 只读' : ''}
+                      </small>
+                    </label>
+                  ))}
+                </div>
+                {kbNotice && <div className="as-kb-notice">{kbNotice}</div>}
+                <div className="as-kb-actions">
+                  <button
+                    type="button"
+                    className="as-kb-secondary"
+                    disabled={kbSaving}
+                    onClick={() => void saveKnowledgeBinding(true)}
+                  >
+                    存为 Agent 默认
+                  </button>
+                  <button
+                    type="button"
+                    className="as-kb-primary"
+                    disabled={kbSaving}
+                    onClick={() => void saveKnowledgeBinding(false)}
+                  >
+                    {kbSaving ? '保存中…' : '应用到当前会话'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </header>
 
-        <div className="as-scroll">
-          <div className="as-content">
+        <StickToBottom
+          key={activeConversationId ?? 'new'}
+          initial="instant"
+          resize="instant"
+          className={`as-scroll${hideForScroll ? ' as-scroll-settling' : ''}`}
+        >
+          <StickToBottom.Content
+            className="as-content"
+            scrollClassName="as-scroll-viewport"
+          >
             {!active || active.messages.length === 0 ? (
               <div className="as-empty">
                 <div className="as-empty-title-row">
@@ -504,9 +678,11 @@ export function AssistantPage() {
                   <span className="as-empty-title">问问你的 Agent 助手</span>
                 </div>
                 <div className="as-empty-sub">
-                  {historyLoading
-                    ? '正在加载历史消息…'
-                    : '对话、数据分析、任务执行与定时调度。它随时待命，只等你开口。'}
+                  {historyError
+                    ? historyError
+                    : historyLoading
+                      ? '正在加载历史消息…'
+                      : '对话、数据分析、任务执行与定时调度。它随时待命，只等你开口。'}
                 </div>
               </div>
             ) : (
@@ -541,9 +717,13 @@ export function AssistantPage() {
                         <div
                           className={`as-bubble${m.role === 'user' ? ' as-bubble-user' : ''}${showThinking ? ' as-thinking' : ''}`}
                         >
-                          {showThinking
-                            ? toolHint || 'AI 思考中…'
-                            : m.content || m.error || ''}
+                          {showThinking ? (
+                            toolHint || 'AI 思考中…'
+                          ) : m.role === 'assistant' && m.content ? (
+                            <MarkdownContent content={m.content} />
+                          ) : (
+                            m.content || m.error || ''
+                          )}
                         </div>
                       )}
                       {m.role === 'assistant' && m.status === 'completed' && Boolean(m.content) && (
@@ -566,10 +746,8 @@ export function AssistantPage() {
                 )
               })
             )}
-
-            <div ref={bottomRef} />
-          </div>
-        </div>
+          </StickToBottom.Content>
+        </StickToBottom>
 
         <form className="as-composer" onSubmit={handleSend}>
           <input

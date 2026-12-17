@@ -58,14 +58,21 @@ class RerankClient:
         return ranked
 
 
-def get_rerank_client() -> RerankClient:
-    """复用 Embedding 端点和密钥，模型单独配置。"""
+def get_rerank_client(
+    *,
+    base_url: str = "",
+    model: str = "",
+    timeout: float | None = None,
+) -> RerankClient:
+    """复用 Embedding 端点和密钥；地址、模型、超时可由页面配置覆盖。"""
     settings = get_settings()
     return RerankClient(
-        base_url=settings.rerank_base_url or settings.embedding_base_url,
+        base_url=base_url
+        or settings.rerank_base_url
+        or settings.embedding_base_url,
         api_key=settings.rerank_api_key
         or settings.embedding_api_key
         or settings.llm_api_key,
-        model=settings.rerank_model,
-        timeout=settings.rerank_timeout,
+        model=model or settings.rerank_model,
+        timeout=settings.rerank_timeout if timeout is None else timeout,
     )

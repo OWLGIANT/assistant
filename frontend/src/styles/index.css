@@ -1,8 +1,10 @@
 @import './theme.css';
+@import './markdown.css';
 @import './auth.css';
 @import './chat.css';
 @import './hub.css';
 @import './knowledge.css';
+@import './tools.css';
 
 *,
 *::before,

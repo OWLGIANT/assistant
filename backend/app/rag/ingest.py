@@ -73,6 +73,8 @@ async def ingest_path(
     force: bool = False,
     store=None,
     embedding_client: EmbeddingClient | None = None,
+    owner_id: str = "local",
+    knowledge_base_id: int | None = None,
 ) -> IngestSummary:
     """入库文件或目录；单文件失败不影响其他文件，调用方据 failed 判断退出码。"""
     root, files = _source_files(Path(input_path))
@@ -90,12 +92,16 @@ async def ingest_path(
     results: list[FileIngestResult] = []
     try:
         await store.init_db()
+        if knowledge_base_id is None:
+            knowledge_base_id = await store.ensure_default_knowledge_base(owner_id)
         for file in files:
             relative_path = file.relative_to(root).as_posix()
             try:
                 content = file.read_bytes()
                 content_hash = hashlib.sha256(content).hexdigest()
-                previous = await store.get_knowledge_document(relative_path)
+                previous = await store.get_knowledge_document(
+                    relative_path, knowledge_base_id=knowledge_base_id
+                )
                 if (
                     not force
                     and previous is not None
@@ -112,6 +118,7 @@ async def ingest_path(
 
                 parsed = parse_document(file.name, content)
                 document_id = await store.upsert_knowledge_document(
+                    knowledge_base_id=knowledge_base_id,
                     path=relative_path,
                     title=parsed.title,
                     source_format=parsed.source_format,
@@ -155,8 +162,17 @@ def main() -> int:
     )
     parser.add_argument("path", help="资料文件或目录")
     parser.add_argument("--force", action="store_true", help="内容未变化也重新向量化")
+    parser.add_argument("--user-id", default="local")
+    parser.add_argument("--kb-id", type=int, default=None)
     args = parser.parse_args()
-    summary = asyncio.run(ingest_path(args.path, force=args.force))
+    summary = asyncio.run(
+        ingest_path(
+            args.path,
+            force=args.force,
+            owner_id=args.user_id,
+            knowledge_base_id=args.kb_id,
+        )
+    )
     for item in summary.results:
         detail = f" chunks={item.chunks}" if item.chunks else ""
         error = f" error={item.error}" if item.error else ""

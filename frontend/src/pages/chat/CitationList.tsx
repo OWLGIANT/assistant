@@ -24,10 +24,24 @@ export function CitationList({ citations }: { citations?: ChatCitation[] }) {
             }}
           >
             <span className="as-citation-index">[{index + 1}]</span>
-            <span>
+            <span className="as-citation-title">
+              {citation.knowledge_base_name
+                ? `【${citation.knowledge_base_name}】`
+                : ''}
               {citation.document_title || citation.document_path || '知识文档'}
               {citation.section ? ` · ${citation.section}` : ''}
+              {citation.game_version ? ` · 版本 ${citation.game_version}` : ''}
+              {citation.game_platform ? ` · ${citation.game_platform}` : ''}
+              {citation.published_at ? ` · 更新 ${citation.published_at}` : ''}
+              {citation.medical_source ? ` · 来源 ${citation.medical_source}` : ''}
+              {citation.medical_reviewer ? ` · 审核 ${citation.medical_reviewer}` : ''}
+              {citation.medical_reviewed_at ? ` · 审核日期 ${citation.medical_reviewed_at}` : ''}
             </span>
+            {typeof citation.score === 'number' && (
+              <span className="as-citation-score">
+                相似度 {(citation.score * 100).toFixed(1)}%
+              </span>
+            )}
           </button>
         ))}
       </div>
