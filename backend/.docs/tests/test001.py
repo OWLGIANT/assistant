@@ -1,0 +1,1 @@
+import jsondef _json_error(message: str) -> str:    """统一的工具错误结果，供运行器识别并标记调用失败。"""    return json.dumps({"error": message}, ensure_ascii=False)result:str =_json_error("天上地下")print(result)
