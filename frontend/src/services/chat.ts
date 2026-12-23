@@ -187,3 +187,29 @@ export async function runChat(
     },
   })
 }
+
+/** 删除单个会话。 */
+export async function deleteChatSession(
+  sessionId: string,
+  userId: string,
+): Promise<{ success: boolean }> {
+  const query = new URLSearchParams({ user_id: userId })
+  return request<{ success: boolean }>(
+    `/v1/chat/sessions/${encodeURIComponent(sessionId)}?${query.toString()}`,
+    { method: 'DELETE' },
+  )
+}
+
+/** 批量删除会话。 */
+export async function deleteChatSessionsBatch(
+  sessionIds: string[],
+  userId: string,
+): Promise<{ deleted_count: number }> {
+  return request<{ deleted_count: number }>('/v1/chat/sessions/delete', {
+    method: 'POST',
+    body: {
+      session_ids: sessionIds,
+      user_id: userId,
+    },
+  })
+}

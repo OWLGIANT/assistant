@@ -378,3 +378,26 @@ async def chat_once(req: ChatRunRequest) -> ChatRunOutput:
         tool_policy=prepared.tool_policy,
     )
     return await runner.run_to_output(context, with_usage=True)
+
+
+async def delete_session(session_id: str, user_id: str) -> bool:
+    """删除单个会话；校验归属后返回是否成功。"""
+    if not user_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="会话不存在"
+        )
+    success = await get_store().delete_chat_session(session_id, user_id)
+    if not success:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="会话不存在"
+        )
+    return success
+
+
+async def delete_sessions_batch(session_ids: list[str], user_id: str) -> int:
+    """批量删除会话；只删除属于该用户的,返回实际删除数量。"""
+    if not user_id:
+        return 0
+    if not session_ids:
+        return 0
+    return await get_store().delete_chat_sessions_batch(session_ids, user_id)

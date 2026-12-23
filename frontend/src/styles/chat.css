@@ -60,6 +60,54 @@
   color: var(--spark-text-tertiary);
 }
 
+/* 侧栏操作按钮 */
+.as-side-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.as-action-btn {
+  padding: 4px 10px;
+  font-size: 11px;
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 6px;
+  background: var(--spark-panel-bg);
+  color: var(--spark-text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.as-action-btn:hover:not(:disabled) {
+  background: var(--spark-panel-bg-hover);
+  border-color: var(--spark-panel-border-strong);
+  color: var(--spark-text-primary);
+}
+
+.as-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.as-action-btn.as-action-delete {
+  color: var(--spark-red);
+  border-color: var(--spark-red);
+}
+
+.as-action-btn.as-action-delete:hover:not(:disabled) {
+  background: var(--spark-red);
+  color: white;
+}
+
+.as-action-btn.as-action-clear {
+  color: var(--spark-text-tertiary);
+}
+
+.as-action-btn.as-action-clear:hover:not(:disabled) {
+  color: var(--spark-red);
+  border-color: var(--spark-red);
+}
+
 .as-session-scroll {
   flex: 1;
   overflow-y: auto;
@@ -105,6 +153,19 @@
 
 .as-session-del:hover {
   color: var(--spark-red);
+}
+
+/* 批量选择模式 */
+.as-session-batch {
+  padding-left: 8px;
+}
+
+.as-session-checkbox {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  flex-shrink: 0;
+  accent-color: var(--spark-gold);
 }
 
 .as-session-empty {

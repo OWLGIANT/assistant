@@ -313,3 +313,56 @@ class SessionStoreMixin:
             rows = list((await session.scalars(stmt)).all())
         visible = [row for row in rows if not row.tool_calls]
         return visible[:limit]
+
+    async def delete_chat_session(
+        self, session_id: str, user_id: str
+    ) -> bool:
+        """删除指定会话及其所有消息;校验用户归属,返回是否删除成功。"""
+        from sqlalchemy import delete
+        async with self._session() as session:
+            # 先校验归属
+            stmt = select(ChatSession).where(
+                ChatSession.id == session_id,
+                ChatSession.user_id == user_id,
+            )
+            chat_session = await session.scalar(stmt)
+            if chat_session is None:
+                return False
+
+            # 删除关联消息
+            await session.execute(
+                delete(ChatMessage).where(ChatMessage.session_id == session_id)
+            )
+            # 删除会话
+            await session.delete(chat_session)
+            await session.commit()
+            return True
+
+    async def delete_chat_sessions_batch(
+        self, session_ids: list[str], user_id: str
+    ) -> int:
+        """批量删除会话及其消息;只删除属于该用户的会话,返回实际删除数量。"""
+        from sqlalchemy import delete
+        if not session_ids:
+            return 0
+
+        async with self._session() as session:
+            # 查询属于该用户的会话
+            stmt = select(ChatSession.id).where(
+                ChatSession.id.in_(session_ids),
+                ChatSession.user_id == user_id,
+            )
+            valid_ids = list(await session.scalars(stmt))
+            if not valid_ids:
+                return 0
+
+            # 删除关联消息
+            await session.execute(
+                delete(ChatMessage).where(ChatMessage.session_id.in_(valid_ids))
+            )
+            # 删除会话
+            result = await session.execute(
+                delete(ChatSession).where(ChatSession.id.in_(valid_ids))
+            )
+            await session.commit()
+            return result.rowcount or 0

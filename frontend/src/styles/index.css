@@ -5,6 +5,7 @@
 @import './hub.css';
 @import './knowledge.css';
 @import './tools.css';
+@import './trace.css';
 
 *,
 *::before,
@@ -33,4 +34,28 @@ input,
 textarea,
 select {
   font: inherit;
+}
+
+/* 页面 header 内的版本徽标（紧跟“AI 助手”标题后） */
+.as-version-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--spark-panel-border, rgba(0, 0, 0, 0.08));
+  background: var(--spark-surface, rgba(0, 0, 0, 0.04));
+  font-size: 11px;
+  line-height: 1;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  color: var(--spark-text-secondary, #888);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.as-version-pill-commit {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--spark-panel-bg, rgba(0, 0, 0, 0.05));
+  color: var(--spark-text-secondary, #888);
 }

@@ -1,0 +1,77 @@
+package store
+
+import (
+	"github.com/OWLGIANT/assistant/internal/models"
+	"github.com/google/uuid"
+)
+
+// UserStoreMixin 用户表读写，只做持久化，业务判断在 services 层。
+type UserStoreMixin struct{}
+
+// CreateUser 插入一条用户记录（注册）。
+func (s *Store) CreateUser(email, passwordHash, lang string) (*models.User, error) {
+	if lang == "" {
+		lang = "zh"
+	}
+	user := &models.User{
+		ID:       uuid.NewString(),
+		Email:    email,
+		Password: passwordHash,
+		Lang:     lang,
+	}
+	if err := s.db.Create(user).Error; err != nil {
+		return nil, err
+	}
+	return user, nil
+}
+
+// GetUserByID 按主键查用户。
+func (s *Store) GetUserByID(userID string) (*models.User, error) {
+	var user models.User
+	err := s.db.Where("id = ?", userID).First(&user).Error
+	if err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
+// GetUserByEmail 按邮箱查用户。
+func (s *Store) GetUserByEmail(email string) (*models.User, error) {
+	var user models.User
+	err := s.db.Where("email = ?", email).First(&user).Error
+	if err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
+// UpdateUser 只更新传入的字段。
+func (s *Store) UpdateUser(userID string, passwordHash, lang *string) (*models.User, error) {
+	values := map[string]interface{}{}
+	if passwordHash != nil {
+		values["password"] = *passwordHash
+	}
+	if lang != nil {
+		values["lang"] = *lang
+	}
+	if len(values) == 0 {
+		return s.GetUserByID(userID)
+	}
+	if err := s.db.Model(&models.User{}).Where("id = ?", userID).Updates(values).Error; err != nil {
+		return nil, err
+	}
+	return s.GetUserByID(userID)
+}
+
+// DeleteUser 按主键删除用户。
+func (s *Store) DeleteUser(userID string) (bool, error) {
+	result := s.db.Where("id = ?", userID).Delete(&models.User{})
+	return result.RowsAffected > 0, result.Error
+}
+
+// EmailExists 判断邮箱是否已注册。
+func (s *Store) EmailExists(email string) bool {
+	var count int64
+	s.db.Model(&models.User{}).Where("email = ?", email).Count(&count)
+	return count > 0
+}

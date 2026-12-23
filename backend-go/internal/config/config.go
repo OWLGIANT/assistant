@@ -1,0 +1,239 @@
+package config
+
+import (
+	"fmt"
+	"log"
+	"os"
+	"strconv"
+	"strings"
+
+	"github.com/joho/godotenv"
+)
+
+// Settings 应用配置结构
+type Settings struct {
+	// 应用配置
+	AppName      string
+	AppEnv       string
+	Debug        bool
+	APIV1Prefix  string
+	Port         string
+	DatabaseURL  string
+
+	// 大模型配置
+	LLMProvider           string
+	LLMModel              string
+	LLMAPIKey             string
+	LLMBaseURL            string
+	LLMTemperature        float64
+	LLMTimeout            float64
+	LLMStreamTotalTimeout float64
+	LLMMaxRetries         int
+
+	// Embedding 配置
+	EmbeddingBaseURL          string
+	EmbeddingAPIKey           string
+	EmbeddingModel            string
+	EmbeddingDimensions       int
+	EmbeddingTimeout          float64
+	MemoryTopK                int
+	MemoryRecallMinSimilarity float64
+	MemoryDedupeSimilarity    float64
+
+	// 知识库 RAG 配置
+	KnowledgeEnabled              bool
+	KnowledgeTopK                 int
+	KnowledgeCandidateK           int
+	KnowledgeHybridEnabled        bool
+	KnowledgeKeywordCandidateK    int
+	KnowledgeKeywordMinCoverage   float64
+	KnowledgeGraphEnabled         bool
+	KnowledgeGraphCandidateK      int
+	KnowledgeGraphMinCoverage     float64
+	KnowledgeGraphLLMEnabled      bool
+	KnowledgeGraphBatchChars      int
+	KnowledgeRRFK                 int
+	KnowledgeRerankEnabled        bool
+	KnowledgeRerankCandidateK     int
+	RerankBaseURL                 string
+	RerankAPIKey                  string
+	RerankModel                   string
+	RerankTimeout                 float64
+	KnowledgeMinSimilarity        float64
+	KnowledgeChunkSize            int
+	KnowledgeChunkOverlap         int
+	KnowledgeMinChunkChars        int
+	KnowledgeMaxUploadMB          int
+	KnowledgeLegacyOwnerUserID    string
+
+	// CORS 配置
+	CORSOrigins []string
+
+	// 博查搜索 MCP 配置
+	BochaAPIKey    string
+	BochaMCPURL    string
+	BochaMCPTimeout float64
+}
+
+var settings *Settings
+
+// LoadSettings 加载配置
+func LoadSettings() *Settings {
+	// 加载 .env 文件（如果存在）
+	_ = godotenv.Load()
+
+	settings = &Settings{
+		// 应用配置
+		AppName:     getEnv("APP_NAME", "Assistant API"),
+		AppEnv:      getEnv("APP_ENV", "development"),
+		Debug:       getEnvBool("DEBUG", false),
+		APIV1Prefix: getEnv("API_V1_PREFIX", "/api/v1"),
+		Port:        getEnv("PORT", "8000"),
+		DatabaseURL: getEnv("DATABASE_URL", "sqlite://./assistant.db"),
+
+		// 大模型配置
+		LLMProvider:           getEnv("LLM_PROVIDER", "openai_compatible"),
+		LLMModel:              getEnv("LLM_MODEL", ""),
+		LLMAPIKey:             getEnv("LLM_API_KEY", ""),
+		LLMBaseURL:            getEnv("LLM_BASE_URL", ""),
+		LLMTemperature:        getEnvFloat("LLM_TEMPERATURE", 0.2),
+		LLMTimeout:            getEnvFloat("LLM_TIMEOUT", 60.0),
+		LLMStreamTotalTimeout: getEnvFloat("LLM_STREAM_TOTAL_TIMEOUT", 120.0),
+		LLMMaxRetries:         getEnvInt("LLM_MAX_RETRIES", 1),
+
+		// Embedding 配置
+		EmbeddingBaseURL:          getEnv("EMBEDDING_BASE_URL", ""),
+		EmbeddingAPIKey:           getEnv("EMBEDDING_API_KEY", ""),
+		EmbeddingModel:            getEnv("EMBEDDING_MODEL", ""),
+		EmbeddingDimensions:       getEnvInt("EMBEDDING_DIMENSIONS", 1536),
+		EmbeddingTimeout:          getEnvFloat("EMBEDDING_TIMEOUT", 20.0),
+		MemoryTopK:                getEnvInt("MEMORY_TOP_K", 5),
+		MemoryRecallMinSimilarity: getEnvFloat("MEMORY_RECALL_MIN_SIMILARITY", 0.58),
+		MemoryDedupeSimilarity:    getEnvFloat("MEMORY_DEDUPE_SIMILARITY", 0.92),
+
+		// 知识库 RAG 配置
+		KnowledgeEnabled:              getEnvBool("KNOWLEDGE_ENABLED", true),
+		KnowledgeTopK:                 getEnvInt("KNOWLEDGE_TOP_K", 5),
+		KnowledgeCandidateK:           getEnvInt("KNOWLEDGE_CANDIDATE_K", 30),
+		KnowledgeHybridEnabled:        getEnvBool("KNOWLEDGE_HYBRID_ENABLED", true),
+		KnowledgeKeywordCandidateK:    getEnvInt("KNOWLEDGE_KEYWORD_CANDIDATE_K", 30),
+		KnowledgeKeywordMinCoverage:   getEnvFloat("KNOWLEDGE_KEYWORD_MIN_COVERAGE", 0.25),
+		KnowledgeGraphEnabled:         getEnvBool("KNOWLEDGE_GRAPH_ENABLED", true),
+		KnowledgeGraphCandidateK:      getEnvInt("KNOWLEDGE_GRAPH_CANDIDATE_K", 30),
+		KnowledgeGraphMinCoverage:     getEnvFloat("KNOWLEDGE_GRAPH_MIN_COVERAGE", 0.25),
+		KnowledgeGraphLLMEnabled:      getEnvBool("KNOWLEDGE_GRAPH_LLM_ENABLED", true),
+		KnowledgeGraphBatchChars:      getEnvInt("KNOWLEDGE_GRAPH_BATCH_CHARS", 12000),
+		KnowledgeRRFK:                 getEnvInt("KNOWLEDGE_RRF_K", 60),
+		KnowledgeRerankEnabled:        getEnvBool("KNOWLEDGE_RERANK_ENABLED", true),
+		KnowledgeRerankCandidateK:     getEnvInt("KNOWLEDGE_RERANK_CANDIDATE_K", 30),
+		RerankBaseURL:                 getEnv("RERANK_BASE_URL", ""),
+		RerankAPIKey:                  getEnv("RERANK_API_KEY", ""),
+		RerankModel:                   getEnv("RERANK_MODEL", "BAAI/bge-reranker-v2-m3"),
+		RerankTimeout:                 getEnvFloat("RERANK_TIMEOUT", 20.0),
+		KnowledgeMinSimilarity:        getEnvFloat("KNOWLEDGE_MIN_SIMILARITY", 0.60),
+		KnowledgeChunkSize:            getEnvInt("KNOWLEDGE_CHUNK_SIZE", 700),
+		KnowledgeChunkOverlap:         getEnvInt("KNOWLEDGE_CHUNK_OVERLAP", 100),
+		KnowledgeMinChunkChars:        getEnvInt("KNOWLEDGE_MIN_CHUNK_CHARS", 80),
+		KnowledgeMaxUploadMB:          getEnvInt("KNOWLEDGE_MAX_UPLOAD_MB", 20),
+		KnowledgeLegacyOwnerUserID:    getEnv("KNOWLEDGE_LEGACY_OWNER_USER_ID", ""),
+
+		// CORS 配置
+		CORSOrigins: parseCORSOrigins(getEnv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")),
+
+		// 博查搜索 MCP 配置
+		BochaAPIKey:     getEnv("BOCHA_API_KEY", ""),
+		BochaMCPURL:     getEnv("BOCHA_MCP_URL", "https://mcp.bocha.cn/mcp"),
+		BochaMCPTimeout: getEnvFloat("BOCHA_MCP_TIMEOUT", 20.0),
+	}
+
+	if settings.Debug {
+		log.Println("Settings loaded in DEBUG mode")
+	}
+
+	return settings
+}
+
+// GetSettings 获取全局配置实例
+func GetSettings() *Settings {
+	if settings == nil {
+		settings = LoadSettings()
+	}
+	return settings
+}
+
+// 辅助函数：获取环境变量（带默认值）
+func getEnv(key, defaultValue string) string {
+	value := os.Getenv(key)
+	if value == "" {
+		return defaultValue
+	}
+	return value
+}
+
+func getEnvInt(key string, defaultValue int) int {
+	value := os.Getenv(key)
+	if value == "" {
+		return defaultValue
+	}
+	intValue, err := strconv.Atoi(value)
+	if err != nil {
+		log.Printf("Warning: invalid int value for %s, using default: %d", key, defaultValue)
+		return defaultValue
+	}
+	return intValue
+}
+
+func getEnvFloat(key string, defaultValue float64) float64 {
+	value := os.Getenv(key)
+	if value == "" {
+		return defaultValue
+	}
+	floatValue, err := strconv.ParseFloat(value, 64)
+	if err != nil {
+		log.Printf("Warning: invalid float value for %s, using default: %f", key, defaultValue)
+		return defaultValue
+	}
+	return floatValue
+}
+
+func getEnvBool(key string, defaultValue bool) bool {
+	value := os.Getenv(key)
+	if value == "" {
+		return defaultValue
+	}
+	boolValue, err := strconv.ParseBool(value)
+	if err != nil {
+		log.Printf("Warning: invalid bool value for %s, using default: %t", key, defaultValue)
+		return defaultValue
+	}
+	return boolValue
+}
+
+func parseCORSOrigins(origins string) []string {
+	parts := strings.Split(origins, ",")
+	result := make([]string, 0, len(parts))
+	for _, part := range parts {
+		trimmed := strings.TrimSpace(part)
+		if trimmed != "" {
+			result = append(result, trimmed)
+		}
+	}
+	return result
+}
+
+// String 返回配置摘要（隐藏敏感信息）
+func (s *Settings) String() string {
+	return fmt.Sprintf("Settings{AppName: %s, AppEnv: %s, Debug: %t, DatabaseURL: %s}",
+		s.AppName, s.AppEnv, s.Debug, maskDatabaseURL(s.DatabaseURL))
+}
+
+func maskDatabaseURL(url string) string {
+	// 简单遮蔽密码部分
+	if strings.Contains(url, "@") {
+		parts := strings.Split(url, "@")
+		if len(parts) == 2 {
+			return "***@" + parts[1]
+		}
+	}
+	return url
+}

@@ -1,0 +1,167 @@
+// Package store 提供数据库访问层，与 Python 端 store 层方法一一对应。
+//
+// Store 门面通过嵌入各 mixin 组装全部表操作；连接同时支持 PostgreSQL(生产) 与
+// SQLite(本地开发)，生产库启用 pgvector 扩展以支持向量相似度检索。
+package store
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/OWLGIANT/assistant/internal/config"
+	"github.com/OWLGIANT/assistant/internal/models"
+	"gorm.io/driver/postgres"
+	"gorm.io/driver/sqlite"
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
+)
+
+// Store 数据库存储门面，嵌入各表 mixin，共享同一个 *gorm.DB。
+type Store struct {
+	db *gorm.DB
+	UserStoreMixin
+	SessionStoreMixin
+	ConversationStoreMixin
+	KnowledgeBaseStoreMixin
+	KnowledgeStoreMixin
+	UserMemoryStoreMixin
+	ToolConfigStoreMixin
+	TraceStoreMixin
+	UsageStoreMixin
+	QuestionRunStoreMixin
+	KnowledgeAuditStoreMixin
+}
+
+// IsPostgres 判断当前是否为 PostgreSQL（向量检索走 <=> 运算符）。
+func (s *Store) IsPostgres() bool {
+	return s.db.Dialector.Name() == "postgres"
+}
+
+// NewStore 创建 Store 并建立数据库连接。
+func NewStore(cfg *config.Settings) (*Store, error) {
+	db, err := initDB(cfg)
+	if err != nil {
+		return nil, err
+	}
+	return &Store{db: db}, nil
+}
+
+func initDB(cfg *config.Settings) (*gorm.DB, error) {
+	var dialector gorm.Dialector
+	dbURL := cfg.DatabaseURL
+
+	switch {
+	case strings.HasPrefix(dbURL, "sqlite://"):
+		dbPath := strings.TrimPrefix(dbURL, "sqlite://")
+		dialector = sqlite.Open(dbPath)
+		log.Printf("Using SQLite database: %s", dbPath)
+	case strings.HasPrefix(dbURL, "postgres://"), strings.HasPrefix(dbURL, "postgresql://"):
+		dialector = postgres.Open(dbURL)
+		log.Printf("Using PostgreSQL database")
+	default:
+		return nil, fmt.Errorf("unsupported database URL scheme: %s", dbURL)
+	}
+
+	logLevel := logger.Info
+	if !cfg.Debug {
+		logLevel = logger.Warn
+	}
+
+	db, err := gorm.Open(dialector, &gorm.Config{
+		Logger: logger.Default.LogMode(logLevel),
+		NowFunc: func() time.Time {
+			return time.Now().UTC()
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to connect to database: %w", err)
+	}
+
+	// 生产库启用 pgvector 扩展（幂等）。
+	if dialector.Name() == "postgres" {
+		if err := db.Exec("CREATE EXTENSION IF NOT EXISTS vector").Error; err != nil {
+			return nil, fmt.Errorf("failed to enable pgvector extension: %w", err)
+		}
+	}
+
+	sqlDB, err := db.DB()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get database instance: %w", err)
+	}
+	sqlDB.SetMaxIdleConns(10)
+	sqlDB.SetMaxOpenConns(100)
+	sqlDB.SetConnMaxLifetime(time.Hour)
+
+	return db, nil
+}
+
+// InitDB 创建所有表（已存在则跳过），表名与 Python 端完全一致。
+// 生产库 schema 由 Python 端管理，个别表的索引/约束命名差异不阻塞启动：
+// 逐表迁移，失败仅记录警告（该表已存在时可正常读写）。
+func (s *Store) InitDB() error {
+	log.Println("Initializing database tables...")
+	targets := []interface{}{
+		&models.User{},
+		&models.ChatSession{},
+		&models.ChatMessage{},
+		&models.SessionMemory{},
+		&models.MessageAnalysis{},
+		&models.KnowledgeBase{},
+		&models.ChatSessionKnowledgeBase{},
+		&models.AgentKnowledgeBase{},
+		&models.KnowledgeDocument{},
+		&models.KnowledgeIngestDefaults{},
+		&models.KnowledgeUserIngestDefaults{},
+		&models.KnowledgeChunk{},
+		&models.KnowledgeGraphEdge{},
+		&models.KnowledgeAuditLog{},
+		&models.UserMemory{},
+		&models.UserToolConfig{},
+		&models.AgentTrace{},
+		&models.UsageRow{},
+		&models.QuestionRun{},
+	}
+	var failures []string
+	for _, target := range targets {
+		// 生产 PostgreSQL 中以下 3 张表的唯一约束由 Python/SQLAlchemy 以
+		// <table>_<column>_key 命名，与 GORM 的 uni_* 命名不一致，AutoMigrate
+		// 必然报约束不存在。这些表结构稳定且已有数据，生产环境直接跳过迁移，
+		// 避免每次启动输出误导性的 ERROR 日志；SQLite 本地开发仍全量建表。
+		if s.IsPostgres() && isPythonManagedTable(target) {
+			continue
+		}
+		if err := s.db.AutoMigrate(target); err != nil {
+			name := fmt.Sprintf("%T", target)
+			failures = append(failures, name)
+			log.Printf("Warning: AutoMigrate skipped for %s: %v", name, err)
+		}
+	}
+	log.Printf("Database tables initialized (%d migrated, %d skipped)",
+		len(targets)-len(failures), len(failures))
+	return nil
+}
+
+// isPythonManagedTable 判断是否为生产库中由 Python 端管理 schema 的既有表。
+func isPythonManagedTable(target interface{}) bool {
+	switch target.(type) {
+	case *models.AgentTrace, *models.UsageRow, *models.QuestionRun:
+		return true
+	}
+	return false
+}
+
+// Close 关闭数据库连接。
+func (s *Store) Close() error {
+	sqlDB, err := s.db.DB()
+	if err != nil {
+		return err
+	}
+	return sqlDB.Close()
+}
+
+// DB 返回底层 *gorm.DB，供高级查询使用。
+func (s *Store) DB() *gorm.DB {
+	return s.db
+}

@@ -39,6 +39,20 @@ function getErrorMessage(payload: unknown, status: number): string {
     if (typeof payload.detail === 'string' && payload.detail) {
       return payload.detail
     }
+
+    // FastAPI 422 校验错误:detail 为字段错误数组，提取 loc/msg 拼成可读信息
+    if (Array.isArray(payload.detail)) {
+      const messages = payload.detail
+        .map((item) => {
+          if (!isRecord(item)) return ''
+          const loc = Array.isArray(item.loc)
+            ? item.loc.filter((part) => part !== 'body').join('.')
+            : ''
+          return loc ? `${loc}: ${String(item.msg ?? '参数错误')}` : String(item.msg ?? '')
+        })
+        .filter(Boolean)
+      if (messages.length > 0) return messages.join('；')
+    }
   }
 
   return `请求失败（HTTP ${status}）`
@@ -80,7 +94,14 @@ export async function request<T>(
     const response = await fetch(buildUrl(path), {
       ...init,
       headers: requestHeaders,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      // FormData 必须原样透传，由浏览器自动生成带 boundary 的 multipart 头；
+      // 不能 JSON.stringify，否则文件字段会丢失导致后端 422
+      body:
+        body === undefined
+          ? undefined
+          : isFormData
+            ? (body as FormData)
+            : JSON.stringify(body),
       signal: controller.signal,
     })
 

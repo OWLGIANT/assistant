@@ -223,6 +223,7 @@ async def upload_documents(
         }.items()
         if value is not None
     }
+
     params = None
     if overrides:
         defaults = await knowledge_service.get_ingest_defaults(actor)

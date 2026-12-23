@@ -5,6 +5,7 @@ import { AccountPage } from '@/pages/account/AccountPage'
 import { HubPage } from '@/pages/hub/HubPage'
 import { KnowledgePage } from '@/pages/knowledge/KnowledgePage'
 import { ToolsPage } from '@/pages/tools/ToolsPage'
+import { TracePage } from '@/pages/trace/TracePage'
 
 export const router = createBrowserRouter([
   {
@@ -30,5 +31,9 @@ export const router = createBrowserRouter([
   {
     path: '/tools',
     element: <ToolsPage />,
+  },
+  {
+    path: '/trace',
+    element: <TracePage />,
   },
 ])

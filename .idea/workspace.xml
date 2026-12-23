@@ -4,19 +4,79 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="0cc9d88e-c0ec-4591-89ee-a9834f96216c" name="更改" comment="" />
+    <list default="true" id="0cc9d88e-c0ec-4591-89ee-a9834f96216c" name="更改" comment="">
+      <change afterPath="$PROJECT_DIR$/backend/app/api/routes/trace.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/backend/app/services/trace.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/assistant.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/assistant.iml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources/e24e5597-2b3c-40e5-bdcc-85ed56931cad.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources/e24e5597-2b3c-40e5-bdcc-85ed56931cad/storage_v2/_src_/database/assistant.3nI5VQ.meta" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources/e24e5597-2b3c-40e5-bdcc-85ed56931cad/storage_v2/_src_/database/assistant.3nI5VQ/schema/information_schema.FNRwLQ.meta" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources/e24e5597-2b3c-40e5-bdcc-85ed56931cad/storage_v2/_src_/database/assistant.3nI5VQ/schema/pg_catalog.0S1ZNQ.meta" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources/e24e5597-2b3c-40e5-bdcc-85ed56931cad/storage_v2/_src_/database/assistant.3nI5VQ/schema/public.abK9xQ.meta" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/demo/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/demo/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/demo/demo.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/demo/demo.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/demo/memory_simple.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/demo/memory_simple.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/demo/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/demo/requirements.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/demo/test_demo.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/demo/test_demo.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/knowledge_eval_example.jsonl" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/tests/conftest.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/tests/conftest.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/tests/test001.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/tests/test001.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/tests/test_chat_history.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/tests/test_chat_history.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/tests/test_chat_persistence.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/tests/test_chat_persistence.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/tests/test_conversation_analysis_integration.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/tests/test_conversation_analysis_integration.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/tests/test_conversation_summary.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/tests/test_conversation_summary.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/tests/test_domain_graph.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/tests/test_domain_graph.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/tests/test_embedding_client.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/tests/test_embedding_client.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/tests/test_health.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/tests/test_health.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/tests/test_knowledge_admin_api.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/tests/test_knowledge_admin_api.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/tests/test_knowledge_base_access.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/tests/test_knowledge_base_access.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/tests/test_knowledge_evaluation.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/tests/test_knowledge_evaluation.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/tests/test_knowledge_rag.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/tests/test_knowledge_rag.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/tests/test_medical_safety.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/tests/test_medical_safety.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/tests/test_memory_context.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/tests/test_memory_context.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/tests/test_question_flow.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/tests/test_question_flow.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/tests/test_tool_config.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/tests/test_tool_config.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/tests/test_tool_observability.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/tests/test_tool_observability.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/tests/test_user_memory_flow.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/tests/test_user_memory_flow.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/.docs/tests/test_user_memory_store.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/docs/tests/test_user_memory_store.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/app/api/router.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/app/api/router.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/app/api/routes/knowledge.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/app/api/routes/knowledge.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/app/services/tool_config.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/app/services/tool_config.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/app/store/trace.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/app/store/trace.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/app/tool/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/app/tool/__init__.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/app/tool/base.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/app/tool/base.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/nginx.conf" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/nginx.conf" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/app/router.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/app/router.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/hub/HubPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/hub/HubPage.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/knowledge/KnowledgePage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/knowledge/KnowledgePage.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/services/http.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/services/http.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/styles/index.css" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/styles/index.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/styles/knowledge.css" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/styles/knowledge.css" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
     <option name="LAST_RESOLUTION" value="IGNORE" />
   </component>
   <component name="EmbeddingIndexingInfo">
-    <option name="cachedIndexableFilesCount" value="1984" />
+    <option name="cachedIndexableFilesCount" value="4030" />
+  </component>
+  <component name="FileTemplateManagerImpl">
+    <option name="RECENT_TEMPLATES">
+      <list>
+        <option value="Python Script" />
+      </list>
+    </option>
   </component>
   <component name="GOROOT" url="file://$USER_HOME$/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.11.darwin-arm64" />
   <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
+  <component name="KubernetesApiPersistence"><![CDATA[{}]]></component>
+  <component name="KubernetesApiProvider"><![CDATA[{
+  "isMigrated": true
+}]]></component>
   <component name="McpProjectServerCommands">
     <commands />
     <urls />
@@ -29,32 +89,52 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.GoLinterPluginOnboardingV2&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.GoLinterPluginStorageMigration&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.MCP Project settings loaded&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.go.analysis.ui.options.defaults&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.go.formatter.settings.were.checked&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.go.modules.go.list.on.any.changes.was.set&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
-    &quot;com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultModelSelectionForGA.v1&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
-    &quot;go.import.settings.migrated&quot;: &quot;true&quot;,
-    &quot;go.sdk.automatically.set&quot;: &quot;true&quot;,
-    &quot;junie.onboarding.icon.badge.shown&quot;: &quot;true&quot;,
-    &quot;last_opened_file_path&quot;: &quot;/Users/akd&quot;,
-    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
-    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
-    &quot;nodejs_package_manager_path&quot;: &quot;pnpm&quot;,
-    &quot;settings.editor.selected.configurable&quot;: &quot;com.jetbrains.python.configuration.PyActiveSdkModuleConfigurable&quot;,
-    &quot;to.speed.mode.migration.done&quot;: &quot;true&quot;,
-    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "Makefile 目标.deploy.executor": "Run",
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.GoLinterPluginOnboardingV2": "true",
+    "RunOnceActivity.GoLinterPluginStorageMigration": "true",
+    "RunOnceActivity.MCP Project settings loaded": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.go.analysis.ui.options.defaults": "true",
+    "RunOnceActivity.go.formatter.settings.were.checked": "true",
+    "RunOnceActivity.go.modules.go.list.on.any.changes.was.set": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultModelSelectionForGA.v1": "true",
+    "git-widget-placeholder": "main",
+    "go.import.settings.migrated": "true",
+    "go.sdk.automatically.set": "true",
+    "junie.onboarding.icon.badge.shown": "true",
+    "last_opened_file_path": "/Users/akd",
+    "node.js.detected.package.eslint": "true",
+    "node.js.selected.package.eslint": "(autodetect)",
+    "nodejs_package_manager_path": "pnpm",
+    "settings.editor.selected.configurable": "com.jetbrains.python.configuration.PyActiveSdkModuleConfigurable",
+    "to.speed.mode.migration.done": "true",
+    "vue.rearranger.settings.migration": "true"
+  },
+  "keyToStringList": {
+    "DatabaseDriversLRU": [
+      "postgresql"
+    ]
   }
-}</component>
+}]]></component>
+  <component name="RunManager">
+    <configuration name="deploy" type="MAKEFILE_TARGET_RUN_CONFIGURATION" factoryName="Makefile" temporary="true">
+      <makefile filename="$PROJECT_DIR$/backend/Makefile" target="deploy" workingDirectory="" arguments="">
+        <envs />
+      </makefile>
+      <method v="2" />
+    </configuration>
+    <recent_temporary>
+      <list>
+        <item itemvalue="Makefile 目标.deploy" />
+      </list>
+    </recent_temporary>
+  </component>
   <component name="SharedIndexes">
     <attachedChunks>
       <set>
@@ -75,5 +155,16 @@
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
+  </component>
+  <component name="XDebuggerManager">
+    <breakpoint-manager>
+      <breakpoints>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>file://$PROJECT_DIR$/backend/app/main.py</url>
+          <line>22</line>
+          <option name="timeStamp" value="1" />
+        </line-breakpoint>
+      </breakpoints>
+    </breakpoint-manager>
   </component>
 </project>

@@ -10,6 +10,8 @@ import { useAuthStore } from '@/store/authStore'
 import {
   answerQuestionStream,
   ChatRequestError,
+  deleteChatSession,
+  deleteChatSessionsBatch,
   listChatMessages,
   listChatSessions,
   streamChat,
@@ -24,6 +26,7 @@ import {
 } from '@/services/knowledge'
 import { CitationList } from '@/pages/chat/CitationList'
 import { QuestionCard } from '@/pages/chat/QuestionCard'
+import { VersionBadge } from '@/components/VersionBadge'
 import { MarkdownContent } from '@/components/MarkdownContent'
 import type { ChatCitation } from '@/types/chat'
 import type { KnowledgeBase } from '@/types/knowledge'
@@ -35,6 +38,7 @@ export function AssistantPage() {
     createConversation,
     setActiveConversation,
     removeConversation,
+    removeConversations,
     appendMessage,
     updateQuestion,
     setBackendSessionId,
@@ -66,6 +70,10 @@ export function AssistantPage() {
   const [draftKbIds, setDraftKbIds] = useState<number[]>([])
   const [kbSaving, setKbSaving] = useState(false)
   const [kbNotice, setKbNotice] = useState('')
+  // 批量删除状态
+  const [batchMode, setBatchMode] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [deleting, setDeleting] = useState(false)
   // 主题/语言:持久化到 localStorage,主题写入 <html data-theme> 驱动 CSS 变量
   const [theme, setTheme] = useState<'light' | 'dark'>(
     () => (localStorage.getItem('assistant_theme') as 'light' | 'dark') ?? 'light',
@@ -225,6 +233,114 @@ export function AssistantPage() {
     setHistoryLoading(false)
     setHistoryError('')
     setSideOpen(false)
+  }
+
+  // 切换批量删除模式
+  function toggleBatchMode() {
+    setBatchMode(!batchMode)
+    setSelectedIds(new Set())
+  }
+
+  // 切换单个会话选择
+  function toggleSelectSession(sessionId: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(sessionId)) {
+        next.delete(sessionId)
+      } else {
+        next.add(sessionId)
+      }
+      return next
+    })
+  }
+
+  // 全选/取消全选
+  function toggleSelectAll() {
+    if (selectedIds.size === conversations.length) {
+      setSelectedIds(new Set())
+    } else {
+      setSelectedIds(new Set(conversations.map((c) => c.id)))
+    }
+  }
+
+  // 删除单个会话
+  async function handleDeleteSession(sessionId: string) {
+    if (!user?.id) return
+    if (!confirm('确认删除此会话？')) return
+
+    const conversation = conversations.find((c) => c.id === sessionId)
+    const backendSessionId = conversation?.backendSessionId
+
+    // 立即从本地移除
+    removeConversation(sessionId)
+
+    // 如果有后端ID，同步删除
+    if (backendSessionId) {
+      try {
+        await deleteChatSession(backendSessionId, user.id)
+      } catch (error) {
+        console.error('删除会话失败:', error)
+      }
+    }
+  }
+
+  // 批量删除选中的会话
+  async function handleBatchDelete() {
+    if (!user?.id || selectedIds.size === 0) return
+    if (!confirm(`确认删除选中的 ${selectedIds.size} 个会话？`)) return
+
+    setDeleting(true)
+    try {
+      const idsToDelete = Array.from(selectedIds)
+      const backendIds = idsToDelete
+        .map((id) => conversations.find((c) => c.id === id)?.backendSessionId)
+        .filter((id): id is string => Boolean(id))
+
+      // 立即从本地移除
+      removeConversations(idsToDelete)
+
+      // 如果有后端ID，同步删除
+      if (backendIds.length > 0) {
+        await deleteChatSessionsBatch(backendIds, user.id)
+      }
+
+      setSelectedIds(new Set())
+      setBatchMode(false)
+    } catch (error) {
+      console.error('批量删除失败:', error)
+      alert(error instanceof Error ? error.message : '批量删除失败')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  // 一键清空所有会话
+  async function handleClearAll() {
+    if (!user?.id || conversations.length === 0) return
+    if (!confirm(`确认删除全部 ${conversations.length} 个会话？此操作不可恢复！`)) return
+
+    setDeleting(true)
+    try {
+      const backendIds = conversations
+        .map((c) => c.backendSessionId)
+        .filter((id): id is string => Boolean(id))
+
+      // 立即从本地移除
+      removeConversations(conversations.map((c) => c.id))
+
+      // 如果有后端ID，同步删除
+      if (backendIds.length > 0) {
+        await deleteChatSessionsBatch(backendIds, user.id)
+      }
+
+      setBatchMode(false)
+      setSelectedIds(new Set())
+    } catch (error) {
+      console.error('清空会话失败:', error)
+      alert(error instanceof Error ? error.message : '清空失败')
+    } finally {
+      setDeleting(false)
+    }
   }
 
   /** 首次打开后端会话时加载消息；已加载或已开始新对话的会话不覆盖。 */
@@ -503,6 +619,52 @@ export function AssistantPage() {
 
         <div className="as-side-head">
           <span className="as-side-title">历史会话</span>
+          {conversations.length > 0 && (
+            <div className="as-side-actions">
+              {batchMode ? (
+                <>
+                  <button
+                    className="as-action-btn"
+                    onClick={toggleSelectAll}
+                    title={selectedIds.size === conversations.length ? '取消全选' : '全选'}
+                  >
+                    {selectedIds.size === conversations.length ? '取消' : '全选'}
+                  </button>
+                  <button
+                    className="as-action-btn as-action-delete"
+                    onClick={handleBatchDelete}
+                    disabled={selectedIds.size === 0 || deleting}
+                  >
+                    {deleting ? '删除中...' : `删除(${selectedIds.size})`}
+                  </button>
+                  <button
+                    className="as-action-btn"
+                    onClick={toggleBatchMode}
+                  >
+                    取消
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    className="as-action-btn"
+                    onClick={toggleBatchMode}
+                    title="批量管理"
+                  >
+                    管理
+                  </button>
+                  <button
+                    className="as-action-btn as-action-clear"
+                    onClick={handleClearAll}
+                    disabled={deleting}
+                    title="清空全部"
+                  >
+                    清空
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="as-session-scroll">
@@ -518,19 +680,36 @@ export function AssistantPage() {
           {conversations.map((s) => (
             <div
               key={s.id}
-              className={`as-session${s.id === activeConversationId ? ' as-session-active' : ''}`}
-              onClick={() => void openConversation(s.id)}
+              className={`as-session${s.id === activeConversationId ? ' as-session-active' : ''}${batchMode ? ' as-session-batch' : ''}`}
+              onClick={() => {
+                if (batchMode) {
+                  toggleSelectSession(s.id)
+                } else {
+                  void openConversation(s.id)
+                }
+              }}
             >
+              {batchMode && (
+                <input
+                  type="checkbox"
+                  className="as-session-checkbox"
+                  checked={selectedIds.has(s.id)}
+                  onChange={() => toggleSelectSession(s.id)}
+                  onClick={(e) => e.stopPropagation()}
+                />
+              )}
               <span className="as-session-title">{s.title}</span>
-              <span
-                className="as-session-del"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  removeConversation(s.id)
-                }}
-              >
-                ×
-              </span>
+              {!batchMode && (
+                <span
+                  className="as-session-del"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    void handleDeleteSession(s.id)
+                  }}
+                >
+                  ×
+                </span>
+              )}
             </div>
           ))}
         </div>
@@ -611,6 +790,7 @@ export function AssistantPage() {
             ☰
           </button>
           <span className="as-header-title">AI 助手</span>
+          <VersionBadge />
           <div className="as-kb-picker">
             <button className="as-kb-button" type="button" onClick={openKnowledgePicker}>
               知识库 {selectedKbIds.length > 0 ? `(${selectedKbIds.length})` : ''}

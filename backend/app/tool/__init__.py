@@ -12,7 +12,7 @@
 
 from app.mcp import bocha_search
 
-from . import ask_user
+from . import ask_user, sandbox
 from .base import (
     ToolDefinition,
     ToolServiceId,
@@ -44,6 +44,7 @@ def _register_builtin() -> None:
     for definition in definitions:
         if definition.spec.name not in _REGISTRY:
             register_tool(definition)
+    sandbox.register()
 
 
 _register_builtin()

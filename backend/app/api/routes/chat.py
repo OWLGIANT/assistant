@@ -2,12 +2,15 @@
 
 - POST /chat/run:新对话,返回 SSE 事件流;
 - GET /chat/sessions、GET /chat/sessions/{id}/messages:查询历史;
+- DELETE /chat/sessions/{id}:删除单个会话;
+- POST /chat/sessions/delete:批量删除会话;
 - POST /chat/questions/{question_id}/answer:提交答案并恢复 Agent;
 - 参数校验、答案规则、暂停点恢复均在 services 层。
 """
 
 from fastapi import APIRouter, HTTPException  # FastAPI:路由与可预期 HTTP 错误
 from fastapi.responses import StreamingResponse  # FastAPI:SSE 响应
+from pydantic import BaseModel  # 外部:请求体校验
 
 from app.schemas.chat import (  # 内部:聊天与历史记录契约
     ChatMessageListOutput,
@@ -20,6 +23,17 @@ from app.services import question_run as question_run_service  # 内部:答题�
 from app.services.question import QuestionFlowError  # 内部:答题业务错误
 
 router = APIRouter()
+
+
+class DeleteSessionsRequest(BaseModel):
+    """批量删除会话请求。"""
+    session_ids: list[str]
+    user_id: str = ""
+
+
+class DeleteSessionsResponse(BaseModel):
+    """批量删除会话响应。"""
+    deleted_count: int
 
 
 def _sse_frame(event) -> str:
@@ -88,3 +102,26 @@ async def answer_question(question_id: str, req: QuestionAnswer):
     except QuestionFlowError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
     return _streaming_response(question_run_service.resume_answer_stream(context))
+
+
+@router.delete(
+    "/sessions/{session_id}",
+    summary="删除单个会话",
+)
+async def delete_session(session_id: str, user_id: str = "") -> dict:
+    """删除指定会话及其所有消息;需校验用户归属。"""
+    await chat_service.delete_session(session_id, user_id)
+    return {"success": True}
+
+
+@router.post(
+    "/sessions/delete",
+    response_model=DeleteSessionsResponse,
+    summary="批量删除会话",
+)
+async def delete_sessions_batch(req: DeleteSessionsRequest) -> DeleteSessionsResponse:
+    """批量删除会话;只删除属于该用户的会话,返回实际删除数量。"""
+    deleted_count = await chat_service.delete_sessions_batch(
+        req.session_ids, req.user_id
+    )
+    return DeleteSessionsResponse(deleted_count=deleted_count)

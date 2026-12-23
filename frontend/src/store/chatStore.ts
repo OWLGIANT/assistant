@@ -18,6 +18,7 @@ interface ChatState {
   createConversation: () => string
   setActiveConversation: (conversationId: string) => void
   removeConversation: (conversationId: string) => void
+  removeConversations: (conversationIds: string[]) => void
   replaceConversationsFromBackend: (sessions: ChatSessionSummary[]) => void
   setConversationMessages: (
     conversationId: string,
@@ -80,6 +81,25 @@ export const useChatStore = create<ChatState>()((set) => ({
         (conversation) => conversation.id !== conversationId,
       )
       const removingActive = state.activeConversationId === conversationId
+
+      return {
+        conversations,
+        activeConversationId: removingActive
+          ? (conversations[0]?.id ?? null)
+          : state.activeConversationId,
+      }
+    })
+  },
+
+  removeConversations: (conversationIds) => {
+    set((state) => {
+      const idsToRemove = new Set(conversationIds)
+      const conversations = state.conversations.filter(
+        (conversation) => !idsToRemove.has(conversation.id),
+      )
+      const removingActive = state.activeConversationId
+        ? idsToRemove.has(state.activeConversationId)
+        : false
 
       return {
         conversations,

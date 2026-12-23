@@ -24,6 +24,11 @@ PORT        ?= 8000
 DEPLOY_HOST ?= root@113.44.70.194
 DEPLOY_DIR  ?= /root/assistant
 
+# 版本信息（部署时写入服务器 .env，构建时注入二进制，供前端左上角展示）
+GIT_COMMIT := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
+GIT_TAG    := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+BUILD_TIME := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
+
 .PHONY: help setup setup-backend setup-frontend backend frontend dev build \
         deploy deploy-backend deploy-frontend deploy-logs deploy-logs-backend \
         deploy-logs-frontend deploy-status
@@ -67,16 +72,20 @@ build:
 deploy: deploy-backend deploy-frontend
 
 deploy-backend:
-	rsync -az --delete \
-		--exclude '.venv' --exclude '__pycache__' --exclude '.pytest_cache' \
-		--exclude '.ruff_cache' --exclude '.env' \
-		app requirements.txt Dockerfile $(DEPLOY_HOST):$(DEPLOY_DIR)/backend/
+	@rsync -az --delete \
+		--exclude '.env' --exclude 'bin' \
+		../backend-go/ $(DEPLOY_HOST):$(DEPLOY_DIR)/backend-go/
 	@rsync -az ../deploy/docker-compose.yml $(DEPLOY_HOST):$(DEPLOY_DIR)/docker-compose.yml
 	@rsync -az .env $(DEPLOY_HOST):$(DEPLOY_DIR)/.env.uploaded
 	@ssh $(DEPLOY_HOST) "cd $(DEPLOY_DIR) && \
 		grep '^POSTGRES_PASSWORD=' .env 2>/dev/null | head -1 > .env.pg; \
 		awk '!/^POSTGRES_PASSWORD=/' .env.uploaded > .env && cat .env.pg >> .env && rm .env.uploaded .env.pg && chmod 600 .env && \
-		sed -i 's|@113.44.70.194:5432|@host.docker.internal:5432|' .env"
+		grep -v '^GIT_COMMIT=' .env > .env.tmp && mv .env.tmp .env && \
+		grep -v '^GIT_TAG=' .env > .env.tmp && mv .env.tmp .env && \
+		grep -v '^BUILD_TIME=' .env > .env.tmp && mv .env.tmp .env && \
+		echo 'GIT_COMMIT=$(GIT_COMMIT)' >> .env && \
+		echo 'GIT_TAG=$(GIT_TAG)' >> .env && \
+		echo 'BUILD_TIME=$(BUILD_TIME)' >> .env"
 	ssh $(DEPLOY_HOST) "cd $(DEPLOY_DIR) && docker compose up -d --build backend"
 
 deploy-frontend:

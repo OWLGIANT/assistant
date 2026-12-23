@@ -49,6 +49,20 @@ class AgentTrace(Base):
 class TraceStoreMixin:
     """Agent 轨迹表读写；同一 run_id 始终更新同一行。"""
 
+    async def list_agent_traces(
+        self,
+        user_id: str,
+        session_id: str | None = None,
+        limit: int = 50,
+    ) -> list[AgentTrace]:
+        """按用户列出运行轨迹（可按会话过滤），按创建时间倒序。"""
+        stmt = select(AgentTrace).where(AgentTrace.user_id == user_id)
+        if session_id:
+            stmt = stmt.where(AgentTrace.session_id == session_id)
+        stmt = stmt.order_by(AgentTrace.created_at.desc()).limit(limit)
+        async with self._session() as session:
+            return list((await session.scalars(stmt)).all())
+
     async def get_agent_trace(self, run_id: str) -> AgentTrace | None:
         """按运行 ID 查询轨迹，答题续跑时恢复累计指标。"""
         async with self._session() as session:

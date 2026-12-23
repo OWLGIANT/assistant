@@ -126,6 +126,7 @@ export function KnowledgePage() {
   const [searchParams] = useSearchParams()
   const userId = useAuthStore((state) => state.user?.id ?? '')
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const folderInputRef = useRef<HTMLInputElement>(null)
   const [bases, setBases] = useState<KnowledgeBase[]>([])
   const [selectedKbId, setSelectedKbId] = useState<number | null>(null)
   const [showCreateKb, setShowCreateKb] = useState(false)
@@ -149,7 +150,9 @@ export function KnowledgePage() {
   const [savingDefaults, setSavingDefaults] = useState(false)
   const [ragSettings, setRagSettings] = useState<KnowledgeRAGSettings>(DEFAULT_RAG_SETTINGS)
   const [runtimeInfo, setRuntimeInfo] = useState<KnowledgeRuntimeInfo | null>(null)
-  const [savingRagSettings, setSavingRagSettings] = useState(false)
+  const [ragSaveState, setRagSaveState] = useState<'idle' | 'invalid' | 'saving' | 'saved' | 'failed'>('idle')
+  const [ragSaveDetail, setRagSaveDetail] = useState('')
+  const ragSavedRef = useRef<KnowledgeRAGSettings>(DEFAULT_RAG_SETTINGS)
   const [reloadConfirm, setReloadConfirm] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -222,7 +225,14 @@ export function KnowledgePage() {
     }
     void loadBases()
     void getIngestDefaults(userId).then(setUploadParameters).catch(() => undefined)
-    void getRAGSettings(userId).then(setRagSettings).catch(() => undefined)
+    void getRAGSettings(userId).then((settings) => {
+      // 历史数据可能存了空模型名，回填默认值避免"启用 rerank 必须填模型名"卡住
+      if (!settings.rerank_model.trim()) {
+        settings.rerank_model = DEFAULT_RAG_SETTINGS.rerank_model
+      }
+      ragSavedRef.current = settings
+      setRagSettings(settings)
+    }).catch(() => undefined)
     void getKnowledgeRuntimeInfo().then(setRuntimeInfo).catch(() => undefined)
     return () => { cancelled = true }
   }, [userId])
@@ -420,28 +430,65 @@ export function KnowledgePage() {
     }
   }
 
-  async function handleUpload(files: FileList | null) {
-    if (!files?.length || selectedKbId === null || !canManageSelectedKb) return
+  /** 支持的文件后缀，与后端 rag.parsing.SUPPORTED_SUFFIXES 保持一致。 */
+  const SUPPORTED_SUFFIXES = ['.md', '.markdown', '.txt', '.pdf', '.docx']
+
+  /** 单批上传请求的体积上限(MB)，需低于 Nginx client_max_body_size(25m)并预留 multipart 开销。 */
+  const UPLOAD_BATCH_MAX_BYTES = 15 * 1024 * 1024
+
+  async function handleUpload(fileList: FileList | File[] | null) {
+    if (!fileList || fileList.length === 0 || selectedKbId === null || !canManageSelectedKb) return
+    // 文件夹上传时会带出所有文件，先按后端支持的类型过滤，避免无意义的整批失败
+    const files = Array.from(fileList).filter((file) => {
+      const index = file.name.toLowerCase().lastIndexOf('.')
+      const suffix = index >= 0 ? file.name.slice(index).toLowerCase() : ''
+      return SUPPORTED_SUFFIXES.includes(suffix)
+    })
+    if (files.length === 0) {
+      setError('没有可上传的文件，仅支持 Markdown、TXT、PDF、Word')
+      return
+    }
     setUploading(true)
     setError('')
     setNotice('')
     setRejected([])
     try {
-      const result = await uploadKnowledgeDocuments(
-        Array.from(files),
-        uploadParameters,
-        userId,
-        selectedKbId,
+      // 按体积分批请求：单批超过 Nginx body 上限会整批 413，分批可保证批量/文件夹上传稳定
+      const batches: File[][] = []
+      let current: File[] = []
+      let currentSize = 0
+      for (const file of files) {
+        if (current.length > 0 && currentSize + file.size > UPLOAD_BATCH_MAX_BYTES) {
+          batches.push(current)
+          current = []
+          currentSize = 0
+        }
+        current.push(file)
+        currentSize += file.size
+      }
+      if (current.length > 0) batches.push(current)
+
+      let accepted = 0
+      const rejectedItems: string[] = []
+      const firstDocumentIds: number[] = []
+      for (const batch of batches) {
+        const result = await uploadKnowledgeDocuments(batch, uploadParameters, userId, selectedKbId)
+        accepted += result.accepted
+        rejectedItems.push(...result.rejected.map((item) => `${item.filename}：${item.error}`))
+        if (result.items[0]) firstDocumentIds.push(result.items[0].id)
+      }
+      setNotice(
+        `已受理 ${accepted} / ${files.length} 份资料，正在后台建立索引${batches.length > 1 ? `（共 ${batches.length} 批）` : ''}`,
       )
-      setNotice(`已受理 ${result.accepted} 份资料，正在后台建立索引`)
-      setRejected(result.rejected.map((item) => `${item.filename}：${item.error}`))
+      setRejected(rejectedItems)
       await refresh(true)
-      if (result.items[0]) await openDocument(result.items[0].id)
+      if (firstDocumentIds[0]) await openDocument(firstDocumentIds[0])
     } catch (err) {
       setError(errorMessage(err))
     } finally {
       setUploading(false)
       if (fileInputRef.current) fileInputRef.current.value = ''
+      if (folderInputRef.current) folderInputRef.current.value = ''
     }
   }
 
@@ -487,20 +534,33 @@ export function KnowledgePage() {
     setRagSettings((current) => ({ ...current, [key]: raw === '' ? 0 : Number(raw) }))
   }
 
-  async function handleSaveRagSettings() {
-    setSavingRagSettings(true)
-    setError('')
-    setNotice('')
-    try {
-      const saved = await saveRAGSettings(ragSettings, userId)
-      setRagSettings(saved)
-      setNotice('RAG 配置已保存，后续聊天和检索测试立即生效；已有向量不会自动重建')
-    } catch (err) {
-      setError(errorMessage(err))
-    } finally {
-      setSavingRagSettings(false)
+  // RAG 配置改动后防抖 1 秒自动保存；与最近一次已保存快照比对，避免加载回填触发保存
+  useEffect(() => {
+    if (ragSavedRef.current === ragSettings) return
+    // 前置校验：后端要求启用 rerank 时必须填写模型名，不通过则不发起保存
+    if (ragSettings.rerank_enabled && !ragSettings.rerank_model.trim()) {
+      setRagSaveState('invalid')
+      setRagSaveDetail('启用 rerank 时必须先填写模型名')
+      return
     }
-  }
+    const snapshot = ragSettings
+    const timer = window.setTimeout(() => {
+      setRagSaveState('saving')
+      saveRAGSettings(snapshot, userId)
+        .then((saved) => {
+          ragSavedRef.current = saved
+          // 保存期间用户又改过则不覆盖最新输入
+          setRagSettings((current) => (current === snapshot ? saved : current))
+          setRagSaveState('saved')
+          setRagSaveDetail('')
+        })
+        .catch((err) => {
+          setRagSaveState('failed')
+          setRagSaveDetail(errorMessage(err))
+        })
+    }, 1000)
+    return () => window.clearTimeout(timer)
+  }, [ragSettings, userId])
 
   async function handleReloadSource() {
     if (selectedId === null) return
@@ -749,11 +809,27 @@ export function KnowledgePage() {
           >
             {uploading ? '解析中…' : '上传资料'}
           </button>
+          <button
+            className="kb-button"
+            onClick={() => folderInputRef.current?.click()}
+            disabled={uploading || !canManageSelectedKb || selectedKbId === null}
+            title={canManageSelectedKb ? '选择文件夹，自动筛选支持的文档类型' : '仅知识库所有者可上传资料'}
+          >
+            上传文件夹
+          </button>
           <input
             ref={fileInputRef}
             type="file"
             multiple
             accept=".md,.markdown,.txt,.pdf,.docx"
+            hidden
+            onChange={(event) => void handleUpload(event.target.files)}
+          />
+          <input
+            ref={folderInputRef}
+            type="file"
+            multiple
+            webkitdirectory="true"
             hidden
             onChange={(event) => void handleUpload(event.target.files)}
           />
@@ -806,6 +882,239 @@ export function KnowledgePage() {
               </div>
             )}
           </section>
+
+          {selectedId !== null && (
+            <section className="kb-panel kb-editor">
+              <div className="kb-panel-title">
+                <span>文档详情与校对</span>
+                <button className="kb-text-button" onClick={() => setSelectedId(null)}>关闭</button>
+              </div>
+              {detailLoading || !detail ? (
+                <div className="kb-empty">正在读取正文…</div>
+              ) : (
+                <>
+                  <div className="kb-detail-status">
+                    <span className={`kb-status kb-status-${detail.status}`}>
+                      {STATUS_LABELS[detail.status]}
+                    </span>
+                    <span>{STATUS_DESCRIPTIONS[detail.status]}</span>
+                    <span>更新于 {formatTime(detail.updated_at)}</span>
+                  </div>
+                  {detail.error_message && (
+                    <div className="kb-error">{detail.error_message}</div>
+                  )}
+                  <div className="kb-editor-grid">
+                    <label className="kb-field">
+                      <span className="kb-field-label">文档标题</span>
+                      <input
+                        className="kb-input"
+                        value={title}
+                        readOnly={!canManageSelectedKb}
+                        onChange={(event) => setTitle(event.target.value)}
+                      />
+                    </label>
+                    {canManageSelectedKb && (
+                    <div className="kb-detail-actions">
+                      <button className="kb-button" onClick={() => void handleRetry(detail.id)}>重新索引</button>
+                      {detail.has_source && (
+                        reloadConfirm ? (
+                          <>
+                            <button className="kb-button kb-button-danger" onClick={() => void handleReloadSource()} disabled={saving}>
+                              确认覆盖并重载
+                            </button>
+                            <button className="kb-button" onClick={() => setReloadConfirm(false)}>取消</button>
+                          </>
+                        ) : (
+                          <button className="kb-button" onClick={() => setReloadConfirm(true)}>
+                            从源文件重载
+                          </button>
+                        )
+                      )}
+                      {!detail.has_source && (
+                        <span className="kb-hit-index">旧文档无源文件，只能按当前清洗稿重建</span>
+                      )}
+                      <button className="kb-button" onClick={() => setShowRaw((value) => !value)}>
+                        {showRaw ? '隐藏解析原文' : '查看解析原文'}
+                      </button>
+                      <button className="kb-button" onClick={() => setShowChunks((value) => !value)}>
+                        {showChunks ? '隐藏片段' : `查看片段 (${detail.chunks.length})`}
+                      </button>
+                      {deleteConfirm ? (
+                        <>
+                          <button className="kb-button kb-button-danger" onClick={() => void handleDelete()} disabled={saving}>
+                            确认删除
+                          </button>
+                          <button className="kb-button" onClick={() => setDeleteConfirm(false)}>取消</button>
+                        </>
+                      ) : (
+                        <button className="kb-button kb-button-danger-text" onClick={() => setDeleteConfirm(true)}>
+                          删除
+                        </button>
+                      )}
+                    </div>
+                    )}
+                  </div>
+                  {canManageSelectedKb && (
+                  <div className="kb-ingest-params">
+                    <div className="kb-param-head">
+                      <div>
+                        <div className="kb-field-label">入库与切分参数</div>
+                        <span>先试跑并检查片段，再保存重建；不同文档可使用不同参数。</span>
+                      </div>
+                      <button className="kb-button" onClick={() => void handlePreviewIngest()} disabled={previewing}>
+                        {previewing ? '切分中…' : '入库测试（不向量化）'}
+                      </button>
+                    </div>
+                    <IngestParameterForm
+                      value={parameters}
+                      onChange={(value) => {
+                        setParameters(value)
+                        setPreview(null)
+                      }}
+                    />
+                    <div className="kb-param-switches">
+                      <label title="当前已使用完整标题路径；LLM 上下文摘要增强暂未启用">
+                        <input type="checkbox" checked={parameters.contextual_enrichment} disabled />
+                        LLM 上下文增强（后续可选，按片段计费）
+                      </label>
+                    </div>
+                    <p className="kb-param-tip">
+                      常规政策/手册可从 700 字、100 重叠开始；FAQ 优先试问答模式。参数没有通用最优值，请用真实问题集的 Recall@5、MRR 和误命中率比较。
+                    </p>
+                  </div>
+                  )}
+
+                  {preview && (
+                    <div className="kb-ingest-preview">
+                      <div className="kb-preview-stats">
+                        <strong>{preview.chunk_count} 个预览片段</strong>
+                        <span>平均 {preview.average_chars} 字</span>
+                        <span>最大 {preview.max_chars} 字</span>
+                        <span>重叠 {(preview.overlap_ratio * 100).toFixed(0)}%</span>
+                      </div>
+                      {preview.warnings.map((warning) => <div className="kb-preview-warning" key={warning}>{warning}</div>)}
+                      {preview.chunks.slice(0, 30).map((chunk) => (
+                        <article className="kb-chunk" key={chunk.index}>
+                          <div className="kb-chunk-head"><strong>#{chunk.index}</strong><span>{chunk.section || '未分节'} · {chunk.char_count} 字</span></div>
+                          <MarkdownContent content={chunk.content} className="kb-markdown" />
+                        </article>
+                      ))}
+                      {preview.chunks.length > 30 && <div className="kb-empty">仅展示前 30 个片段，保存后可查看全部已索引片段。</div>}
+                    </div>
+                  )}
+
+                  {selectedKb?.domain_type === 'game_guide' && (
+                    <div className="kb-metadata-panel">
+                      <div className="kb-field-label">游戏资料适用范围（仅影响回答来源说明，不重建向量）</div>
+                      <div className="kb-param-grid">
+                        <label className="kb-field">
+                          <span className="kb-field-label">游戏版本</span>
+                          <input className="kb-input" value={metadataDraft.game_version ?? ''} readOnly={!canManageSelectedKb} onChange={(e) => setMetadataDraft({ ...metadataDraft, game_version: e.target.value })} placeholder="如 2.5.0" />
+                        </label>
+                        <label className="kb-field">
+                          <span className="kb-field-label">平台</span>
+                          <input className="kb-input" value={metadataDraft.game_platform ?? ''} readOnly={!canManageSelectedKb} onChange={(e) => setMetadataDraft({ ...metadataDraft, game_platform: e.target.value })} placeholder="如 PC / PS5 / 移动端" />
+                        </label>
+                        <label className="kb-field">
+                          <span className="kb-field-label">资料更新日期</span>
+                          <input className="kb-input" type="date" value={metadataDraft.published_at ?? ''} readOnly={!canManageSelectedKb} onChange={(e) => setMetadataDraft({ ...metadataDraft, published_at: e.target.value })} />
+                        </label>
+                      </div>
+                      {canManageSelectedKb && (
+                        <div className="kb-metadata-actions">
+                          <button className="kb-button" onClick={() => void handleSaveMetadata()} disabled={savingMetadata}>
+                            {savingMetadata ? '保存中…' : '保存版本信息'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {selectedKb?.domain_type === 'medical_health' && (
+                    <div className="kb-metadata-panel">
+                      <div className="kb-field-label">医学资料来源与审核信息（请仅填写真实可核实的信息）</div>
+                      <div className="kb-param-grid">
+                        <label className="kb-field">
+                          <span className="kb-field-label">资料来源</span>
+                          <input className="kb-input" value={metadataDraft.medical_source ?? ''} readOnly={!canManageSelectedKb} onChange={(e) => setMetadataDraft({ ...metadataDraft, medical_source: e.target.value })} placeholder="如 正规医学指南 / 机构名称" />
+                        </label>
+                        <label className="kb-field">
+                          <span className="kb-field-label">审核方</span>
+                          <input className="kb-input" value={metadataDraft.medical_reviewer ?? ''} readOnly={!canManageSelectedKb} onChange={(e) => setMetadataDraft({ ...metadataDraft, medical_reviewer: e.target.value })} placeholder="机构、科室或人员" />
+                        </label>
+                        <label className="kb-field">
+                          <span className="kb-field-label">审核日期</span>
+                          <input className="kb-input" type="date" value={metadataDraft.medical_reviewed_at ?? ''} readOnly={!canManageSelectedKb} onChange={(e) => setMetadataDraft({ ...metadataDraft, medical_reviewed_at: e.target.value })} />
+                        </label>
+                      </div>
+                      {canManageSelectedKb && (
+                        <div className="kb-metadata-actions">
+                          <button className="kb-button" onClick={() => void handleSaveMetadata()} disabled={savingMetadata}>
+                            {savingMetadata ? '保存中…' : '保存审核信息'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <label className="kb-field">
+                    <span className="kb-field-label">
+                      {canManageSelectedKb ? '清洗正文（可直接修正；保存后按上方参数重新切分和向量化）' : '清洗正文（只读，资料由知识库所有者维护）'}
+                    </span>
+                    <textarea
+                      className="kb-textarea kb-cleaned-text"
+                      value={cleanedText}
+                      readOnly={!canManageSelectedKb}
+                      onChange={(event) => {
+                        setCleanedText(event.target.value)
+                        setPreview(null)
+                      }}
+                    />
+                  </label>
+                  <div className="kb-save-row">
+                    <span>{cleanedText.length} 字符 · revision {detail.revision}</span>
+                    {canManageSelectedKb && (
+                      <button className="kb-button kb-button-primary" onClick={() => void handleSave()} disabled={saving}>
+                        {saving ? '保存中…' : '保存并重新索引'}
+                      </button>
+                    )}
+                  </div>
+
+                  {showRaw && (
+                    <div className="kb-raw">
+                      <div className="kb-field-label">解析原文（只读，用于核对清洗是否误删）</div>
+                      <pre>{detail.raw_text || '无原文'}</pre>
+                    </div>
+                  )}
+                  <div className="kb-audit">
+                    <div className="kb-field-label">最近操作记录</div>
+                    {auditLogs.filter((log) => log.document_id === detail.id).slice(0, 8).map((log, index) => (
+                      <div className="kb-audit-row" key={`${log.created_at}-${log.action}-${index}`}>
+                        <strong>{log.action}</strong>
+                        <span>{log.detail}</span>
+                        <time>{formatTime(log.created_at)}</time>
+                      </div>
+                    ))}
+                    {auditLogs.every((log) => log.document_id !== detail.id) && (
+                      <span className="kb-hit-index">暂无操作记录</span>
+                    )}
+                  </div>
+
+                  {showChunks && (
+                    <div className="kb-chunks">
+                      <div className="kb-field-label">当前已索引片段</div>
+                      {detail.chunks.length === 0 ? <div className="kb-empty">暂无片段</div> : detail.chunks.map((chunk) => (
+                        <article className="kb-chunk" key={chunk.chunk_index}>
+                          <div className="kb-chunk-head"><strong>#{chunk.chunk_index}</strong><span>{chunk.section || '未分节'}</span></div>
+                          <MarkdownContent content={chunk.content} className="kb-markdown" />
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+          )}
 
           {canManageSelectedKb && (
           <section className="kb-panel kb-upload-settings">
@@ -925,10 +1234,18 @@ export function KnowledgePage() {
             </div>
 
             <div className="kb-save-row kb-rag-save-row">
-              <span>检索参数按当前用户保存；图谱索引按知识库所有者配置执行</span>
-              <button className="kb-button kb-button-primary" onClick={() => void handleSaveRagSettings()} disabled={savingRagSettings}>
-                {savingRagSettings ? '保存中…' : '保存检索配置'}
-              </button>
+              <span>配置改动后自动保存（防抖 1 秒），下一次检索立即生效；图谱索引按知识库所有者配置执行</span>
+              <span
+                className={`kb-autosave-status${ragSaveState === 'saved' ? ' kb-autosave-saved' : ragSaveState === 'failed' || ragSaveState === 'invalid' ? ' kb-autosave-failed' : ''}`}
+              >
+                {ragSaveState === 'invalid' || ragSaveState === 'failed'
+                  ? ragSaveDetail
+                  : ragSaveState === 'saving'
+                    ? '保存中…'
+                    : ragSaveState === 'saved'
+                      ? '已自动保存'
+                      : ''}
+              </span>
             </div>
           </section>
 
@@ -1026,239 +1343,6 @@ export function KnowledgePage() {
             )}
           </section>
         </div>
-
-        {selectedId !== null && (
-          <section className="kb-panel kb-editor">
-            <div className="kb-panel-title">
-              <span>文档详情与校对</span>
-              <button className="kb-text-button" onClick={() => setSelectedId(null)}>关闭</button>
-            </div>
-            {detailLoading || !detail ? (
-              <div className="kb-empty">正在读取正文…</div>
-            ) : (
-              <>
-                <div className="kb-detail-status">
-                  <span className={`kb-status kb-status-${detail.status}`}>
-                    {STATUS_LABELS[detail.status]}
-                  </span>
-                  <span>{STATUS_DESCRIPTIONS[detail.status]}</span>
-                  <span>更新于 {formatTime(detail.updated_at)}</span>
-                </div>
-                {detail.error_message && (
-                  <div className="kb-error">{detail.error_message}</div>
-                )}
-                <div className="kb-editor-grid">
-                  <label className="kb-field">
-                    <span className="kb-field-label">文档标题</span>
-                    <input
-                      className="kb-input"
-                      value={title}
-                      readOnly={!canManageSelectedKb}
-                      onChange={(event) => setTitle(event.target.value)}
-                    />
-                  </label>
-                  {canManageSelectedKb && (
-                  <div className="kb-detail-actions">
-                    <button className="kb-button" onClick={() => void handleRetry(detail.id)}>重新索引</button>
-                    {detail.has_source && (
-                      reloadConfirm ? (
-                        <>
-                          <button className="kb-button kb-button-danger" onClick={() => void handleReloadSource()} disabled={saving}>
-                            确认覆盖并重载
-                          </button>
-                          <button className="kb-button" onClick={() => setReloadConfirm(false)}>取消</button>
-                        </>
-                      ) : (
-                        <button className="kb-button" onClick={() => setReloadConfirm(true)}>
-                          从源文件重载
-                        </button>
-                      )
-                    )}
-                    {!detail.has_source && (
-                      <span className="kb-hit-index">旧文档无源文件，只能按当前清洗稿重建</span>
-                    )}
-                    <button className="kb-button" onClick={() => setShowRaw((value) => !value)}>
-                      {showRaw ? '隐藏解析原文' : '查看解析原文'}
-                    </button>
-                    <button className="kb-button" onClick={() => setShowChunks((value) => !value)}>
-                      {showChunks ? '隐藏片段' : `查看片段 (${detail.chunks.length})`}
-                    </button>
-                    {deleteConfirm ? (
-                      <>
-                        <button className="kb-button kb-button-danger" onClick={() => void handleDelete()} disabled={saving}>
-                          确认删除
-                        </button>
-                        <button className="kb-button" onClick={() => setDeleteConfirm(false)}>取消</button>
-                      </>
-                    ) : (
-                      <button className="kb-button kb-button-danger-text" onClick={() => setDeleteConfirm(true)}>
-                        删除
-                      </button>
-                    )}
-                  </div>
-                  )}
-                </div>
-                {canManageSelectedKb && (
-                <div className="kb-ingest-params">
-                  <div className="kb-param-head">
-                    <div>
-                      <div className="kb-field-label">入库与切分参数</div>
-                      <span>先试跑并检查片段，再保存重建；不同文档可使用不同参数。</span>
-                    </div>
-                    <button className="kb-button" onClick={() => void handlePreviewIngest()} disabled={previewing}>
-                      {previewing ? '切分中…' : '入库测试（不向量化）'}
-                    </button>
-                  </div>
-                  <IngestParameterForm
-                    value={parameters}
-                    onChange={(value) => {
-                      setParameters(value)
-                      setPreview(null)
-                    }}
-                  />
-                  <div className="kb-param-switches">
-                    <label title="当前已使用完整标题路径；LLM 上下文摘要增强暂未启用">
-                      <input type="checkbox" checked={parameters.contextual_enrichment} disabled />
-                      LLM 上下文增强（后续可选，按片段计费）
-                    </label>
-                  </div>
-                  <p className="kb-param-tip">
-                    常规政策/手册可从 700 字、100 重叠开始；FAQ 优先试问答模式。参数没有通用最优值，请用真实问题集的 Recall@5、MRR 和误命中率比较。
-                  </p>
-                </div>
-                )}
-
-                {preview && (
-                  <div className="kb-ingest-preview">
-                    <div className="kb-preview-stats">
-                      <strong>{preview.chunk_count} 个预览片段</strong>
-                      <span>平均 {preview.average_chars} 字</span>
-                      <span>最大 {preview.max_chars} 字</span>
-                      <span>重叠 {(preview.overlap_ratio * 100).toFixed(0)}%</span>
-                    </div>
-                    {preview.warnings.map((warning) => <div className="kb-preview-warning" key={warning}>{warning}</div>)}
-                    {preview.chunks.slice(0, 30).map((chunk) => (
-                      <article className="kb-chunk" key={chunk.index}>
-                        <div className="kb-chunk-head"><strong>#{chunk.index}</strong><span>{chunk.section || '未分节'} · {chunk.char_count} 字</span></div>
-                        <MarkdownContent content={chunk.content} className="kb-markdown" />
-                      </article>
-                    ))}
-                    {preview.chunks.length > 30 && <div className="kb-empty">仅展示前 30 个片段，保存后可查看全部已索引片段。</div>}
-                  </div>
-                )}
-
-                {selectedKb?.domain_type === 'game_guide' && (
-                  <div className="kb-metadata-panel">
-                    <div className="kb-field-label">游戏资料适用范围（仅影响回答来源说明，不重建向量）</div>
-                    <div className="kb-param-grid">
-                      <label className="kb-field">
-                        <span className="kb-field-label">游戏版本</span>
-                        <input className="kb-input" value={metadataDraft.game_version ?? ''} readOnly={!canManageSelectedKb} onChange={(e) => setMetadataDraft({ ...metadataDraft, game_version: e.target.value })} placeholder="如 2.5.0" />
-                      </label>
-                      <label className="kb-field">
-                        <span className="kb-field-label">平台</span>
-                        <input className="kb-input" value={metadataDraft.game_platform ?? ''} readOnly={!canManageSelectedKb} onChange={(e) => setMetadataDraft({ ...metadataDraft, game_platform: e.target.value })} placeholder="如 PC / PS5 / 移动端" />
-                      </label>
-                      <label className="kb-field">
-                        <span className="kb-field-label">资料更新日期</span>
-                        <input className="kb-input" type="date" value={metadataDraft.published_at ?? ''} readOnly={!canManageSelectedKb} onChange={(e) => setMetadataDraft({ ...metadataDraft, published_at: e.target.value })} />
-                      </label>
-                    </div>
-                    {canManageSelectedKb && (
-                      <div className="kb-metadata-actions">
-                        <button className="kb-button" onClick={() => void handleSaveMetadata()} disabled={savingMetadata}>
-                          {savingMetadata ? '保存中…' : '保存版本信息'}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {selectedKb?.domain_type === 'medical_health' && (
-                  <div className="kb-metadata-panel">
-                    <div className="kb-field-label">医学资料来源与审核信息（请仅填写真实可核实的信息）</div>
-                    <div className="kb-param-grid">
-                      <label className="kb-field">
-                        <span className="kb-field-label">资料来源</span>
-                        <input className="kb-input" value={metadataDraft.medical_source ?? ''} readOnly={!canManageSelectedKb} onChange={(e) => setMetadataDraft({ ...metadataDraft, medical_source: e.target.value })} placeholder="如 正规医学指南 / 机构名称" />
-                      </label>
-                      <label className="kb-field">
-                        <span className="kb-field-label">审核方</span>
-                        <input className="kb-input" value={metadataDraft.medical_reviewer ?? ''} readOnly={!canManageSelectedKb} onChange={(e) => setMetadataDraft({ ...metadataDraft, medical_reviewer: e.target.value })} placeholder="机构、科室或人员" />
-                      </label>
-                      <label className="kb-field">
-                        <span className="kb-field-label">审核日期</span>
-                        <input className="kb-input" type="date" value={metadataDraft.medical_reviewed_at ?? ''} readOnly={!canManageSelectedKb} onChange={(e) => setMetadataDraft({ ...metadataDraft, medical_reviewed_at: e.target.value })} />
-                      </label>
-                    </div>
-                    {canManageSelectedKb && (
-                      <div className="kb-metadata-actions">
-                        <button className="kb-button" onClick={() => void handleSaveMetadata()} disabled={savingMetadata}>
-                          {savingMetadata ? '保存中…' : '保存审核信息'}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <label className="kb-field">
-                  <span className="kb-field-label">
-                    {canManageSelectedKb ? '清洗正文（可直接修正；保存后按上方参数重新切分和向量化）' : '清洗正文（只读，资料由知识库所有者维护）'}
-                  </span>
-                  <textarea
-                    className="kb-textarea kb-cleaned-text"
-                    value={cleanedText}
-                    readOnly={!canManageSelectedKb}
-                    onChange={(event) => {
-                      setCleanedText(event.target.value)
-                      setPreview(null)
-                    }}
-                  />
-                </label>
-                <div className="kb-save-row">
-                  <span>{cleanedText.length} 字符 · revision {detail.revision}</span>
-                  {canManageSelectedKb && (
-                    <button className="kb-button kb-button-primary" onClick={() => void handleSave()} disabled={saving}>
-                      {saving ? '保存中…' : '保存并重新索引'}
-                    </button>
-                  )}
-                </div>
-
-                {showRaw && (
-                  <div className="kb-raw">
-                    <div className="kb-field-label">解析原文（只读，用于核对清洗是否误删）</div>
-                    <pre>{detail.raw_text || '无原文'}</pre>
-                  </div>
-                )}
-                <div className="kb-audit">
-                  <div className="kb-field-label">最近操作记录</div>
-                  {auditLogs.filter((log) => log.document_id === detail.id).slice(0, 8).map((log, index) => (
-                    <div className="kb-audit-row" key={`${log.created_at}-${log.action}-${index}`}>
-                      <strong>{log.action}</strong>
-                      <span>{log.detail}</span>
-                      <time>{formatTime(log.created_at)}</time>
-                    </div>
-                  ))}
-                  {auditLogs.every((log) => log.document_id !== detail.id) && (
-                    <span className="kb-hit-index">暂无操作记录</span>
-                  )}
-                </div>
-
-                {showChunks && (
-                  <div className="kb-chunks">
-                    <div className="kb-field-label">当前已索引片段</div>
-                    {detail.chunks.length === 0 ? <div className="kb-empty">暂无片段</div> : detail.chunks.map((chunk) => (
-                      <article className="kb-chunk" key={chunk.chunk_index}>
-                        <div className="kb-chunk-head"><strong>#{chunk.chunk_index}</strong><span>{chunk.section || '未分节'}</span></div>
-                        <MarkdownContent content={chunk.content} className="kb-markdown" />
-                      </article>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-          </section>
-        )}
       </main>
     </div>
   )

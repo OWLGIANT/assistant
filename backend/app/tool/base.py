@@ -25,6 +25,7 @@ class ToolServiceId(StrEnum):
 
     INTERACTION  = "interaction"
     BOCHA_SEARCH = "bocha_search"
+    SANDBOX      = "sandbox"
 
 
 @dataclass

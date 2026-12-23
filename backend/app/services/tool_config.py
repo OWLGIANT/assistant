@@ -63,6 +63,11 @@ SERVICE_META: dict[str, ServiceMeta] = {
         source=ToolSource.MCP,
         description="国内可直连的网页实时搜索 MCP 服务",
     ),
+    ToolServiceId.SANDBOX.value: ServiceMeta(
+        name="沙箱任务",
+        source=ToolSource.LOCAL,
+        description="断网且内存/CPU/时长受限的一次性容器任务执行",
+    ),
 }
 
 _DEFAULT_ENABLED = True
