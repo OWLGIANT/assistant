@@ -140,9 +140,9 @@
 ## 📝 相关文档
 
 ### 项目文档
-- [后端 Swagger 使用说明](../../backend-go/docs/SWAGGER.md)
-- [后端 Swagger 完成总结](../../backend-go/docs/SWAGGER_SUMMARY.md)
-- [Router 模块说明](../../backend-go/internal/router/README.md)
+- [后端 Swagger 使用说明](../../backend/docs/SWAGGER.md)
+- [后端 Swagger 完成总结](../../backend/docs/SWAGGER_SUMMARY.md)
+- [Router 模块说明](../../backend/internal/router/README.md)
 
 ### 外部参考
 - [Go 官方代码规范](https://go.dev/doc/effective_go)
