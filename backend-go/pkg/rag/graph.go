@@ -6,25 +6,25 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/OWLGIANT/assistant/pkg/keywords"
+	"github.com/OWLGIANT/assistant/pkg/knowledge"
 )
 
 // GraphRelation 一条可追溯到片段的实体关系；relation 为共现关系时表示兜底边。
 type GraphRelation struct {
-	Source     string
-	Target     string
-	Relation   string
-	ChunkIndex int
+	Source     string // 源实体名称（关系的起点）
+	Target     string // 目标实体名称（关系的终点）
+	Relation   string // 关系类型（如"相关"、"共现"、"属于"等）
+	ChunkIndex int    // 该关系所在的文档片段索引，用于追溯来源
 }
 
 // NormalizeEntity 统一实体大小写、空白和标点。
-func NormalizeEntity(value string) string { return keywords.NormalizeEntity(value) }
+func NormalizeEntity(value string) string { return knowledge.NormalizeEntity(value) }
 
 // ChunkForGraph 图谱抽取所需的片段最小信息。
 type ChunkForGraph struct {
-	ChunkIndex int
-	Section    string
-	Content    string
+	ChunkIndex int    // 片段在文档中的索引位置
+	Section    string // 片段所属的章节标题或分类
+	Content    string // 片段的文本内容
 }
 
 // CooccurrenceRelations 从每个片段的高频关键词构造共现边。
@@ -34,7 +34,7 @@ func CooccurrenceRelations(chunks []ChunkForGraph, maxEntitiesPerChunk int) []Gr
 	}
 	var relations []GraphRelation
 	for _, chunk := range chunks {
-		tokens := keywords.TokenizeKeywordText(chunk.Section + " " + chunk.Content)
+		tokens := knowledge.TokenizeKeywordText(chunk.Section + " " + chunk.Content)
 		counts := make(map[string]int)
 		for _, token := range tokens {
 			if len([]rune(token)) < 2 {

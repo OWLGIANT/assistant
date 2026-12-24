@@ -10,24 +10,23 @@ import (
 	"fmt"
 	"io"
 	"mime/multipart"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/OWLGIANT/assistant/internal/config"
 	"github.com/OWLGIANT/assistant/internal/models"
 	"github.com/OWLGIANT/assistant/internal/store"
-	"github.com/OWLGIANT/assistant/pkg/keywords"
+	"github.com/OWLGIANT/assistant/pkg/knowledge/ingest"
+	"github.com/OWLGIANT/assistant/pkg/knowledge/retrieve"
 	"github.com/OWLGIANT/assistant/pkg/llm"
 	"github.com/OWLGIANT/assistant/pkg/rag"
-	"github.com/pgvector/pgvector-go"
 )
 
 // KnowledgeService 知识库业务。
 type KnowledgeService struct {
 	store     *store.Store
 	cfg       *config.Settings
-	retriever *rag.Retriever
+	retriever *retrieve.Retriever
 	embClient *llm.EmbeddingClient
 }
 
@@ -35,7 +34,7 @@ type KnowledgeService struct {
 func NewKnowledgeService(st *store.Store, cfg *config.Settings) *KnowledgeService {
 	return &KnowledgeService{
 		store: st, cfg: cfg,
-		retriever: rag.NewRetriever(st, cfg),
+		retriever: retrieve.NewRetriever(st, cfg),
 		embClient: llm.NewEmbeddingClient(cfg),
 	}
 }
@@ -251,7 +250,7 @@ func (s *KnowledgeService) GetRAGSettings(userID string) (map[string]interface{}
 	if err != nil {
 		return nil, err
 	}
-	env := rag.EnvRAGSettings(s.cfg)
+	env := retrieve.EnvRAGSettings(s.cfg)
 	out := map[string]interface{}{
 		"knowledge_enabled": env.KnowledgeEnabled, "top_k": env.TopK,
 		"candidate_k": env.CandidateK, "hybrid_enabled": env.HybridEnabled,
@@ -490,7 +489,7 @@ func (s *KnowledgeService) ReloadDocumentSource(docID int64, userID string) (map
 	if err != nil || source == nil {
 		return nil, errUnprocessable("原始文件缺失，只能按清洗稿重建")
 	}
-	title, raw, cleaned := ParseDocument(docTitle(docID, s), source)
+	title, raw, cleaned := ingest.ParseDocument(docTitle(docID, s), source)
 	_ = s.store.ReplaceKnowledgeParsedText(docID, title, raw, cleaned)
 	_ = s.store.SetKnowledgeDocumentStatus(docID, store.DocStatusQueued, "")
 	doc, err := s.store.GetKnowledgeDocument(docID)
@@ -509,179 +508,6 @@ func docTitle(docID int64, s *KnowledgeService) string {
 }
 
 // ---------- 上传与索引 ----------
-
-// ParseDocument 解析文本文件：清洗为 Markdown 正文。
-func ParseDocument(title string, content []byte) (string, string, string) {
-	raw := strings.ReplaceAll(string(content), "\r\n", "\n")
-	raw = strings.TrimSpace(raw)
-	cleaned := cleanMarkdown(raw)
-	docTitle := extractMarkdownTitle(cleaned)
-	if docTitle == "" {
-		docTitle = title
-	}
-	return docTitle, raw, cleaned
-}
-
-var multiBlankRe = regexp.MustCompile(`\n{3,}`)
-
-func cleanMarkdown(text string) string {
-	text = multiBlankRe.ReplaceAllString(text, "\n\n")
-	return strings.TrimSpace(text)
-}
-
-func extractMarkdownTitle(text string) string {
-	for _, line := range strings.Split(text, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "# ") {
-			return strings.TrimSpace(strings.TrimPrefix(trimmed, "# "))
-		}
-		if trimmed != "" && !strings.HasPrefix(trimmed, "#") {
-			return ""
-		}
-	}
-	return ""
-}
-
-// MarkdownSection 一个带章节路径的切分单元。
-type MarkdownSection struct {
-	Section string
-	Content string
-}
-
-// SplitMarkdown 按标题层级分节并切分长段落。
-func SplitMarkdown(text string, headingLevel, chunkSize, chunkOverlap, minChunkChars int) []MarkdownSection {
-	if headingLevel <= 0 {
-		headingLevel = 6
-	}
-	if chunkSize <= 0 {
-		chunkSize = 700
-	}
-	if chunkOverlap < 0 {
-		chunkOverlap = 100
-	}
-	if minChunkChars < 0 {
-		minChunkChars = 80
-	}
-
-	// 按标题分节。
-	var sections []MarkdownSection
-	var path []string
-	var current []string
-	currentHeading := ""
-	flushSection := func() {
-		content := strings.TrimSpace(strings.Join(current, "\n"))
-		if content != "" {
-			sections = append(sections, MarkdownSection{Section: currentHeading, Content: content})
-		}
-		current = nil
-	}
-	for _, line := range strings.Split(text, "\n") {
-		if headingMatch := regexp.MustCompile(`^(#{1,6})\s+(.*)$`).FindStringSubmatch(line); headingMatch != nil {
-			level := len(headingMatch[1])
-			if level <= headingLevel {
-				flushSection()
-				title := strings.TrimSpace(headingMatch[2])
-				depth := level - 1
-				if depth < len(path) {
-					path = path[:depth]
-				}
-				path = append(path, title)
-				currentHeading = strings.Join(path, " > ")
-				continue
-			}
-		}
-		current = append(current, line)
-	}
-	flushSection()
-	if len(sections) == 0 {
-		sections = append(sections, MarkdownSection{Content: strings.TrimSpace(text)})
-	}
-
-	// 每节内部按段落聚合到目标长度。
-	var out []MarkdownSection
-	for _, section := range sections {
-		paragraphs := strings.Split(section.Content, "\n\n")
-		var buf []string
-		bufLen := 0
-		appendChunk := func() {
-			content := strings.TrimSpace(strings.Join(buf, "\n\n"))
-			if len([]rune(content)) >= minChunkChars {
-				out = append(out, MarkdownSection{Section: section.Section, Content: content})
-			} else if content != "" && len(out) > 0 {
-				// 太短时并入上一片段。
-				out[len(out)-1].Content += "\n\n" + content
-			} else if content != "" {
-				out = append(out, MarkdownSection{Section: section.Section, Content: content})
-			}
-			buf = nil
-			bufLen = 0
-		}
-		for _, para := range paragraphs {
-			paraLen := len([]rune(para))
-			if paraLen > chunkSize {
-				// 长段落按句子切。
-				for _, piece := range splitLongParagraph(para, chunkSize) {
-					if bufLen+len([]rune(piece)) > chunkSize && bufLen > 0 {
-						appendChunk()
-					}
-					buf = append(buf, piece)
-					bufLen += len([]rune(piece))
-				}
-				continue
-			}
-			if bufLen+paraLen > chunkSize && bufLen > 0 {
-				appendChunk()
-			}
-			buf = append(buf, para)
-			bufLen += paraLen
-		}
-		if len(buf) > 0 {
-			appendChunk()
-		}
-	}
-
-	// 相邻片段重叠。
-	if chunkOverlap > 0 && len(out) > 1 {
-		for i := 1; i < len(out); i++ {
-			prev := []rune(out[i-1].Content)
-			start := len(prev) - chunkOverlap
-			if start < 0 {
-				start = 0
-			}
-			overlap := string(prev[start:])
-			if !strings.HasPrefix(out[i].Content, overlap) {
-				out[i].Content = overlap + "\n\n" + out[i].Content
-			}
-		}
-	}
-	return out
-}
-
-func splitLongParagraph(para string, chunkSize int) []string {
-	sentenceRe := regexp.MustCompile(`[^。！？.!?]*[。！？.!?]?`)
-	matches := sentenceRe.FindAllString(para, -1)
-	var out []string
-	var buf strings.Builder
-	bufLen := 0
-	for _, sentence := range matches {
-		sentence = strings.TrimSpace(sentence)
-		if sentence == "" {
-			continue
-		}
-		sentenceLen := len([]rune(sentence))
-		if bufLen+sentenceLen > chunkSize && bufLen > 0 {
-			out = append(out, strings.TrimSpace(buf.String()))
-			buf.Reset()
-			bufLen = 0
-		}
-		buf.WriteString(sentence)
-		bufLen += sentenceLen
-	}
-	if buf.Len() > 0 {
-		out = append(out, strings.TrimSpace(buf.String()))
-	}
-	return out
-}
 
 // UploadDocuments 批量保存上传文件并排队索引。
 func (s *KnowledgeService) UploadDocuments(files []*multipart.FileHeader, kbID int64, overrides map[string]interface{}) (accepted int, items []map[string]interface{}, rejected []map[string]interface{}, err error) {
@@ -728,7 +554,7 @@ func (s *KnowledgeService) UploadDocuments(files []*multipart.FileHeader, kbID i
 			rejected = append(rejected, map[string]interface{}{"filename": fh.Filename, "error": "仅支持 Markdown/TXT 文件"})
 			continue
 		}
-		title, raw, cleaned := ParseDocument(fh.Filename, content)
+		title, raw, cleaned := ingest.ParseDocument(fh.Filename, content)
 		hash := sha256.Sum256(content)
 		doc := &models.KnowledgeDocument{
 			KnowledgeBaseID: kbID, Path: fh.Filename, Title: title,
@@ -799,7 +625,7 @@ func (s *KnowledgeService) IndexDocument(ctx context.Context, docID int64) error
 		headingLevel = 6
 	}
 
-	sections := SplitMarkdown(doc.CleanedText, headingLevel, chunkSize, chunkOverlap, minChunkChars)
+	sections := ingest.SplitMarkdown(doc.CleanedText, headingLevel, chunkSize, chunkOverlap, minChunkChars)
 	if len(sections) == 0 {
 		_ = s.store.SetKnowledgeDocumentStatus(docID, store.DocStatusFailed, "切分结果为空")
 		return fmt.Errorf("empty chunks")
@@ -815,19 +641,7 @@ func (s *KnowledgeService) IndexDocument(ctx context.Context, docID int64) error
 		return err
 	}
 
-	chunks := make([]store.NewKnowledgeChunk, 0, len(sections))
-	var graphChunks []rag.ChunkForGraph
-	for i, sec := range sections {
-		if i >= len(vectors) || vectors[i] == nil {
-			continue
-		}
-		searchTokens := strings.Join(keywords.TokenizeKeywordText(doc.Title+" "+sec.Section+" "+sec.Content), " ")
-		chunks = append(chunks, store.NewKnowledgeChunk{
-			ChunkIndex: i, Content: sec.Content, Section: sec.Section,
-			Embedding: pgvector.NewVector(vectors[i]), SearchTokens: searchTokens,
-		})
-		graphChunks = append(graphChunks, rag.ChunkForGraph{ChunkIndex: i, Section: sec.Section, Content: sec.Content})
-	}
+	chunks, graphChunks := ingest.BuildChunkInputs(doc.Title, sections, vectors)
 
 	// 图谱抽取：LLM 优先，共现兜底。
 	var relations []rag.GraphRelation
@@ -847,12 +661,7 @@ func (s *KnowledgeService) IndexDocument(ctx context.Context, docID int64) error
 		}
 	}
 
-	storeRelations := make([]store.GraphRelation, 0, len(relations))
-	for _, rel := range relations {
-		storeRelations = append(storeRelations, store.GraphRelation{
-			ChunkIndex: rel.ChunkIndex, Source: rel.Source, Target: rel.Target, Relation: rel.Relation,
-		})
-	}
+	storeRelations := ingest.ToStoreGraphRelations(relations)
 	_, err = s.store.ReplaceKnowledgeDocument(doc, chunks, storeRelations)
 	if err != nil {
 		_ = s.store.SetKnowledgeDocumentStatus(docID, store.DocStatusFailed, "索引写入失败: "+err.Error())
@@ -959,7 +768,7 @@ func (s *KnowledgeService) IngestPreview(text string, params map[string]interfac
 	chunkOverlap := intFromParams(params, "chunk_overlap", s.cfg.KnowledgeChunkOverlap)
 	minChunkChars := intFromParams(params, "min_chunk_chars", s.cfg.KnowledgeMinChunkChars)
 	headingLevel := intFromParams(params, "heading_level", 6)
-	sections := SplitMarkdown(text, headingLevel, chunkSize, chunkOverlap, minChunkChars)
+	sections := ingest.SplitMarkdown(text, headingLevel, chunkSize, chunkOverlap, minChunkChars)
 
 	chunks := make([]map[string]interface{}, 0, len(sections))
 	totalChars := 0

@@ -28,9 +28,29 @@ import { CitationList } from '@/pages/chat/CitationList'
 import { QuestionCard } from '@/pages/chat/QuestionCard'
 import { VersionBadge } from '@/components/VersionBadge'
 import { MarkdownContent } from '@/components/MarkdownContent'
+import { Logo } from '@/components/Logo'
 import type { ChatCitation } from '@/types/chat'
 import type { KnowledgeBase } from '@/types/knowledge'
 import type { QuestionAnswer, QuestionState } from '@/types/question'
+import {
+  MessageSquarePlus,
+  Bot,
+  History,
+  Trash2,
+  CheckSquare,
+  Square,
+  X,
+  Send,
+  Settings,
+  User,
+  LogOut,
+  Sun,
+  Moon,
+  Globe,
+  Book,
+  Sparkles,
+  MoreVertical,
+} from 'lucide-react'
 export function AssistantPage() {
   const {
     conversations,
@@ -609,16 +629,19 @@ export function AssistantPage() {
       {/* 左侧栏:新对话 + 会话列表 */}
       <aside className={`as-side${sideOpen ? ' as-side-open' : ''}`}>
         <button className="as-new" onClick={handleNewChat}>
-          <span className="as-new-plus">💬</span>
+          <MessageSquarePlus size={18} className="as-new-plus" />
           <span>新建对话</span>
         </button>
         <button className="as-new" onClick={() => navigate('/hub')}>
-          <span className="as-new-plus">🤖</span>
+          <Bot size={18} className="as-new-plus" />
           <span>能力中心</span>
         </button>
 
         <div className="as-side-head">
-          <span className="as-side-title">历史会话</span>
+          <span className="as-side-title">
+            <History size={12} style={{ display: 'inline-block', marginRight: '6px' }} />
+            历史会话
+          </span>
           {conversations.length > 0 && (
             <div className="as-side-actions">
               {batchMode ? (
@@ -628,6 +651,11 @@ export function AssistantPage() {
                     onClick={toggleSelectAll}
                     title={selectedIds.size === conversations.length ? '取消全选' : '全选'}
                   >
+                    {selectedIds.size === conversations.length ? (
+                      <CheckSquare size={12} style={{ marginRight: '4px' }} />
+                    ) : (
+                      <Square size={12} style={{ marginRight: '4px' }} />
+                    )}
                     {selectedIds.size === conversations.length ? '取消' : '全选'}
                   </button>
                   <button
@@ -635,12 +663,14 @@ export function AssistantPage() {
                     onClick={handleBatchDelete}
                     disabled={selectedIds.size === 0 || deleting}
                   >
+                    <Trash2 size={12} style={{ marginRight: '4px' }} />
                     {deleting ? '删除中...' : `删除(${selectedIds.size})`}
                   </button>
                   <button
                     className="as-action-btn"
                     onClick={toggleBatchMode}
                   >
+                    <X size={12} style={{ marginRight: '4px' }} />
                     取消
                   </button>
                 </>
@@ -651,6 +681,7 @@ export function AssistantPage() {
                     onClick={toggleBatchMode}
                     title="批量管理"
                   >
+                    <CheckSquare size={12} style={{ marginRight: '4px' }} />
                     管理
                   </button>
                   <button
@@ -659,6 +690,7 @@ export function AssistantPage() {
                     disabled={deleting}
                     title="清空全部"
                   >
+                    <Trash2 size={12} style={{ marginRight: '4px' }} />
                     清空
                   </button>
                 </>
@@ -700,15 +732,16 @@ export function AssistantPage() {
               )}
               <span className="as-session-title">{s.title}</span>
               {!batchMode && (
-                <span
+                <button
                   className="as-session-del"
                   onClick={(e) => {
                     e.stopPropagation()
                     void handleDeleteSession(s.id)
                   }}
+                  title="删除会话"
                 >
-                  ×
-                </span>
+                  <X size={16} />
+                </button>
               )}
             </div>
           ))}
@@ -721,13 +754,15 @@ export function AssistantPage() {
           )}
           <div className={`as-menu${menuOpen ? ' as-menu-open' : ''}`}>
             <div className="as-menu-header">
-              <span className="as-avatar">{user?.email.charAt(0).toUpperCase()}</span>
+              <span className="as-avatar">
+                <User size={16} />
+              </span>
               <span className="as-user-email">{user?.email}</span>
               <span className="as-plan-badge">Pro</span>
             </div>
 
             <button className="as-menu-item" onClick={() => { setMenuOpen(false); navigate('/account') }}>
-              <span className="as-menu-icon">👤</span>
+              <User size={16} className="as-menu-icon" />
               <span>我的账户</span>
               <span className="as-menu-arrow">›</span>
             </button>
@@ -743,7 +778,7 @@ export function AssistantPage() {
               className="as-menu-item"
               onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}
             >
-              <span className="as-menu-icon">🌐</span>
+              <Globe size={16} className="as-menu-icon" />
               <span>语言</span>
               <span className="as-menu-value">{lang === 'zh' ? '简体中文' : 'English'}</span>
               <span className="as-menu-arrow">›</span>
@@ -752,13 +787,17 @@ export function AssistantPage() {
               className="as-menu-item"
               onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
             >
-              <span className="as-menu-icon">{theme === 'light' ? '☀️' : '🌙'}</span>
+              {theme === 'light' ? (
+                <Sun size={16} className="as-menu-icon" />
+              ) : (
+                <Moon size={16} className="as-menu-icon" />
+              )}
               <span>主题</span>
               <span className="as-menu-value">{theme === 'light' ? '亮色' : '暗色'}</span>
               <span className="as-menu-arrow">›</span>
             </button>
             <button className="as-menu-item" onClick={() => { setMenuOpen(false); navigate('/account') }}>
-              <span className="as-menu-icon">⚙️</span>
+              <Settings size={16} className="as-menu-icon" />
               <span>设置</span>
               <span className="as-menu-arrow">›</span>
             </button>
@@ -766,13 +805,15 @@ export function AssistantPage() {
             <div className="as-menu-divider" />
 
             <button className="as-menu-logout" onClick={handleLogout}>
-              <span className="as-logout-icon">⏻</span>
+              <LogOut size={16} className="as-logout-icon" />
               <span>退出登录</span>
             </button>
           </div>
 
           <button className="as-user" onClick={() => setMenuOpen(!menuOpen)}>
-            <span className="as-avatar">{user?.email.charAt(0).toUpperCase()}</span>
+            <span className="as-avatar">
+              <User size={16} />
+            </span>
             <span className="as-user-email">{user?.email}</span>
             <span className="as-plan-badge">Pro</span>
           </button>
@@ -787,12 +828,13 @@ export function AssistantPage() {
             onClick={() => setSideOpen(true)}
             aria-label="打开会话列表"
           >
-            ☰
+            <MoreVertical size={20} />
           </button>
-          <span className="as-header-title">AI 助手</span>
+          <Logo size={24} showText={true} />
           <VersionBadge />
           <div className="as-kb-picker">
             <button className="as-kb-button" type="button" onClick={openKnowledgePicker}>
+              <Book size={14} style={{ marginRight: '4px' }} />
               知识库 {selectedKbIds.length > 0 ? `(${selectedKbIds.length})` : ''}
             </button>
             {kbPickerOpen && (
@@ -888,9 +930,9 @@ export function AssistantPage() {
                   >
                     {/* assistant 左侧机器人头像;user 不显示 */}
                     {m.role === 'assistant' && (
-                      <span className="as-bot-avatar" aria-label="AI 助手">
-                        🤖
-                      </span>
+                      <div className="as-bot-avatar" aria-label="AI 助手">
+                        <Sparkles size={16} />
+                      </div>
                     )}
                     <div className="as-msg-body">
                       {showBubble && (
@@ -941,8 +983,9 @@ export function AssistantPage() {
             className="as-composer-send"
             type="submit"
             disabled={composerLocked || input.trim() === ''}
+            title="发送消息"
           >
-            发送 ↑
+            <Send size={18} />
           </button>
         </form>
       </main>

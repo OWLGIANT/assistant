@@ -94,6 +94,17 @@ func AllSpecs() []ToolSpec {
 	return out
 }
 
+// ValidateServiceMeta 启动期一致性校验：每个已注册工具所属的 Service 必须已在 ServiceMeta 登记展示信息，
+// 避免出现“计入总数但管理台无服务卡片”的幽灵工具。
+func ValidateServiceMeta() error {
+	for _, def := range AllTools() {
+		if _, ok := ServiceMeta[string(def.Service)]; !ok {
+			return fmt.Errorf("工具 %q 所属服务 %q 缺少 ServiceMeta 展示配置", def.Spec.Name, def.Service)
+		}
+	}
+	return nil
+}
+
 // ExecuteTool 按名字执行工具（白名单分派）；异常统一转 {"error": ...} 文本。
 func ExecuteTool(ctx context.Context, name string, args map[string]interface{}) string {
 	def, ok := GetTool(name)

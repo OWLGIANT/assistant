@@ -14,6 +14,7 @@ import (
 	"github.com/OWLGIANT/assistant/internal/models"
 	"github.com/OWLGIANT/assistant/internal/services/question"
 	"github.com/OWLGIANT/assistant/internal/store"
+	"github.com/OWLGIANT/assistant/pkg/knowledge/retrieve"
 	"github.com/OWLGIANT/assistant/pkg/llm"
 	"github.com/OWLGIANT/assistant/pkg/rag"
 	"github.com/OWLGIANT/assistant/pkg/runner"
@@ -28,7 +29,7 @@ type ChatService struct {
 	store     *store.Store
 	llmClient llm.Client
 	cfg       *config.Settings
-	retriever *rag.Retriever
+	retriever *retrieve.Retriever
 }
 
 // NewChatService 创建聊天服务。
@@ -42,7 +43,7 @@ func NewChatService(st *store.Store, cfg *config.Settings) (*ChatService, error)
 	}
 	return &ChatService{
 		store: st, llmClient: client, cfg: cfg,
-		retriever: rag.NewRetriever(st, cfg),
+		retriever: retrieve.NewRetriever(st, cfg),
 	}, nil
 }
 
@@ -550,7 +551,7 @@ func (s *ChatService) initialMessages(ctx context.Context, sessionID string, pre
 			}
 		}
 	}
-	if sysCtx := rag.ToSystemContext(retrieval); sysCtx != "" {
+	if sysCtx := retrieve.ToSystemContext(retrieval); sysCtx != "" {
 		systemParts = append(systemParts, sysCtx)
 	}
 

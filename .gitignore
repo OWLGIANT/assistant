@@ -109,3 +109,4 @@ logs/
 
 # AI assistant context (keep .claude rules but ignore local settings)
 .claude/settings.local.json
+/ai助手

@@ -48,6 +48,11 @@ func main() {
 	tool.RegisterBuiltin(cfg)
 	tool.SetProjectRoot(projectRoot())
 
+	// 校验工具与服务展示元数据一致，防止幽灵工具流入管理台
+	if err := tool.ValidateServiceMeta(); err != nil {
+		log.Fatalf("工具注册表校验失败: %v", err)
+	}
+
 	db, err := store.NewStore(cfg)
 	if err != nil {
 		log.Fatalf("Failed to initialize database: %v", err)

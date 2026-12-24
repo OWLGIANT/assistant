@@ -13,12 +13,12 @@ import (
 // Settings 应用配置结构
 type Settings struct {
 	// 应用配置
-	AppName      string
-	AppEnv       string
-	Debug        bool
-	APIV1Prefix  string
-	Port         string
-	DatabaseURL  string
+	AppName     string
+	AppEnv      string
+	Debug       bool
+	APIV1Prefix string
+	Port        string
+	DatabaseURL string
 
 	// 大模型配置
 	LLMProvider           string
@@ -41,37 +41,37 @@ type Settings struct {
 	MemoryDedupeSimilarity    float64
 
 	// 知识库 RAG 配置
-	KnowledgeEnabled              bool
-	KnowledgeTopK                 int
-	KnowledgeCandidateK           int
-	KnowledgeHybridEnabled        bool
-	KnowledgeKeywordCandidateK    int
-	KnowledgeKeywordMinCoverage   float64
-	KnowledgeGraphEnabled         bool
-	KnowledgeGraphCandidateK      int
-	KnowledgeGraphMinCoverage     float64
-	KnowledgeGraphLLMEnabled      bool
-	KnowledgeGraphBatchChars      int
-	KnowledgeRRFK                 int
-	KnowledgeRerankEnabled        bool
-	KnowledgeRerankCandidateK     int
-	RerankBaseURL                 string
-	RerankAPIKey                  string
-	RerankModel                   string
-	RerankTimeout                 float64
-	KnowledgeMinSimilarity        float64
-	KnowledgeChunkSize            int
-	KnowledgeChunkOverlap         int
-	KnowledgeMinChunkChars        int
-	KnowledgeMaxUploadMB          int
-	KnowledgeLegacyOwnerUserID    string
+	KnowledgeEnabled            bool
+	KnowledgeTopK               int
+	KnowledgeCandidateK         int
+	KnowledgeHybridEnabled      bool
+	KnowledgeKeywordCandidateK  int
+	KnowledgeKeywordMinCoverage float64
+	KnowledgeGraphEnabled       bool
+	KnowledgeGraphCandidateK    int
+	KnowledgeGraphMinCoverage   float64
+	KnowledgeGraphLLMEnabled    bool
+	KnowledgeGraphBatchChars    int
+	KnowledgeRRFK               int
+	KnowledgeRerankEnabled      bool
+	KnowledgeRerankCandidateK   int
+	RerankBaseURL               string
+	RerankAPIKey                string
+	RerankModel                 string
+	RerankTimeout               float64
+	KnowledgeMinSimilarity      float64
+	KnowledgeChunkSize          int
+	KnowledgeChunkOverlap       int
+	KnowledgeMinChunkChars      int
+	KnowledgeMaxUploadMB        int
+	KnowledgeLegacyOwnerUserID  string
 
 	// CORS 配置
 	CORSOrigins []string
 
 	// 博查搜索 MCP 配置
-	BochaAPIKey    string
-	BochaMCPURL    string
+	BochaAPIKey     string
+	BochaMCPURL     string
 	BochaMCPTimeout float64
 }
 
@@ -112,30 +112,30 @@ func LoadSettings() *Settings {
 		MemoryDedupeSimilarity:    getEnvFloat("MEMORY_DEDUPE_SIMILARITY", 0.92),
 
 		// 知识库 RAG 配置
-		KnowledgeEnabled:              getEnvBool("KNOWLEDGE_ENABLED", true),
-		KnowledgeTopK:                 getEnvInt("KNOWLEDGE_TOP_K", 5),
-		KnowledgeCandidateK:           getEnvInt("KNOWLEDGE_CANDIDATE_K", 30),
-		KnowledgeHybridEnabled:        getEnvBool("KNOWLEDGE_HYBRID_ENABLED", true),
-		KnowledgeKeywordCandidateK:    getEnvInt("KNOWLEDGE_KEYWORD_CANDIDATE_K", 30),
-		KnowledgeKeywordMinCoverage:   getEnvFloat("KNOWLEDGE_KEYWORD_MIN_COVERAGE", 0.25),
-		KnowledgeGraphEnabled:         getEnvBool("KNOWLEDGE_GRAPH_ENABLED", true),
-		KnowledgeGraphCandidateK:      getEnvInt("KNOWLEDGE_GRAPH_CANDIDATE_K", 30),
-		KnowledgeGraphMinCoverage:     getEnvFloat("KNOWLEDGE_GRAPH_MIN_COVERAGE", 0.25),
-		KnowledgeGraphLLMEnabled:      getEnvBool("KNOWLEDGE_GRAPH_LLM_ENABLED", true),
-		KnowledgeGraphBatchChars:      getEnvInt("KNOWLEDGE_GRAPH_BATCH_CHARS", 12000),
-		KnowledgeRRFK:                 getEnvInt("KNOWLEDGE_RRF_K", 60),
-		KnowledgeRerankEnabled:        getEnvBool("KNOWLEDGE_RERANK_ENABLED", true),
-		KnowledgeRerankCandidateK:     getEnvInt("KNOWLEDGE_RERANK_CANDIDATE_K", 30),
-		RerankBaseURL:                 getEnv("RERANK_BASE_URL", ""),
-		RerankAPIKey:                  getEnv("RERANK_API_KEY", ""),
-		RerankModel:                   getEnv("RERANK_MODEL", "BAAI/bge-reranker-v2-m3"),
-		RerankTimeout:                 getEnvFloat("RERANK_TIMEOUT", 20.0),
-		KnowledgeMinSimilarity:        getEnvFloat("KNOWLEDGE_MIN_SIMILARITY", 0.60),
-		KnowledgeChunkSize:            getEnvInt("KNOWLEDGE_CHUNK_SIZE", 700),
-		KnowledgeChunkOverlap:         getEnvInt("KNOWLEDGE_CHUNK_OVERLAP", 100),
-		KnowledgeMinChunkChars:        getEnvInt("KNOWLEDGE_MIN_CHUNK_CHARS", 80),
-		KnowledgeMaxUploadMB:          getEnvInt("KNOWLEDGE_MAX_UPLOAD_MB", 20),
-		KnowledgeLegacyOwnerUserID:    getEnv("KNOWLEDGE_LEGACY_OWNER_USER_ID", ""),
+		KnowledgeEnabled:            getEnvBool("KNOWLEDGE_ENABLED", true),
+		KnowledgeTopK:               getEnvInt("KNOWLEDGE_TOP_K", 5),
+		KnowledgeCandidateK:         getEnvInt("KNOWLEDGE_CANDIDATE_K", 30),
+		KnowledgeHybridEnabled:      getEnvBool("KNOWLEDGE_HYBRID_ENABLED", true),
+		KnowledgeKeywordCandidateK:  getEnvInt("KNOWLEDGE_KEYWORD_CANDIDATE_K", 30),
+		KnowledgeKeywordMinCoverage: getEnvFloat("KNOWLEDGE_KEYWORD_MIN_COVERAGE", 0.25),
+		KnowledgeGraphEnabled:       getEnvBool("KNOWLEDGE_GRAPH_ENABLED", true),
+		KnowledgeGraphCandidateK:    getEnvInt("KNOWLEDGE_GRAPH_CANDIDATE_K", 30),
+		KnowledgeGraphMinCoverage:   getEnvFloat("KNOWLEDGE_GRAPH_MIN_COVERAGE", 0.25),
+		KnowledgeGraphLLMEnabled:    getEnvBool("KNOWLEDGE_GRAPH_LLM_ENABLED", true),
+		KnowledgeGraphBatchChars:    getEnvInt("KNOWLEDGE_GRAPH_BATCH_CHARS", 12000),
+		KnowledgeRRFK:               getEnvInt("KNOWLEDGE_RRF_K", 60),
+		KnowledgeRerankEnabled:      getEnvBool("KNOWLEDGE_RERANK_ENABLED", true),
+		KnowledgeRerankCandidateK:   getEnvInt("KNOWLEDGE_RERANK_CANDIDATE_K", 30),
+		RerankBaseURL:               getEnv("RERANK_BASE_URL", ""),
+		RerankAPIKey:                getEnv("RERANK_API_KEY", ""),
+		RerankModel:                 getEnv("RERANK_MODEL", "BAAI/bge-reranker-v2-m3"),
+		RerankTimeout:               getEnvFloat("RERANK_TIMEOUT", 20.0),
+		KnowledgeMinSimilarity:      getEnvFloat("KNOWLEDGE_MIN_SIMILARITY", 0.60),
+		KnowledgeChunkSize:          getEnvInt("KNOWLEDGE_CHUNK_SIZE", 700),
+		KnowledgeChunkOverlap:       getEnvInt("KNOWLEDGE_CHUNK_OVERLAP", 100),
+		KnowledgeMinChunkChars:      getEnvInt("KNOWLEDGE_MIN_CHUNK_CHARS", 80),
+		KnowledgeMaxUploadMB:        getEnvInt("KNOWLEDGE_MAX_UPLOAD_MB", 20),
+		KnowledgeLegacyOwnerUserID:  getEnv("KNOWLEDGE_LEGACY_OWNER_USER_ID", ""),
 
 		// CORS 配置
 		CORSOrigins: parseCORSOrigins(getEnv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")),

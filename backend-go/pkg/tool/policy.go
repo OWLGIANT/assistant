@@ -22,12 +22,20 @@ var CategoryMeta = map[string][2]string{
 	"mcp":   {"MCP 服务", "通过 Model Context Protocol 连接的外部工具服务"},
 }
 
+// CategoryOrder 管理台分类 tab 的固定展示顺序（对齐 Python dict 插入顺序）；
+// CategoryMeta 仅作查表，未登记的新分类由组装层按字典序兜底追加。
+var CategoryOrder = []string{"local", "mcp"}
+
 // ServiceMeta 服务元数据：[0]=名称 [1]=来源 [2]=描述。
 var ServiceMeta = map[string][3]string{
 	"interaction":  {"对话交互", "local", "结构化提问、用户确认与信息补充"},
 	"bocha_search": {"博查搜索", "mcp", "国内可直连的网页实时搜索 MCP 服务"},
 	"sandbox":      {"沙箱任务", "local", "断网且内存/CPU/时长受限的一次性容器任务执行"},
 }
+
+// ServiceOrder 管理台服务卡片的固定展示顺序（对齐 Python dict 插入顺序）；
+// ServiceMeta 仅作查表，未登记的新服务由组装层按字典序兜底追加。
+var ServiceOrder = []string{"interaction", "bocha_search", "sandbox"}
 
 const defaultEnabled = true
 
@@ -55,8 +63,8 @@ func UnavailableReason(def *ToolDefinition) string {
 
 // Policy 一次聊天运行开始时的工具开关快照。
 type Policy struct {
-	Overrides      map[[2]string]bool
-	LoadSucceeded  bool
+	Overrides     map[[2]string]bool
+	LoadSucceeded bool
 }
 
 // NewPolicy 构造默认全开策略。

@@ -5,6 +5,7 @@ package services
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/OWLGIANT/assistant/internal/store"
@@ -94,7 +95,8 @@ func BuildToolConfigResponse(userID string, rows []store.UserToolConfig) *ToolCo
 	}
 
 	serviceItems := []toolServiceItem{}
-	for serviceID, meta := range tool.ServiceMeta {
+	for _, serviceID := range orderedMetaKeys(tool.ServiceOrder, tool.ServiceMeta) {
+		meta := tool.ServiceMeta[serviceID]
 		var related []toolItem
 		for _, item := range toolItems {
 			if item.Service == serviceID {
@@ -133,7 +135,8 @@ func BuildToolConfigResponse(userID string, rows []store.UserToolConfig) *ToolCo
 	}
 
 	categoryItems := []toolCategoryItem{}
-	for source, meta := range tool.CategoryMeta {
+	for _, source := range orderedMetaKeys(tool.CategoryOrder, tool.CategoryMeta) {
+		meta := tool.CategoryMeta[source]
 		var related []toolItem
 		for _, item := range toolItems {
 			if item.Source == source {
@@ -243,3 +246,29 @@ func ResetToolConfig(st *store.Store, userID string) (*ToolConfigResponse, error
 }
 
 var _ = json.Marshal
+
+// orderedMetaKeys 按 prefer 声明顺序返回 meta 的键，使管理台输出顺序确定（Go map 直接 range 顺序随机）；
+// meta 中存在但 prefer 未登记的键按字典序追加，避免新增元数据后服务/分类从页面消失。
+func orderedMetaKeys[V any](prefer []string, meta map[string]V) []string {
+	seen := make(map[string]struct{}, len(meta))
+	keys := make([]string, 0, len(meta))
+	for _, key := range prefer {
+		if _, ok := meta[key]; !ok {
+			continue
+		}
+		if _, dup := seen[key]; dup {
+			continue
+		}
+		seen[key] = struct{}{}
+		keys = append(keys, key)
+	}
+	extra := make([]string, 0)
+	for key := range meta {
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		extra = append(extra, key)
+	}
+	sort.Strings(extra)
+	return append(keys, extra...)
+}

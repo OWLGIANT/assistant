@@ -5,23 +5,23 @@ import (
 	"strings"
 
 	"github.com/OWLGIANT/assistant/internal/models"
-	"github.com/OWLGIANT/assistant/pkg/keywords"
+	"github.com/OWLGIANT/assistant/pkg/knowledge"
 	"github.com/pgvector/pgvector-go"
 	"gorm.io/gorm"
 )
 
 // 检索工具函数桥接（避免 store 与 rag 互相依赖）。
-func TokenizeForSearch(text string) []string { return keywords.TokenizeKeywordText(text) }
+func TokenizeForSearch(text string) []string { return knowledge.TokenizeKeywordText(text) }
 func TokenizeCoverage(queryTokens []string, docTokens string) float64 {
-	return keywords.QueryCoverage(queryTokens, docTokens)
+	return knowledge.QueryCoverage(queryTokens, docTokens)
 }
 func BM25ForSearch(queryTokens []string, docs []string) []float64 {
-	return keywords.BM25Scores(queryTokens, docs)
+	return knowledge.BM25Scores(queryTokens, docs)
 }
 func FuseRankings(rankings [][]int64, k int) map[int64]float64 {
-	return keywords.ReciprocalRankFusion(rankings, k)
+	return knowledge.ReciprocalRankFusion(rankings, k)
 }
-func NormalizeGraphEntity(value string) string { return keywords.NormalizeEntity(value) }
+func NormalizeGraphEntity(value string) string { return knowledge.NormalizeEntity(value) }
 
 // 以下方法补充知识库检索：关键词通道、图谱通道、混合融合与用户级配置。
 

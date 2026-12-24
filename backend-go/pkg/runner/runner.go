@@ -19,13 +19,13 @@ import (
 
 // SSE 事件名（对齐 Python ChatStreamEventName）。
 const (
-	EventRunStarted         = "RunStarted"
-	EventRunContent         = "RunContent"
-	EventToolCallStarted    = "ToolCallStarted"
-	EventToolCallCompleted  = "ToolCallCompleted"
-	EventQuestionRequested  = "QuestionRequested"
-	EventRunCompleted       = "RunCompleted"
-	EventRunError           = "RunError"
+	EventRunStarted        = "RunStarted"
+	EventRunContent        = "RunContent"
+	EventToolCallStarted   = "ToolCallStarted"
+	EventToolCallCompleted = "ToolCallCompleted"
+	EventQuestionRequested = "QuestionRequested"
+	EventRunCompleted      = "RunCompleted"
+	EventRunError          = "RunError"
 )
 
 // StreamEvent SSE 事件（event 名 + data 载荷）。
@@ -42,38 +42,38 @@ func (e StreamEvent) Marshal() string {
 
 // RunContext 一次运行的状态；答题恢复时从 question_runs 重建。
 type RunContext struct {
-	RunID             string
-	SessionID         string
-	Messages          []llm.Message
-	Turns             int
-	ToolTurns         int
-	QuestionCount     int
-	Usage             llm.Usage
-	PendingQuestion   *question.ChatQuestion
-	FinalText         string
-	LastHadToolCall   bool
-	Persisted         bool
-	StreamOutput      bool
-	SearchCache       map[string]string
-	SearchCacheReady  bool
-	UserID            string
-	Question          string
-	Model             string
-	Status            string // running/waiting_input/completed/error
-	ErrorMessage      string
-	StartedAt         time.Time
-	Steps             []map[string]interface{}
-	Tools             []map[string]interface{}
-	PriorDurationMs   int
+	RunID              string
+	SessionID          string
+	Messages           []llm.Message
+	Turns              int
+	ToolTurns          int
+	QuestionCount      int
+	Usage              llm.Usage
+	PendingQuestion    *question.ChatQuestion
+	FinalText          string
+	LastHadToolCall    bool
+	Persisted          bool
+	StreamOutput       bool
+	SearchCache        map[string]string
+	SearchCacheReady   bool
+	UserID             string
+	Question           string
+	Model              string
+	Status             string // running/waiting_input/completed/error
+	ErrorMessage       string
+	StartedAt          time.Time
+	Steps              []map[string]interface{}
+	Tools              []map[string]interface{}
+	PriorDurationMs    int
 	KnowledgeCitations []map[string]interface{}
-	ToolPolicy        *tool.Policy
+	ToolPolicy         *tool.Policy
 }
 
 // Runner Agent 运行器。
 type Runner struct {
-	llmClient llm.Client
-	store     *store.Store
-	cfg       *config.Settings
+	llmClient    llm.Client
+	store        *store.Store
+	cfg          *config.Settings
 	maxToolTurns int
 }
 
@@ -503,7 +503,7 @@ func (r *Runner) StreamUntilPause(ctx context.Context, rc *RunContext, out chan<
 	if rc.PendingQuestion == nil && rc.ToolTurns >= r.maxToolTurns && rc.LastHadToolCall {
 		// 达到工具轮数上限：不允许再调用工具，强制生成最终回答。
 		rc.Messages = append(rc.Messages, llm.Message{
-			Role: llm.RoleUser,
+			Role:    llm.RoleUser,
 			Content: "工具调用轮数已达上限,请基于已有信息直接给出最终回答,不要再调用工具。",
 		})
 		if err := r.runLLMTurn(ctx, rc, out, false); err != nil {
