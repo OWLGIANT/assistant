@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"github.com/OWLGIANT/assistant/internal/models"
-	"gorm.io/gorm"
 )
 
 // 用户级入库与检索配置读写（对齐 Python get/save_ingest_defaults 与 get_retrieval_settings）。
@@ -12,20 +11,15 @@ import (
 // GetUserIngestDefaults 读取用户默认值；首次读取继承旧全局配置或零值。
 func (s *Store) GetUserIngestDefaults(userID string) (*models.KnowledgeUserIngestDefaults, error) {
 	var row models.KnowledgeUserIngestDefaults
-	err := s.db.Where("user_id = ?", userID).First(&row).Error
-	if err == gorm.ErrRecordNotFound {
-		row = models.KnowledgeUserIngestDefaults{
-			UserID:       userID,
-			ChunkSize:    700,
-			ChunkOverlap: 100,
-			MinChunkChars: 80,
-			HeadingLevel: 6,
-		}
-		if err := s.db.Create(&row).Error; err != nil {
-			return nil, err
-		}
-		return &row, nil
-	} else if err != nil {
+	// 使用 FirstOrCreate 避免并发冲突
+	err := s.db.Where("user_id = ?", userID).FirstOrCreate(&row, models.KnowledgeUserIngestDefaults{
+		UserID:        userID,
+		ChunkSize:     700,
+		ChunkOverlap:  100,
+		MinChunkChars: 80,
+		HeadingLevel:  6,
+	}).Error
+	if err != nil {
 		return nil, err
 	}
 	return &row, nil

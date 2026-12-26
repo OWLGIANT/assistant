@@ -122,20 +122,26 @@ func (s *Store) InitDB() error {
 		&models.AgentTrace{},
 		&models.UsageRow{},
 		&models.QuestionRun{},
+		&models.AuthSession{},
+		&models.UserLLMKey{},
 	}
 	var failures []string
 	for _, target := range targets {
 		// 生产 PostgreSQL 中以下 3 张表的唯一约束由 Python/SQLAlchemy 以
-		// <table>_<column>_key 命名，与 GORM 的 uni_* 命名不一致，AutoMigrate
-		// 必然报约束不存在。这些表结构稳定且已有数据，生产环境直接跳过迁移，
-		// 避免每次启动输出误导性的 ERROR 日志；SQLite 本地开发仍全量建表。
+		// <table>_<column>_key 命名，与 GORM 的 uni_* 命名不一致。
+		// 仅在表已存在时跳过迁移（避免约束冲突警告），表不存在时正常创建。
 		if s.IsPostgres() && isPythonManagedTable(target) {
-			continue
+			tableName := getTableName(target)
+			var exists bool
+			s.db.Raw("SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = ?)", tableName).Scan(&exists)
+			if exists {
+				continue
+			}
 		}
 		if err := s.db.AutoMigrate(target); err != nil {
 			name := fmt.Sprintf("%T", target)
 			failures = append(failures, name)
-			log.Printf("Warning: AutoMigrate skipped for %s: %v", name, err)
+			log.Printf("Warning: AutoMigrate failed for %s: %v", name, err)
 		}
 	}
 	log.Printf("Database tables initialized (%d migrated, %d skipped)",
@@ -150,6 +156,20 @@ func isPythonManagedTable(target interface{}) bool {
 		return true
 	}
 	return false
+}
+
+// getTableName 获取模型对应的表名。
+func getTableName(target interface{}) string {
+	switch v := target.(type) {
+	case *models.AgentTrace:
+		return v.TableName()
+	case *models.UsageRow:
+		return v.TableName()
+	case *models.QuestionRun:
+		return v.TableName()
+	default:
+		return ""
+	}
 }
 
 // Close 关闭数据库连接。
