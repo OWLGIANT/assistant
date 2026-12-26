@@ -35,12 +35,13 @@ var WebSearchSpec = ToolSpec{
 // NewWebSearchDefinition 构造 web_search 工具定义（依赖 BOCHA_API_KEY 配置）。
 func NewWebSearchDefinition(url, apiKey string, timeout time.Duration) *ToolDefinition {
 	return &ToolDefinition{
-		Spec:    WebSearchSpec,
-		Handler: bochaSearchHandler(url, apiKey, timeout),
-		Title:   "网页搜索",
-		Summary: "通过博查 MCP 获取实时网页、新闻、天气与时效性信息",
-		Source:  SourceMCP,
-		Service: ServiceBochaSearch,
+		Spec:            WebSearchSpec,
+		Handler:         bochaSearchHandler(url, apiKey, timeout),
+		Title:           "网页搜索",
+		Summary:         "通过博查 MCP 获取实时网页、新闻、天气与时效性信息",
+		Source:          SourceMCP,
+		Service:         ServiceBochaSearch,
+		RequiredSetting: "bocha_api_key",
 	}
 }
 
