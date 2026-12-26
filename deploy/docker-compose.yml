@@ -5,7 +5,7 @@
 services:
   backend:
     build:
-      context: ./backend-go
+      context: ./backend
       args:
         GIT_COMMIT: ${GIT_COMMIT:-unknown}
         GIT_TAG: ${GIT_TAG:-dev}
@@ -18,7 +18,7 @@ services:
       API_V1_PREFIX: /api/v1
       PORT: 8000
       # CORS 白名单:线上站点源 + 本地开发源;换域名/加 HTTPS 时在这里补充
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://113.44.70.194:8000,http://localhost:5173,http://127.0.0.1:5173}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://43.131.226.176:8000,http://113.44.70.194:8000,http://localhost:5173,http://127.0.0.1:5173}
       # 大模型配置,值从同目录 .env 读取
       LLM_PROVIDER: ${LLM_PROVIDER:-openai_compatible}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
@@ -55,6 +55,18 @@ services:
       RERANK_MODEL: ${RERANK_MODEL:-}
       RERANK_TIMEOUT: ${RERANK_TIMEOUT:-20}
       KNOWLEDGE_MIN_SIMILARITY: ${KNOWLEDGE_MIN_SIMILARITY:-0.60}
+      KNOWLEDGE_VECTOR_RECALL_MIN_SIMILARITY: ${KNOWLEDGE_VECTOR_RECALL_MIN_SIMILARITY:-0.20}
+      KNOWLEDGE_VECTOR_RECALL_THRESHOLD_ENABLED: ${KNOWLEDGE_VECTOR_RECALL_THRESHOLD_ENABLED:-false}
+      KNOWLEDGE_RERANK_MIN_SCORE: ${KNOWLEDGE_RERANK_MIN_SCORE:-0}
+      KNOWLEDGE_FINAL_TOKEN_BUDGET: ${KNOWLEDGE_FINAL_TOKEN_BUDGET:-6000}
+      KNOWLEDGE_PER_DOCUMENT_CHUNK_CAP: ${KNOWLEDGE_PER_DOCUMENT_CHUNK_CAP:-3}
+      KNOWLEDGE_ADAPTIVE_RETRIEVAL_ENABLED: ${KNOWLEDGE_ADAPTIVE_RETRIEVAL_ENABLED:-true}
+      KNOWLEDGE_PARENT_CHILD_ENABLED: ${KNOWLEDGE_PARENT_CHILD_ENABLED:-true}
+      KNOWLEDGE_PARENT_FULL_DOC_CHARS: ${KNOWLEDGE_PARENT_FULL_DOC_CHARS:-6000}
+      KNOWLEDGE_PARENT_SECTION_CHARS: ${KNOWLEDGE_PARENT_SECTION_CHARS:-3000}
+      KNOWLEDGE_PARENT_WINDOW_NEIGHBORS: ${KNOWLEDGE_PARENT_WINDOW_NEIGHBORS:-1}
+      KNOWLEDGE_PARENT_MERGE_RATIO: ${KNOWLEDGE_PARENT_MERGE_RATIO:-0.5}
+      KNOWLEDGE_CONTEXT_TOKEN_BUDGET: ${KNOWLEDGE_CONTEXT_TOKEN_BUDGET:-12000}
       KNOWLEDGE_CHUNK_SIZE: ${KNOWLEDGE_CHUNK_SIZE:-700}
       KNOWLEDGE_CHUNK_OVERLAP: ${KNOWLEDGE_CHUNK_OVERLAP:-100}
       KNOWLEDGE_MIN_CHUNK_CHARS: ${KNOWLEDGE_MIN_CHUNK_CHARS:-80}
@@ -63,11 +75,13 @@ services:
       BOCHA_API_KEY: ${BOCHA_API_KEY:-}
       BOCHA_MCP_URL: ${BOCHA_MCP_URL:-https://mcp.bocha.cn/mcp}
       BOCHA_MCP_TIMEOUT: ${BOCHA_MCP_TIMEOUT:-20}
-      # 通过宿主机端口映射访问既有 PostgreSQL 容器(assistant-postgres)
-      # Go DSN 格式: postgres://user:password@host:port/dbname
-      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@host.docker.internal:5432/assistant
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      # 注册邮箱验证码(走 Resend)。未配置 API Key 时注册不要求验证码;密钥只放 .env 不入仓库
+      EMAIL_RESEND_API_KEY: ${EMAIL_RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      EMAIL_HTTP_PROXY: ${EMAIL_HTTP_PROXY:-}
+      # 通过外部 IP 访问 PostgreSQL 容器
+      # Go DSN 格式: postgres://user:password@host:port/dbname?sslmode=disable
+      DATABASE_URL: postgres://postgres:postgres@47.99.42.180:5432/assistant?sslmode=disable
 
   frontend:
     build: ./frontend
