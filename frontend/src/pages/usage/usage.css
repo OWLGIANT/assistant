@@ -1,0 +1,269 @@
+/* 用量统计页：SPARK 主题样式 */
+
+.usage-page {
+  min-height: 100vh;
+  background: var(--spark-bg);
+}
+
+.usage-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  background: var(--spark-bg);
+  border-bottom: 1px solid var(--spark-panel-border);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  backdrop-filter: blur(8px);
+}
+
+.usage-header-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--spark-text-primary);
+}
+
+.usage-content {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.usage-controls {
+  margin-bottom: 24px;
+}
+
+.usage-stat-card {
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 8px;
+  background: var(--spark-bg);
+  transition: border-color 0.2s;
+}
+
+.usage-stat-card:hover {
+  border-color: var(--spark-panel-border-strong);
+}
+
+.usage-stat-card .ant-statistic-title {
+  font-size: 13px;
+  color: var(--spark-text-secondary);
+  margin-bottom: 8px;
+}
+
+.usage-chart-card,
+.usage-records-card {
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 8px;
+  background: var(--spark-bg);
+  margin-bottom: 24px;
+}
+
+.usage-chart-card .ant-card-head,
+.usage-records-card .ant-card-head {
+  border-bottom: 1px solid var(--spark-panel-border);
+}
+
+.usage-chart-card .ant-card-head-title,
+.usage-records-card .ant-card-head-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--spark-text-primary);
+}
+
+.usage-tooltip {
+  background: var(--spark-btn-primary);
+  color: #ffffff;
+  padding: 12px;
+  border-radius: 6px;
+  box-shadow: var(--spark-shadow-lg);
+  min-width: 160px;
+}
+
+.usage-tooltip-label {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.usage-tooltip-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+
+.usage-tooltip-key {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.usage-tooltip-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-tooltip-total {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--spark-gold-highlight);
+}
+
+.usage-token-number {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: var(--spark-text-primary);
+}
+
+/* 调用记录卡片列表 */
+.usage-records-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.usage-record-card {
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 8px;
+  padding: 16px;
+  background: var(--spark-panel-bg);
+  transition: all 0.2s;
+}
+
+.usage-record-card:hover {
+  border-color: var(--spark-panel-border-strong);
+  background: var(--spark-bg);
+}
+
+.usage-record-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.usage-record-model {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--spark-text-primary);
+}
+
+.usage-record-time {
+  font-size: 12px;
+  color: var(--spark-text-tertiary);
+}
+
+.usage-record-question {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--spark-text-primary);
+  margin-bottom: 12px;
+}
+
+.usage-record-meta {
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+}
+
+.usage-record-meta-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--spark-text-secondary);
+}
+
+.usage-record-meta-label {
+  color: var(--spark-text-tertiary);
+}
+
+.usage-record-meta-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.usage-record-tokens {
+  display: flex;
+  gap: 8px;
+}
+
+.usage-record-token-in {
+  color: var(--spark-btn-primary);
+}
+
+.usage-record-token-out {
+  color: var(--spark-gold);
+}
+
+/* Ant Design 样式覆盖 */
+.usage-page .ant-segmented {
+  background: var(--spark-panel-bg);
+  padding: 4px;
+  border-radius: 8px;
+}
+
+.usage-page .ant-segmented-item {
+  color: var(--spark-text-secondary);
+  border-radius: 6px;
+}
+
+.usage-page .ant-segmented-item-selected {
+  background: var(--spark-bg);
+  color: var(--spark-text-primary);
+  box-shadow: var(--spark-shadow-sm);
+}
+
+.usage-page .ant-progress-bg {
+  transition: width 0.3s ease;
+}
+
+.usage-page .ant-table {
+  font-size: 14px;
+}
+
+.usage-page .ant-table-thead > tr > th {
+  background: var(--spark-panel-bg);
+  color: var(--spark-text-secondary);
+  font-weight: 500;
+  border-bottom: 1px solid var(--spark-panel-border);
+}
+
+.usage-page .ant-table-tbody > tr > td {
+  border-bottom: 1px solid var(--spark-panel-border);
+}
+
+.usage-page .ant-table-tbody > tr:hover > td {
+  background: var(--spark-panel-bg);
+}
+
+.usage-page .ant-tag {
+  border-radius: 4px;
+  font-size: 12px;
+  padding: 2px 8px;
+}
+
+/* 响应式 */
+@media (max-width: 768px) {
+  .usage-content {
+    padding: 16px;
+  }
+
+  .usage-header {
+    padding: 12px 16px;
+  }
+
+  .usage-record-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .usage-record-meta {
+    flex-wrap: wrap;
+  }
+}

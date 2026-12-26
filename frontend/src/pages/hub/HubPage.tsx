@@ -17,11 +17,12 @@ interface HubCell {
 
 const GRID: HubCell[] = [
   { title: '对话', desc: '流式问答', icon: '💬', path: '/' },
-  { title: '记忆', desc: '长期记忆管理', icon: '🧠', path: null },
+  { title: '记忆', desc: '长期记忆管理', icon: '🧠', path: '/memory' },
   { title: '知识库', desc: '资料入库与检索测试', icon: '📖', path: '/knowledge' },
   { title: '工具与 MCP', desc: '细粒度启停与参数', icon: '🎛️', path: '/tools' },
+  { title: '模型端点', desc: '自带模型服务接入', icon: '🔌', path: '/models' },
   { title: '评估', desc: '评测运行记录', icon: '🎯', path: null },
-  { title: '指标', desc: '用量与成本', icon: '📊', path: null },
+  { title: '指标', desc: '用量与调用记录', icon: '📊', path: '/usage' },
   { title: '追踪', desc: '执行链路', icon: '📈', path: '/trace' },
   { title: '调度', desc: '定时任务', icon: '⏰', path: null },
 ]

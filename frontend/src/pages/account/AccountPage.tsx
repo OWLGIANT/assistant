@@ -2,11 +2,15 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ApiError } from '@/services/http'
-import { deleteUser, updateUser } from '@/services/auth'
+import {
+  deleteCurrentUser,
+  signOut,
+  updateCurrentUser,
+} from '@/services/auth'
 import { useAuthStore } from '@/store/authStore'
 
 export function AccountPage() {
-  const { user, setUser } = useAuthStore()
+  const { user, setUser, clear: clearSession } = useAuthStore()
   const navigate = useNavigate()
 
   const [newPassword, setNewPassword] = useState('')
@@ -28,7 +32,7 @@ export function AccountPage() {
     setError('')
     setLoading(true)
     try {
-      const updated = await updateUser(user!.id, {
+      const updated = await updateCurrentUser({
         password: newPassword || undefined,
         lang,
       })
@@ -46,8 +50,8 @@ export function AccountPage() {
     setError('')
     setLoading(true)
     try {
-      await deleteUser(user!.id)
-      setUser(null)
+      await deleteCurrentUser()
+      clearSession()
       navigate('/login', { replace: true })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : '网络异常，请稍后重试')
@@ -55,8 +59,8 @@ export function AccountPage() {
     }
   }
 
-  function handleLogout() {
-    setUser(null)
+  async function handleLogout() {
+    await signOut()
     navigate('/login', { replace: true })
   }
 

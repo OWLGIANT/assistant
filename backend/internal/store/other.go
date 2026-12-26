@@ -3,6 +3,7 @@ package store
 import (
 	"github.com/OWLGIANT/assistant/internal/models"
 	"gorm.io/gorm"
+	"time"
 )
 
 // TraceStoreMixin 问答轨迹读写。
@@ -178,5 +179,69 @@ func (s *Store) ListKnowledgeAuditLogs(limit int, knowledgeBaseIDs []int64) ([]m
 	}
 	var rows []models.KnowledgeAuditLog
 	err := q.Order("id DESC").Limit(limit).Find(&rows).Error
+	return rows, err
+}
+
+// GetUsageByRunID 按运行 ID 查询用量记录，不存在时返回 nil。
+func (s *Store) GetUsageByRunID(runID string) (*models.UsageRow, error) {
+	var row models.UsageRow
+	err := s.db.Where("run_id = ?", runID).First(&row).Error
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &row, nil
+}
+
+// UsageDayRow 按天聚合的用量行（本地时区由调用方决定，这里统一 UTC 日期）。
+type UsageDayRow struct {
+	Day       string `json:"day"`
+	TokensIn  int64  `json:"tokens_in"`
+	TokensOut int64  `json:"tokens_out"`
+	Runs      int64  `json:"runs"`
+}
+
+// SumUsageTokensSince 统计用户自指定时间起的 token 总量（入+出）。
+func (s *Store) SumUsageTokensSince(userID string, since time.Time) (int64, error) {
+	var total int64
+	err := s.db.Model(&models.UsageRow{}).
+		Where("user_id = ? AND created_at >= ?", userID, since).
+		Select("COALESCE(SUM(tokens_in + tokens_out), 0)").
+		Scan(&total).Error
+	return total, err
+}
+
+// ListUsageRecords 返回用户最近 N 次模型调用记录（按时间倒序）。
+func (s *Store) ListUsageRecords(userID string, limit int) ([]models.UsageRow, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	if limit > 200 {
+		limit = 200
+	}
+	var rows []models.UsageRow
+	err := s.db.Where("user_id = ?", userID).
+		Order("created_at DESC, id DESC").
+		Limit(limit).
+		Find(&rows).Error
+	return rows, err
+}
+
+// UsageDailySeries 返回用户最近 N 天（按 UTC 日期）的逐日用量。
+func (s *Store) UsageDailySeries(userID string, days int) ([]UsageDayRow, error) {
+	if days <= 0 {
+		days = 7
+	}
+	since := now().AddDate(0, 0, -(days - 1))
+	since = time.Date(since.Year(), since.Month(), since.Day(), 0, 0, 0, 0, time.UTC)
+	var rows []UsageDayRow
+	// PostgreSQL: DATE(created_at) 转为日期；SQLite: DATE(created_at) 同样有效
+	err := s.db.Model(&models.UsageRow{}).
+		Where("user_id = ? AND created_at >= ?", userID, since).
+		Select("DATE(created_at) AS day, SUM(tokens_in) AS tokens_in, SUM(tokens_out) AS tokens_out, COUNT(*) AS runs").
+		Group("day").Order("day ASC").
+		Scan(&rows).Error
 	return rows, err
 }

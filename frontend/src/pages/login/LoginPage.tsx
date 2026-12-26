@@ -1,43 +1,124 @@
 /** 登录/注册页:SPARK 风格分栏布局——左侧品牌区(光晕+口号+数据),右侧表单;移动端纵向堆叠 */
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { ApiError } from '@/services/http'
-import { login, register } from '@/services/auth'
+import { getUserConfig, login, register, sendEmailCode } from '@/services/auth'
 import { useAuthStore } from '@/store/authStore'
 
 type Mode = 'login' | 'register'
+
+/** 429 响应体里带的距下次可发送秒数 */
+function retryAfterOf(err: unknown): number {
+  if (err instanceof ApiError) {
+    const details = err.details as { retry_after?: number } | undefined
+    return details?.retry_after ?? 60
+  }
+  return 60
+}
 
 export function LoginPage() {
   const [mode, setMode] = useState<Mode>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
+  const [code, setCode] = useState('')
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(false)
-  const setUser = useAuthStore((s) => s.setUser)
+  const [sending, setSending] = useState(false)
+  const [countdown, setCountdown] = useState(0)
+  const [needEmailCode, setNeedEmailCode] = useState(false)
+  const setSession = useAuthStore((s) => s.setSession)
+  const user = useAuthStore((s) => s.user)
+  const token = useAuthStore((s) => s.token)
   const navigate = useNavigate()
+
+  // 已登录的用户直接进入助手，不再显示登录表单
+  if (user && token) return <Navigate to="/" replace />
+
+  // 注册是否需要邮箱验证码由后端配置决定，未配置邮件服务时保持旧的直接注册流程
+  useEffect(() => {
+    getUserConfig()
+      .then((cfg) => setNeedEmailCode(cfg.email_verification_enabled))
+      .catch(() => setNeedEmailCode(false))
+  }, [])
+
+  // 发送按钮倒计时
+  useEffect(() => {
+    if (countdown <= 0) return
+    const timer = setInterval(() => setCountdown((n) => Math.max(0, n - 1)), 1000)
+    return () => clearInterval(timer)
+  }, [countdown])
+
+  async function handleSendCode() {
+    setError('')
+    setNotice('')
+    if (!email) {
+      setError('请先输入邮箱')
+      return
+    }
+    setSending(true)
+    try {
+      const result = await sendEmailCode(email)
+      setNotice(result.message)
+      setCountdown(result.retry_after || 60)
+    } catch (err) {
+      setCountdown(retryAfterOf(err))
+      setError(err instanceof ApiError ? err.message : '网络异常，请稍后重试')
+    } finally {
+      setSending(false)
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError('')
+    setNotice('')
 
     if (mode === 'register' && password !== confirm) {
       setError('两次输入的密码不一致')
+      return
+    }
+    if (mode === 'register' && needEmailCode && !code) {
+      setError('请输入邮箱验证码')
       return
     }
 
     setLoading(true)
     try {
       if (mode === 'register') {
-        const user = await register({ email, password, lang: 'zh' })
-        setUser(user)
-      } else {
-        const { user } = await login({ email, password })
-        setUser(user)
+        await register({
+          email,
+          password,
+          lang: 'zh',
+          ...(needEmailCode ? { code } : {}),
+        })
       }
+      // 注册与登录都走登录接口：只有登录才会签发令牌
+      const { user: loggedIn, token: issued } = await login({ email, password })
+      setSession(loggedIn, issued)
       navigate('/')
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : '网络异常，请稍后重试')
+      // 增强错误提示
+      let errorMsg = '网络异常，请稍后重试'
+      if (err instanceof ApiError) {
+        if (err.status === 401) {
+          errorMsg = mode === 'login'
+            ? '邮箱或密码错误，请检查后重试'
+            : '账户已存在或密码错误'
+        } else if (err.status === 422) {
+          errorMsg = err.message || '请检查输入信息是否正确'
+        } else if (err.status === 429) {
+          errorMsg = '操作过于频繁，请稍后再试'
+        } else if (err.status === 500) {
+          errorMsg = '服务器错误，请稍后重试'
+        } else if (err.status === 0) {
+          errorMsg = '网络连接失败，请检查网络设置'
+        } else {
+          errorMsg = err.message
+        }
+      }
+      setError(errorMsg)
     } finally {
       setLoading(false)
     }
@@ -46,7 +127,9 @@ export function LoginPage() {
   function switchMode(next: Mode) {
     setMode(next)
     setError('')
+    setNotice('')
     setConfirm('')
+    setCode('')
   }
 
   return (
@@ -141,9 +224,45 @@ export function LoginPage() {
             </div>
           )}
 
+          {mode === 'register' && needEmailCode && (
+            <div className="lg-field">
+              <label className="lg-label">邮箱验证码</label>
+              <div className="lg-code-row">
+                <input
+                  className="lg-input"
+                  type="text"
+                  inputMode="numeric"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                  placeholder="6 位数字"
+                  required
+                  maxLength={6}
+                  autoComplete="one-time-code"
+                />
+                <button
+                  type="button"
+                  className="lg-code-btn"
+                  onClick={handleSendCode}
+                  disabled={sending || countdown > 0}
+                >
+                  {sending
+                    ? '发送中…'
+                    : countdown > 0
+                      ? `${countdown}s`
+                      : '发送验证码'}
+                </button>
+              </div>
+            </div>
+          )}
+
           {error && (
             <div className="lg-error">
               <span className="lg-error-text">! {error}</span>
+            </div>
+          )}
+          {!error && notice && (
+            <div className="lg-notice">
+              <span className="lg-notice-text">✓ {notice}</span>
             </div>
           )}
 

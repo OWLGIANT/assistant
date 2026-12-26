@@ -23,13 +23,12 @@ func NewTraceHandler(st *store.Store) *TraceHandler {
 // @Description 获取用户的运行轨迹列表，支持按会话ID筛选
 // @Tags 轨迹
 // @Produce json
-// @Param user_id query string false "用户ID"
 // @Param session_id query string false "会话ID"
 // @Success 200 {object} map[string]interface{} "items: 轨迹列表, total: 总数"
 // @Failure 500 {object} map[string]string "服务器错误"
 // @Router /api/v1/traces [get]
 func (h *TraceHandler) ListTraces(c *gin.Context) {
-	userID := c.Query("user_id")
+	userID := CurrentUserID(c)
 	var sessionID *string
 	if v := c.Query("session_id"); v != "" {
 		sessionID = &v
@@ -67,7 +66,8 @@ func (h *TraceHandler) ListTraces(c *gin.Context) {
 // @Router /api/v1/traces/{run_id} [get]
 func (h *TraceHandler) GetTrace(c *gin.Context) {
 	row, err := h.store.GetAgentTrace(c.Param("run_id"))
-	if err != nil {
+	if err != nil || row.UserID != CurrentUserID(c) {
+		// 不是本人创建的轨迹一律按「不存在」处理，不泄露其是否存在。
 		c.JSON(http.StatusNotFound, gin.H{"detail": "轨迹不存在"})
 		return
 	}
@@ -89,7 +89,7 @@ func (h *TraceHandler) GetTrace(c *gin.Context) {
 		"question": row.Question, "answer": row.Answer, "status": row.Status,
 		"steps": steps, "tools": tools,
 		"steps_count": row.StepsCount,
-		"tokens_in": row.TokensIn, "tokens_out": row.TokensOut,
+		"tokens_in":   row.TokensIn, "tokens_out": row.TokensOut,
 		"duration_ms": row.DurationMs, "knowledge_citations": citations,
 		"created_at": row.CreatedAt,
 	})

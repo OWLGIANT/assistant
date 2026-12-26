@@ -1,14 +1,13 @@
 package handlers
 
 import (
-	"encoding/json"
-	"io"
 	"net/http"
 
 	"github.com/OWLGIANT/assistant/internal/config"
 	"github.com/OWLGIANT/assistant/internal/services"
 	"github.com/OWLGIANT/assistant/internal/services/question"
 	"github.com/OWLGIANT/assistant/internal/store"
+	"github.com/OWLGIANT/assistant/pkg/runner"
 	"github.com/gin-gonic/gin"
 )
 
@@ -30,7 +29,6 @@ func NewChatHandler(st *store.Store, cfg *config.Settings) *ChatHandler {
 type ChatRunRequest struct {
 	Message          string  `json:"message"`            // 用户消息内容
 	SessionID        string  `json:"session_id"`         // 会话ID（可选，新会话留空）
-	UserID           string  `json:"user_id"`            // 用户ID
 	AgentID          string  `json:"agent_id"`           // Agent ID（默认：llm）
 	KnowledgeBaseIDs []int64 `json:"knowledge_base_ids"` // 知识库ID列表
 	Stream           bool    `json:"stream"`             // 是否流式输出
@@ -67,24 +65,18 @@ func (h *ChatHandler) Run(c *gin.Context) {
 	}
 
 	// 流式：先校验会话归属，HTTP 错误在读取流之前返回。
+	serviceReq := toServiceReq(req, CurrentUserID(c))
 	if req.Stream {
-		ch, err := h.svc.StreamChat(c.Request.Context(), toServiceReq(req))
+		ch, err := h.svc.StreamChat(c.Request.Context(), serviceReq)
 		if err != nil {
 			c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 			return
 		}
-		c.Header("Content-Type", "text/event-stream")
-		c.Header("Cache-Control", "no-cache")
-		c.Header("X-Accel-Buffering", "no")
-		c.Status(http.StatusOK)
-		for event := range ch {
-			_, _ = c.Writer.WriteString(event.Marshal())
-			c.Writer.Flush()
-		}
+		streamSSE(c, ch)
 		return
 	}
 
-	out, err := h.svc.ChatOnce(c.Request.Context(), toServiceReq(req))
+	out, err := h.svc.ChatOnce(c.Request.Context(), serviceReq)
 	if err != nil {
 		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 		return
@@ -128,7 +120,7 @@ func (h *ChatHandler) AnswerQuestion(c *gin.Context) {
 		CustomText:     req.CustomText,
 		Skipped:        req.Skipped,
 	}
-	rc, err := h.svc.PrepareAnswer(questionID, answer)
+	rc, err := h.svc.PrepareAnswer(questionID, answer, CurrentUserID(c))
 	if err != nil {
 		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 		return
@@ -138,6 +130,11 @@ func (h *ChatHandler) AnswerQuestion(c *gin.Context) {
 		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 		return
 	}
+	streamSSE(c, ch)
+}
+
+// streamSSE 把事件通道按 SSE 逐帧写回客户端。
+func streamSSE(c *gin.Context, ch <-chan runner.StreamEvent) {
 	c.Header("Content-Type", "text/event-stream")
 	c.Header("Cache-Control", "no-cache")
 	c.Header("X-Accel-Buffering", "no")
@@ -153,7 +150,6 @@ func (h *ChatHandler) AnswerQuestion(c *gin.Context) {
 // @Description 获取指定用户的所有聊天会话
 // @Tags 聊天
 // @Produce json
-// @Param user_id query string false "用户ID"
 // @Success 200 {object} map[string]interface{} "items: 会话列表"
 // @Failure 500 {object} map[string]string "服务器错误"
 // @Failure 503 {object} map[string]string "LLM未配置"
@@ -163,7 +159,7 @@ func (h *ChatHandler) ListSessions(c *gin.Context) {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"detail": "LLM 未配置"})
 		return
 	}
-	items, err := h.svc.ListSessions(c.Query("user_id"))
+	items, err := h.svc.ListSessions(CurrentUserID(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"detail": err.Error()})
 		return
@@ -177,7 +173,6 @@ func (h *ChatHandler) ListSessions(c *gin.Context) {
 // @Tags 聊天
 // @Produce json
 // @Param session_id path string true "会话ID"
-// @Param user_id query string false "用户ID"
 // @Success 200 {object} map[string]interface{} "session_id: 会话ID, items: 消息列表"
 // @Failure 404 {object} map[string]string "会话不存在"
 // @Failure 503 {object} map[string]string "LLM未配置"
@@ -187,7 +182,7 @@ func (h *ChatHandler) ListMessages(c *gin.Context) {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"detail": "LLM 未配置"})
 		return
 	}
-	items, err := h.svc.ListMessages(c.Param("session_id"), c.Query("user_id"))
+	items, err := h.svc.ListMessages(c.Param("session_id"), CurrentUserID(c))
 	if err != nil {
 		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 		return
@@ -198,16 +193,14 @@ func (h *ChatHandler) ListMessages(c *gin.Context) {
 // DeleteSessionsRequest 批量删除会话请求
 type DeleteSessionsRequest struct {
 	SessionIDs []string `json:"session_ids" binding:"required"` // 会话ID列表
-	UserID     string   `json:"user_id"`                        // 用户ID
 }
 
 // DeleteSession 删除单个会话
 // @Summary 删除单个会话
-// @Description 删除指定会话及其所有消息，需校验用户归属
+// @Description 删除指定会话及其所有消息，只能删除当前登录用户自己的会话
 // @Tags 聊天
 // @Produce json
 // @Param session_id path string true "会话ID"
-// @Param user_id query string true "用户ID"
 // @Success 200 {object} map[string]bool "success: true"
 // @Failure 404 {object} map[string]string "会话不存在"
 // @Failure 503 {object} map[string]string "LLM未配置"
@@ -217,15 +210,7 @@ func (h *ChatHandler) DeleteSession(c *gin.Context) {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"detail": "LLM 未配置"})
 		return
 	}
-	sessionID := c.Param("session_id")
-	userID := c.Query("user_id")
-
-	if userID == "" {
-		c.JSON(http.StatusNotFound, gin.H{"detail": "会话不存在"})
-		return
-	}
-
-	success, err := h.svc.DeleteSession(sessionID, userID)
+	success, err := h.svc.DeleteSession(c.Param("session_id"), CurrentUserID(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"detail": err.Error()})
 		return
@@ -259,7 +244,7 @@ func (h *ChatHandler) DeleteSessionsBatch(c *gin.Context) {
 		return
 	}
 
-	deletedCount, err := h.svc.DeleteSessionsBatch(req.SessionIDs, req.UserID)
+	deletedCount, err := h.svc.DeleteSessionsBatch(req.SessionIDs, CurrentUserID(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"detail": err.Error()})
 		return
@@ -267,12 +252,10 @@ func (h *ChatHandler) DeleteSessionsBatch(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"deleted_count": deletedCount})
 }
 
-func toServiceReq(req ChatRunRequest) services.ChatRequest {
+// toServiceReq 把接口请求转换为服务层请求，用户 ID 一律取自登录令牌。
+func toServiceReq(req ChatRunRequest, userID string) services.ChatRequest {
 	return services.ChatRequest{
-		Message: req.Message, SessionID: req.SessionID, UserID: req.UserID,
+		Message: req.Message, SessionID: req.SessionID, UserID: userID,
 		AgentID: req.AgentID, KnowledgeBaseIDs: req.KnowledgeBaseIDs, Stream: req.Stream,
 	}
 }
-
-var _ = io.EOF
-var _ = json.Marshal

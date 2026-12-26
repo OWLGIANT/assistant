@@ -1,7 +1,7 @@
 /** 聊天接口:新对话与问题作答,统一解析 SSE 事件流。 */
 
 import { env } from '@/config/env'
-import { request } from '@/services/http'
+import { authHeaders, handleUnauthorized, request } from '@/services/http'
 import type {
   ChatHistoryMessage,
   ChatRunOutput,
@@ -86,9 +86,14 @@ async function postSse(
 ): Promise<void> {
   const response = await fetch(`${env.apiBaseUrl.replace(/\/$/, '')}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+      ...authHeaders(),
+    },
     body: JSON.stringify(body),
   })
+  handleUnauthorized(response.status)
   if (!response.ok || !response.body) {
     let detail = `HTTP ${response.status}`
     try {
@@ -142,6 +147,7 @@ export async function streamChat(
   handlers: StreamHandlers,
   userId = '',
   knowledgeBaseIds?: number[],
+  providerKeyId?: number,
 ): Promise<void> {
   await postSse(
     '/v1/chat/run',
@@ -150,6 +156,7 @@ export async function streamChat(
       session_id: sessionId,
       user_id: userId,
       knowledge_base_ids: knowledgeBaseIds,
+      provider_key_id: providerKeyId,
       stream: true,
     },
     handlers,
@@ -175,6 +182,7 @@ export async function runChat(
   sessionId = '',
   userId = '',
   knowledgeBaseIds?: number[],
+  providerKeyId?: number,
 ): Promise<ChatRunOutput> {
   return request<ChatRunOutput>('/v1/chat/run', {
     method: 'POST',
@@ -183,6 +191,7 @@ export async function runChat(
       session_id: sessionId,
       user_id: userId,
       knowledge_base_ids: knowledgeBaseIds,
+      provider_key_id: providerKeyId,
       stream: false,
     },
   })

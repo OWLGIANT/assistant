@@ -19,6 +19,15 @@ type Settings struct {
 	APIV1Prefix string
 	Port        string
 	DatabaseURL string
+	// 登录会话有效期（小时），过期后需重新登录
+	SessionTTLHours int
+
+	// 邮件发送（注册邮箱验证码，走 Resend）。
+	// 密钥与代理不写入配置文件，部署侧用环境变量注入；
+	// 未配置 API Key 时注册流程不要求验证码（向后兼容）。
+	EmailResendAPIKey string
+	EmailFrom         string
+	EmailHTTPProxy    string
 
 	// 大模型配置
 	LLMProvider           string
@@ -40,6 +49,12 @@ type Settings struct {
 	MemoryRecallMinSimilarity float64
 	MemoryDedupeSimilarity    float64
 
+	// 用量与配额
+	UsageDailyTokenLimit int // 每用户每日 token 上限，0 表示不限
+
+	// 安全
+	AppSecret string // 主密钥：BYOK API Key 加密等用途，生产环境必须设置
+
 	// 知识库 RAG 配置
 	KnowledgeEnabled            bool
 	KnowledgeTopK               int
@@ -60,11 +75,27 @@ type Settings struct {
 	RerankModel                 string
 	RerankTimeout               float64
 	KnowledgeMinSimilarity      float64
-	KnowledgeChunkSize          int
-	KnowledgeChunkOverlap       int
-	KnowledgeMinChunkChars      int
-	KnowledgeMaxUploadMB        int
-	KnowledgeLegacyOwnerUserID  string
+
+	// 分层召回、精排与最终上下文选择。
+	KnowledgeVectorRecallMinSim       float64
+	KnowledgeVectorRecallThresholdOn  bool
+	KnowledgeRerankMinScore           float64
+	KnowledgeFinalTokenBudget         int
+	KnowledgePerDocumentChunkCap      int
+	KnowledgeAdaptiveRetrievalEnabled bool
+	// 父子检索：小块负责召回，命中后按文档大小扩展为整篇、章节或前后窗口再交给模型。
+	KnowledgeParentChildEnabled    bool
+	KnowledgeParentFullDocChars    int
+	KnowledgeParentSectionChars    int
+	KnowledgeParentWindowNeighbors int
+	KnowledgeParentMergeRatio      float64
+	KnowledgeContextTokenBudget    int
+
+	KnowledgeChunkSize         int
+	KnowledgeChunkOverlap      int
+	KnowledgeMinChunkChars     int
+	KnowledgeMaxUploadMB       int
+	KnowledgeLegacyOwnerUserID string
 
 	// CORS 配置
 	CORSOrigins []string
@@ -84,12 +115,18 @@ func LoadSettings() *Settings {
 
 	settings = &Settings{
 		// 应用配置
-		AppName:     getEnv("APP_NAME", "Assistant API"),
-		AppEnv:      getEnv("APP_ENV", "development"),
-		Debug:       getEnvBool("DEBUG", false),
-		APIV1Prefix: getEnv("API_V1_PREFIX", "/api/v1"),
-		Port:        getEnv("PORT", "8000"),
-		DatabaseURL: getEnv("DATABASE_URL", "sqlite://./assistant.db"),
+		AppName:         getEnv("APP_NAME", "Assistant API"),
+		AppEnv:          getEnv("APP_ENV", "development"),
+		Debug:           getEnvBool("DEBUG", false),
+		APIV1Prefix:     getEnv("API_V1_PREFIX", "/api/v1"),
+		Port:            getEnv("PORT", "8000"),
+		DatabaseURL:     getEnv("DATABASE_URL", "sqlite://./assistant.db"),
+		SessionTTLHours: getEnvInt("SESSION_TTL_HOURS", 168),
+
+		// 邮件发送配置
+		EmailResendAPIKey: getEnv("EMAIL_RESEND_API_KEY", ""),
+		EmailFrom:         getEnv("EMAIL_FROM", ""),
+		EmailHTTPProxy:    getEnv("EMAIL_HTTP_PROXY", ""),
 
 		// 大模型配置
 		LLMProvider:           getEnv("LLM_PROVIDER", "openai_compatible"),
@@ -112,8 +149,10 @@ func LoadSettings() *Settings {
 		MemoryDedupeSimilarity:    getEnvFloat("MEMORY_DEDUPE_SIMILARITY", 0.92),
 
 		// 知识库 RAG 配置
+		UsageDailyTokenLimit:        getEnvInt("USAGE_DAILY_TOKEN_LIMIT", 0),
+		AppSecret:                   getEnv("APP_SECRET", ""),
 		KnowledgeEnabled:            getEnvBool("KNOWLEDGE_ENABLED", true),
-		KnowledgeTopK:               getEnvInt("KNOWLEDGE_TOP_K", 5),
+		KnowledgeTopK:               getEnvInt("KNOWLEDGE_TOP_K", 8),
 		KnowledgeCandidateK:         getEnvInt("KNOWLEDGE_CANDIDATE_K", 30),
 		KnowledgeHybridEnabled:      getEnvBool("KNOWLEDGE_HYBRID_ENABLED", true),
 		KnowledgeKeywordCandidateK:  getEnvInt("KNOWLEDGE_KEYWORD_CANDIDATE_K", 30),
@@ -131,11 +170,25 @@ func LoadSettings() *Settings {
 		RerankModel:                 getEnv("RERANK_MODEL", "BAAI/bge-reranker-v2-m3"),
 		RerankTimeout:               getEnvFloat("RERANK_TIMEOUT", 20.0),
 		KnowledgeMinSimilarity:      getEnvFloat("KNOWLEDGE_MIN_SIMILARITY", 0.60),
-		KnowledgeChunkSize:          getEnvInt("KNOWLEDGE_CHUNK_SIZE", 700),
-		KnowledgeChunkOverlap:       getEnvInt("KNOWLEDGE_CHUNK_OVERLAP", 100),
-		KnowledgeMinChunkChars:      getEnvInt("KNOWLEDGE_MIN_CHUNK_CHARS", 80),
-		KnowledgeMaxUploadMB:        getEnvInt("KNOWLEDGE_MAX_UPLOAD_MB", 20),
-		KnowledgeLegacyOwnerUserID:  getEnv("KNOWLEDGE_LEGACY_OWNER_USER_ID", ""),
+
+		KnowledgeVectorRecallMinSim:       getEnvFloat("KNOWLEDGE_VECTOR_RECALL_MIN_SIMILARITY", 0.20),
+		KnowledgeVectorRecallThresholdOn:  getEnvBool("KNOWLEDGE_VECTOR_RECALL_THRESHOLD_ENABLED", false),
+		KnowledgeRerankMinScore:           getEnvFloat("KNOWLEDGE_RERANK_MIN_SCORE", 0.0),
+		KnowledgeFinalTokenBudget:         getEnvInt("KNOWLEDGE_FINAL_TOKEN_BUDGET", 6000),
+		KnowledgePerDocumentChunkCap:      getEnvInt("KNOWLEDGE_PER_DOCUMENT_CHUNK_CAP", 3),
+		KnowledgeAdaptiveRetrievalEnabled: getEnvBool("KNOWLEDGE_ADAPTIVE_RETRIEVAL_ENABLED", true),
+		KnowledgeParentChildEnabled:       getEnvBool("KNOWLEDGE_PARENT_CHILD_ENABLED", true),
+		KnowledgeParentFullDocChars:       getEnvInt("KNOWLEDGE_PARENT_FULL_DOC_CHARS", 6000),
+		KnowledgeParentSectionChars:       getEnvInt("KNOWLEDGE_PARENT_SECTION_CHARS", 3000),
+		KnowledgeParentWindowNeighbors:    getEnvInt("KNOWLEDGE_PARENT_WINDOW_NEIGHBORS", 1),
+		KnowledgeParentMergeRatio:         getEnvFloat("KNOWLEDGE_PARENT_MERGE_RATIO", 0.5),
+		KnowledgeContextTokenBudget:       getEnvInt("KNOWLEDGE_CONTEXT_TOKEN_BUDGET", 12000),
+
+		KnowledgeChunkSize:         getEnvInt("KNOWLEDGE_CHUNK_SIZE", 700),
+		KnowledgeChunkOverlap:      getEnvInt("KNOWLEDGE_CHUNK_OVERLAP", 100),
+		KnowledgeMinChunkChars:     getEnvInt("KNOWLEDGE_MIN_CHUNK_CHARS", 80),
+		KnowledgeMaxUploadMB:       getEnvInt("KNOWLEDGE_MAX_UPLOAD_MB", 20),
+		KnowledgeLegacyOwnerUserID: getEnv("KNOWLEDGE_LEGACY_OWNER_USER_ID", ""),
 
 		// CORS 配置
 		CORSOrigins: parseCORSOrigins(getEnv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")),

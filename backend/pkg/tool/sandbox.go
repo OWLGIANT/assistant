@@ -131,6 +131,9 @@ func remember(result SandboxRunStatus) {
 	if len(runHistory) > historyLimit {
 		runHistory = runHistory[:historyLimit]
 	}
+
+	// 更新对比统计（如果 compare.go 已加载）
+	updateDockerStats(result)
 }
 
 // parseRunArguments 从工具参数构造并校验入参。

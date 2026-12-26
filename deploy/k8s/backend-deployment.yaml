@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: assistant-backend
+  namespace: assistant
+  labels:
+    app: assistant-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: assistant-backend
+  template:
+    metadata:
+      labels:
+        app: assistant-backend
+    spec:
+      # 强制调度到主节点（避免跨节点网络问题）
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: "true"
+      tolerations:
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
+
+      containers:
+      - name: backend
+        image: assistant-backend:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8000
+          name: http
+
+        envFrom:
+        - configMapRef:
+            name: assistant-config
+        - secretRef:
+            name: assistant-secret
+
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3

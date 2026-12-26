@@ -161,7 +161,7 @@ describe('AssistantPage history', () => {
 
     const input = screen.getByPlaceholderText('输入消息，Enter 发送')
     await user.type(input, '继续提问')
-    await user.click(screen.getByRole('button', { name: '发送 ↑' }))
+    await user.click(screen.getByRole('button', { name: '发送' }))
 
     await waitFor(() => expect(streamChat).toHaveBeenCalledOnce())
     expect(vi.mocked(streamChat).mock.calls[0][1]).toBe('sess_history')

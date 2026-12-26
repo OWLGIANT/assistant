@@ -5,23 +5,19 @@ package services
 import (
 	"context"
 	"crypto/rand"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/OWLGIANT/assistant/internal/config"
 	"github.com/OWLGIANT/assistant/internal/models"
-	"github.com/OWLGIANT/assistant/internal/services/question"
 	"github.com/OWLGIANT/assistant/internal/store"
 	"github.com/OWLGIANT/assistant/pkg/knowledge/retrieve"
 	"github.com/OWLGIANT/assistant/pkg/llm"
 	"github.com/OWLGIANT/assistant/pkg/rag"
-	"github.com/OWLGIANT/assistant/pkg/runner"
 	"github.com/OWLGIANT/assistant/pkg/tool"
 	"github.com/pgvector/pgvector-go"
 	"gorm.io/datatypes"
-	"gorm.io/gorm"
 )
 
 // ChatService 聊天服务；未配置 LLM 时构造报错（不允许回显降级）。
@@ -49,24 +45,26 @@ func NewChatService(st *store.Store, cfg *config.Settings) (*ChatService, error)
 
 // ChatRequest 聊天请求（对齐 Python ChatRunRequest）。
 type ChatRequest struct {
-	Message          string   `json:"message"`
-	SessionID        string   `json:"session_id"`
-	UserID           string   `json:"user_id"`
-	AgentID          string   `json:"agent_id"`
-	KnowledgeBaseIDs []int64  `json:"knowledge_base_ids"`
-	Stream           bool     `json:"stream"`
+	Message          string  `json:"message"`
+	SessionID        string  `json:"session_id"`
+	UserID           string  `json:"user_id"`
+	AgentID          string  `json:"agent_id"`
+	KnowledgeBaseIDs []int64 `json:"knowledge_base_ids"`
+	Stream           bool    `json:"stream"`
+	ProviderKeyID    int64   `json:"provider_key_id"` // BYOK：用户自带模型端点，0 表示用系统默认
 }
 
 // preparedRun 本轮前置分析产物。
 type preparedRun struct {
-	modelMessage      string
-	currentMessageID  int64
-	historyRows       []models.ChatMessage
-	knowledgeBaseIDs  []int64
+	llmClient          llm.Client // BYOK 指定端点时的模型客户端；nil 表示用系统默认
+	modelMessage       string
+	currentMessageID   int64
+	historyRows        []models.ChatMessage
+	knowledgeBaseIDs   []int64
 	knowledgeCitations []map[string]interface{}
-	toolPolicy        *tool.Policy
-	safetyResponse    string
-	safetyReason      string
+	toolPolicy         *tool.Policy
+	safetyResponse     string
+	safetyReason       string
 }
 
 func newRunIDs(sessionID string) (string, string) {
@@ -109,14 +107,46 @@ func (s *ChatService) validateSessionAccess(sessionID, userID string) error {
 
 // PreflightChatAccess 供流式路由在建立 SSE 前校验续写会话归属。
 func (s *ChatService) PreflightChatAccess(req ChatRequest) error {
-	return s.validateSessionAccess(req.SessionID, req.UserID)
+	if err := s.validateSessionAccess(req.SessionID, req.UserID); err != nil {
+		return err
+	}
+	return s.checkUsageQuota(ActorUserID(req.UserID))
+}
+
+// checkUsageQuota 校验用户当日 token 用量是否超出配额；未配置限额或查询失败时放行。
+func (s *ChatService) checkUsageQuota(userID string) error {
+	limit := s.cfg.UsageDailyTokenLimit
+	if limit <= 0 {
+		return nil
+	}
+	todayStart := time.Now().UTC().Truncate(24 * time.Hour)
+	used, err := s.store.SumUsageTokensSince(userID, todayStart)
+	if err != nil {
+		// 查询失败不应阻断对话，记录后放行。
+		return nil
+	}
+	if used >= int64(limit) {
+		return errQuota(fmt.Sprintf("今日 token 用量已达上限 %d，请明天再试或调整 USAGE_DAILY_TOKEN_LIMIT", limit))
+	}
+	return nil
 }
 
 // prepareRun 准备会话和绑定；医疗安全命中时跳过会话分析与主模型调用。
 func (s *ChatService) prepareRun(ctx context.Context, req *ChatRequest, runID, sessionID string) (*preparedRun, error) {
-	req.UserID = actorUserID(req.UserID)
+	req.UserID = ActorUserID(req.UserID)
+	var providerClient llm.Client
+	if req.ProviderKeyID != 0 {
+		client, err := s.clientForProviderKey(req.ProviderKeyID, req.UserID)
+		if err != nil {
+			return nil, err
+		}
+		providerClient = client
+	}
 	// 显式续写必须匹配非空用户身份；新会话（原始 session_id 为空）沿用匿名创建流程。
 	if err := s.validateSessionAccess(req.SessionID, req.UserID); err != nil {
+		return nil, err
+	}
+	if err := s.checkUsageQuota(req.UserID); err != nil {
 		return nil, err
 	}
 	isFirstMessage := !s.store.HasUserMessages(sessionID)
@@ -138,7 +168,7 @@ func (s *ChatService) prepareRun(ctx context.Context, req *ChatRequest, runID, s
 	// 解析知识库绑定。
 	var kbIDs []int64
 	if req.KnowledgeBaseIDs != nil {
-		valid, err := s.validateBindingIDs(req.UserID, req.KnowledgeBaseIDs)
+		valid, err := validateKnowledgeBindingIDs(s.store, ActorUserID(req.UserID), req.KnowledgeBaseIDs)
 		if err != nil {
 			return nil, err
 		}
@@ -161,6 +191,7 @@ func (s *ChatService) prepareRun(ctx context.Context, req *ChatRequest, runID, s
 	}
 
 	prepared := &preparedRun{
+		llmClient:        providerClient,
 		modelMessage:     req.Message,
 		currentMessageID: messageRow.ID,
 		historyRows:      historyRows,
@@ -452,29 +483,6 @@ func managedMemories(memories []*store.StoredUserMemory) []ManagedMemory {
 func boolLen(rows []models.ChatMessage) int { return len(rows) }
 
 // validateBindingIds 校验绑定 ID 都属于当前用户可见库。
-func (s *ChatService) validateBindingIDs(userID string, ids []int64) ([]int64, error) {
-	bases, err := s.store.ListVisibleKnowledgeBases(userID)
-	if err != nil {
-		return nil, err
-	}
-	visible := make(map[int64]struct{}, len(bases))
-	for _, b := range bases {
-		visible[b.ID] = struct{}{}
-	}
-	out := make([]int64, 0, len(ids))
-	seen := make(map[int64]struct{})
-	for _, id := range ids {
-		if _, ok := visible[id]; !ok {
-			return nil, errUnprocessable(fmt.Sprintf("知识库不可用: %d", id))
-		}
-		if _, dup := seen[id]; !dup {
-			seen[id] = struct{}{}
-			out = append(out, id)
-		}
-	}
-	return out, nil
-}
-
 // loadPolicy 加载用户工具策略；读取失败时安全停用全部工具。
 func (s *ChatService) loadPolicy(userID string) *tool.Policy {
 	policy := tool.NewPolicy()
@@ -490,13 +498,6 @@ func (s *ChatService) loadPolicy(userID string) *tool.Policy {
 		overrides[[2]string{row.Scope, row.Target}] = row.Enabled
 	}
 	return &tool.Policy{Overrides: overrides, LoadSucceeded: true}
-}
-
-func actorUserID(userID string) string {
-	if userID == "" {
-		return "local"
-	}
-	return userID
 }
 
 // initialMessages 组装记忆、知识库、系统提示词和本轮用户消息。
@@ -534,7 +535,7 @@ func (s *ChatService) initialMessages(ctx context.Context, sessionID string, pre
 			"domain_type": chunk.DomainType, "game_version": chunk.GameVersion,
 			"game_platform": chunk.GamePlatform, "published_at": chunk.PublishedAt,
 			"medical_source": chunk.MedicalSource, "medical_reviewer": chunk.MedicalReviewer,
-			"medical_reviewed_at": chunk.MedicalReviewedAt,
+			"medical_reviewed_at": chunk.MedicalReviewedAt, "context_mode": chunk.ContextMode,
 		})
 	}
 	if len(prepared.knowledgeBaseIDs) > 0 && len(retrieval.BoundDomains) == 0 {
@@ -597,390 +598,21 @@ func toLLMHistory(rows []models.ChatMessage, currentMessageID int64, normalizati
 	return history
 }
 
-// ---------- 流式与非流式入口 ----------
-
-// finishSafetyResponse 持久化确定性安全回复；不调用模型、工具或知识库检索。
-func (s *ChatService) finishSafetyResponse(rc *runner.RunContext, prepared *preparedRun) {
-	rc.FinalText = prepared.safetyResponse
-	rc.Status = "completed"
-	rc.Steps = append(rc.Steps, map[string]interface{}{
-		"type": "medical_safety_block", "reason": prepared.safetyReason,
-		"model_called": false, "retrieval_called": false,
-	})
-	_, _ = s.store.AddChatMessage(rc.SessionID, "assistant", prepared.safetyResponse, datatypes.JSON("[]"), 0, 0, datatypes.JSON("[]"))
-	s.runnerRef().PersistRun(rc, false)
-}
-
-func (s *ChatService) runnerRef() *runner.Runner {
-	return runner.NewRunner(s.llmClient, s.store, s.cfg)
-}
-
-func (s *ChatService) newRunContext(req *ChatRequest, runID, sessionID string, messages []llm.Message, stream bool, citations []map[string]interface{}, policy *tool.Policy) *runner.RunContext {
-	if citations == nil {
-		citations = []map[string]interface{}{}
+// clientForProviderKey 解密用户自带模型端点并构造 OpenAI 兼容客户端；仅 OpenAI 兼容协议纳入 BYOK。
+func (s *ChatService) clientForProviderKey(keyID int64, userID string) (llm.Client, error) {
+	row, err := s.store.GetUserLLMKey(keyID, userID)
+	if err != nil || row == nil {
+		return nil, errUnprocessable("模型端点不存在")
 	}
-	if policy == nil {
-		policy = tool.NewPolicy()
-	}
-	return &runner.RunContext{
-		RunID: runID, SessionID: sessionID, Messages: messages,
-		StreamOutput: stream, UserID: req.UserID, Question: req.Message,
-		StartedAt: time.Now(), KnowledgeCitations: citations, ToolPolicy: policy,
-		SearchCache: map[string]string{},
-	}
-}
-
-// StreamChat 新对话流式入口，返回 SSE 事件通道。
-func (s *ChatService) StreamChat(ctx context.Context, req ChatRequest) (<-chan runner.StreamEvent, error) {
-	runID, sessionID := newRunIDs(req.SessionID)
-	out := make(chan runner.StreamEvent, 32)
-
-	// 先校验会话归属，失败直接返回错误（SSE 未建立）。
-	if err := s.PreflightChatAccess(req); err != nil {
-		return nil, err
-	}
-
-	go func() {
-		defer close(out)
-		out <- runner.StartedEvent(runID, sessionID, "llm")
-		rn := s.runnerRef()
-
-		rc := s.newRunContext(&req, runID, sessionID, nil, true, nil, nil)
-		prepared, err := s.prepareRun(ctx, &req, runID, sessionID)
-		if err != nil {
-			s.failStream(rn, rc, out, err, "初始化聊天失败")
-			return
-		}
-		if prepared.safetyResponse != "" {
-			rc.ToolPolicy = prepared.toolPolicy
-			s.finishSafetyResponse(rc, prepared)
-			out <- runner.StreamEvent{Event: runner.EventRunContent, Data: map[string]interface{}{"delta": prepared.safetyResponse}}
-			out <- runner.CompletedEvent(runID, sessionID, prepared.safetyResponse, nil)
-			return
-		}
-		messages, err := s.initialMessages(ctx, sessionID, prepared, req.UserID)
-		if err != nil {
-			s.failStream(rn, rc, out, err, "初始化聊天失败")
-			return
-		}
-		rc.Messages = messages
-		rc.ToolPolicy = prepared.toolPolicy
-		rc.KnowledgeCitations = prepared.knowledgeCitations
-		rn.StreamWithErrors(ctx, rc, out, "模型调用失败")
-	}()
-	return out, nil
-}
-
-func (s *ChatService) failStream(rn *runner.Runner, rc *runner.RunContext, out chan<- runner.StreamEvent, err error, prefix string) {
-	rc.Status = "error"
-	rc.ErrorMessage = err.Error()
-	rc.Steps = append(rc.Steps, map[string]interface{}{"error": rc.ErrorMessage})
-	rn.PersistRun(rc, true)
-	out <- runner.ErrorEvent(rc.RunID, prefix, err)
-}
-
-// ChatOnce 非流式新对话；遇到 ask_user 返回 waiting_input + question。
-func (s *ChatService) ChatOnce(ctx context.Context, req ChatRequest) (map[string]interface{}, error) {
-	runID, sessionID := newRunIDs(req.SessionID)
-	rn := s.runnerRef()
-	rc := s.newRunContext(&req, runID, sessionID, nil, false, nil, nil)
-
-	prepared, err := s.prepareRun(ctx, &req, runID, sessionID)
+	apiKey, err := DecryptLLMKey(s.cfg.AppSecret, row.ID, row.APIKeyCipher)
 	if err != nil {
-		return nil, err
+		return nil, errLLMKeyCrypto
 	}
-	if prepared.safetyResponse != "" {
-		rc.ToolPolicy = prepared.toolPolicy
-		s.finishSafetyResponse(rc, prepared)
-		return map[string]interface{}{
-			"run_id": runID, "session_id": sessionID, "agent_id": "llm",
-			"content": rc.FinalText, "status": "completed", "citations": []interface{}{},
-		}, nil
-	}
-	messages, err := s.initialMessages(ctx, sessionID, prepared, req.UserID)
-	if err != nil {
-		return nil, err
-	}
-	rc.Messages = messages
-	rc.ToolPolicy = prepared.toolPolicy
-	rc.KnowledgeCitations = prepared.knowledgeCitations
-
-	out := make(chan runner.StreamEvent, 32)
-	go func() {
-		defer close(out)
-		rn.StreamUntilPause(ctx, rc, out)
-	}()
-	var parts []string
-	for event := range out {
-		if event.Event == runner.EventRunContent {
-			if delta, ok := event.Data.(map[string]interface{})["delta"].(string); ok {
-				parts = append(parts, delta)
-			}
-		}
-	}
-	if rc.PendingQuestion != nil {
-		return map[string]interface{}{
-			"run_id": runID, "session_id": sessionID, "agent_id": "llm",
-			"content": strings.Join(parts, ""), "status": "waiting_input",
-			"question": rc.PendingQuestion,
-		}, nil
-	}
-	citations := rc.KnowledgeCitations
-	if citations == nil {
-		citations = []map[string]interface{}{}
-	}
-	return map[string]interface{}{
-		"run_id": runID, "session_id": sessionID, "agent_id": "llm",
-		"content": rc.FinalText, "status": "completed", "citations": citations,
-		"metrics": map[string]interface{}{"details": map[string]interface{}{
-			"model": []map[string]interface{}{{
-				"id": rc.Model, "provider": "openai_compatible",
-				"input_tokens": rc.Usage.InputTokens, "output_tokens": rc.Usage.OutputTokens,
-				"total_tokens": rc.Usage.TotalTokens,
-			}},
-		}},
-	}, nil
+	return llm.NewOpenAIClient(llm.Config{
+		Provider: "openai_compatible",
+		Model:    row.Model,
+		APIKey:   apiKey,
+		BaseURL:  row.BaseURL,
+		Timeout:  time.Duration(s.cfg.LLMTimeout * float64(time.Second)),
+	}), nil
 }
-
-// ---------- 历史会话查询 ----------
-
-// ListSessions 列出用户的历史会话。
-func (s *ChatService) ListSessions(userID string) ([]map[string]interface{}, error) {
-	if userID == "" {
-		return []map[string]interface{}{}, nil
-	}
-	rows, err := s.store.ListChatSessions(userID, 50)
-	if err != nil {
-		return nil, err
-	}
-	items := make([]map[string]interface{}, 0, len(rows))
-	for _, r := range rows {
-		items = append(items, map[string]interface{}{
-			"id": r.ID, "title": r.Title, "created_at": r.CreatedAt, "updated_at": r.UpdatedAt,
-		})
-	}
-	return items, nil
-}
-
-// ListMessages 校验会话归属后返回可见消息。
-func (s *ChatService) ListMessages(sessionID, userID string) ([]map[string]interface{}, error) {
-	if userID == "" {
-		return nil, errNotFound("会话不存在")
-	}
-	if _, err := s.store.GetChatSession(sessionID, userID); err != nil {
-		return nil, errNotFound("会话不存在")
-	}
-	rows, err := s.store.ListVisibleChatMessages(sessionID, 200)
-	if err != nil {
-		return nil, err
-	}
-	items := make([]map[string]interface{}, 0, len(rows))
-	for _, r := range rows {
-		var citations []interface{}
-		if len(r.Citations) > 0 {
-			_ = json.Unmarshal(r.Citations, &citations)
-		}
-		items = append(items, map[string]interface{}{
-			"id": r.ID, "role": r.Role, "content": r.Content,
-			"created_at": r.CreatedAt, "citations": citations,
-		})
-	}
-	return items, nil
-}
-
-// ---------- 答题恢复（对齐 question_run.py）----------
-
-// PrepareAnswer 校验并原子抢占问题，返回可恢复的运行上下文。
-func (s *ChatService) PrepareAnswer(questionID string, answer *question.QuestionAnswer) (*runner.RunContext, error) {
-	row, err := s.store.GetQuestionRun(questionID)
-	if err != nil {
-		return nil, question.NewFlowError("问题不存在", 404)
-	}
-	if row.Status != string(question.StatusPending) {
-		return nil, question.NewFlowError("问题已回答或已失效,请勿重复提交", 409)
-	}
-	if question.IsExpired(row.ExpiresAt) {
-		_ = s.store.UpdateQuestionRun(row.RunID, map[string]interface{}{"status": string(question.StatusExpired)})
-		return nil, question.NewFlowError("问题已过期,请重新发起对话", 410)
-	}
-
-	var q question.ChatQuestion
-	if err := json.Unmarshal([]byte(row.QuestionJSON), &q); err != nil {
-		return nil, question.NewFlowError("问题数据损坏", 422)
-	}
-	if err := question.ValidateAnswer(&q, answer); err != nil {
-		return nil, err
-	}
-
-	status := string(question.StatusAnswered)
-	if answer.Skipped {
-		status = string(question.StatusSkipped)
-	}
-	answerJSON, _ := json.Marshal(answer)
-	ok, err := s.store.ClaimQuestionRun(questionID, string(answerJSON), "pending", status)
-	if err != nil {
-		return nil, err
-	}
-	if !ok {
-		return nil, question.NewFlowError("问题已被处理,请勿重复提交", 409)
-	}
-
-	messages, err := question.DeserializeMessages(row.MessagesJSON)
-	if err != nil {
-		return nil, question.NewFlowError("暂停点消息损坏", 422)
-	}
-	messages = question.AppendAnswerToMessages(messages, row.ToolCallID, question.AnswerToolPayload(answer))
-
-	trace, _ := s.store.GetAgentTrace(row.RunID)
-	userID := ""
-	if trace != nil {
-		userID = trace.UserID
-	}
-	if userID == "" {
-		if chatSession, sessErr := s.store.GetChatSessionByID(row.SessionID); sessErr == nil {
-			userID = chatSession.UserID
-		}
-	}
-
-	rc := &runner.RunContext{
-		RunID: row.RunID, SessionID: row.SessionID, Messages: messages,
-		Turns: row.Turns, ToolTurns: row.Turns, QuestionCount: row.QuestionCount,
-		Persisted: true, UserID: userID, ToolPolicy: s.loadPolicy(userID),
-		StartedAt: time.Now(), SearchCache: map[string]string{},
-	}
-	if trace != nil {
-		rc.Question = trace.Question
-		rc.Model = s.cfg.LLMModel
-		var steps, tools []map[string]interface{}
-		_ = json.Unmarshal(trace.Steps, &steps)
-		_ = json.Unmarshal(trace.Tools, &tools)
-		rc.Steps = steps
-		rc.Tools = tools
-		rc.PriorDurationMs = trace.DurationMs
-		var citations []map[string]interface{}
-		_ = json.Unmarshal(trace.KnowledgeCitations, &citations)
-		rc.KnowledgeCitations = citations
-		rc.Usage = llm.Usage{
-			InputTokens: trace.TokensIn, OutputTokens: trace.TokensOut,
-			TotalTokens: trace.TokensIn + trace.TokensOut,
-		}
-	}
-
-	// 医疗安全闸门（答题文本同样要过确定性拦截）。
-	var sessionKBIDs []int64
-	chatSession, sessErr := s.store.GetChatSession(row.SessionID, userID)
-	if sessErr == nil && chatSession != nil && chatSession.KnowledgeBasesConfigured {
-		sessionKBIDs, _ = s.store.ListSessionKnowledgeBaseIDs(row.SessionID)
-	} else {
-		sessionKBIDs, _ = s.store.ListAgentKnowledgeBaseIDs(userID, "llm")
-	}
-	if len(sessionKBIDs) > 0 {
-		domainMap := s.store.MapKnowledgeBaseDomains(sessionKBIDs)
-		hasMedical := false
-		for _, d := range domainMap {
-			if string(rag.NormalizeDomain(d)) == string(rag.DomainMedicalHealth) {
-				hasMedical = true
-				break
-			}
-		}
-		if hasMedical {
-			optionByValue := make(map[string]question.QuestionOption, len(q.Options))
-			for _, option := range q.Options {
-				optionByValue[option.Value] = option
-			}
-			var answerParts []string
-			for _, value := range answer.SelectedValues {
-				answerParts = append(answerParts, value)
-				if option, ok := optionByValue[value]; ok {
-					answerParts = append(answerParts, option.Label, option.Description)
-				}
-			}
-			answerParts = append(answerParts, answer.CustomText)
-			decision := rag.CheckMedicalSafety(strings.Join(answerParts, " "))
-			if decision.Blocked() {
-				rc.FinalText = rag.GetSafetyResponse(decision.Action)
-				rc.KnowledgeCitations = nil
-				rc.Status = "completed"
-				rc.Steps = append(rc.Steps, map[string]interface{}{
-					"type": "medical_safety_block", "reason": decision.Reason,
-					"source": "question_answer", "model_called": false,
-				})
-				_, _ = s.store.AddChatMessage(row.SessionID, "assistant", rc.FinalText, datatypes.JSON("[]"), 0, 0, datatypes.JSON("[]"))
-				rn := s.runnerRef()
-				rn.PersistRun(rc, false)
-				_ = s.store.UpdateQuestionRun(row.RunID, map[string]interface{}{"status": "completed"})
-				return rc, nil
-			}
-		}
-	}
-
-	rn := s.runnerRef()
-	rn.PersistNewMessages(rc, messages[len(messages)-1:], nil)
-	_ = s.store.UpdateQuestionRun(row.RunID, map[string]interface{}{
-		"status": "running", "messages_json": question.SerializeMessages(messages),
-	})
-	return rc, nil
-}
-
-// ResumeAnswerStream 答题成功后续跑。
-func (s *ChatService) ResumeAnswerStream(ctx context.Context, rc *runner.RunContext) (<-chan runner.StreamEvent, error) {
-	out := make(chan runner.StreamEvent, 32)
-	go func() {
-		defer close(out)
-		out <- runner.StartedEvent(rc.RunID, rc.SessionID, "llm")
-		for _, step := range rc.Steps {
-			if t, ok := step["type"].(string); ok && t == "medical_safety_block" {
-				out <- runner.StreamEvent{Event: runner.EventRunContent, Data: map[string]interface{}{"delta": rc.FinalText}}
-				out <- runner.CompletedEvent(rc.RunID, rc.SessionID, rc.FinalText, rc.KnowledgeCitations)
-				return
-			}
-		}
-		s.runnerRef().StreamWithErrors(ctx, rc, out, "恢复对话失败")
-	}()
-	return out, nil
-}
-
-// DeleteSession 删除单个会话，校验归属后返回是否成功。
-func (s *ChatService) DeleteSession(sessionID, userID string) (bool, error) {
-	if userID == "" {
-		return false, errNotFound("会话不存在")
-	}
-	return s.store.DeleteChatSession(sessionID, userID)
-}
-
-// DeleteSessionsBatch 批量删除会话，只删除属于该用户的，返回实际删除数量。
-func (s *ChatService) DeleteSessionsBatch(sessionIDs []string, userID string) (int64, error) {
-	if userID == "" {
-		return 0, nil
-	}
-	if len(sessionIDs) == 0 {
-		return 0, nil
-	}
-	return s.store.DeleteChatSessionsBatch(sessionIDs, userID)
-}
-
-// ---------- 错误类型 ----------
-
-func errNotFound(msg string) error      { return &httpError{status: 404, msg: msg} }
-func errUnprocessable(msg string) error { return &httpError{status: 422, msg: msg} }
-func errForbidden(msg string) error     { return &httpError{status: 403, msg: msg} }
-
-type httpError struct {
-	status int
-	msg    string
-}
-
-func (e *httpError) Error() string { return e.msg }
-
-// HTTPStatus 提取业务错误对应的 HTTP 状态码。
-func HTTPStatus(err error) int {
-	if he, ok := err.(*httpError); ok {
-		return he.status
-	}
-	if fe, ok := err.(*question.FlowError); ok {
-		return fe.StatusCode
-	}
-	return 500
-}
-
-var _ = gorm.ErrRecordNotFound

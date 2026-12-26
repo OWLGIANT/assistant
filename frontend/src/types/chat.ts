@@ -26,6 +26,8 @@ export interface ChatCitation {
   medical_source?: string
   medical_reviewer?: string
   medical_reviewed_at?: string | null
+  /** 父子检索：该片段所属上下文扩展为整篇、章节、窗口，还是仅命中片段 */
+  context_mode?: 'document' | 'section' | 'window' | 'chunk'
 }
 
 export interface ChatMessage {

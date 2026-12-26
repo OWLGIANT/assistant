@@ -54,7 +54,7 @@ func (r knowledgeRow) record(similarity float64, matchType string) KnowledgeChun
 }
 
 // SearchKeywordChunks BM25/关键词召回；与向量通道使用完全相同的知识库范围。
-func (s *Store) SearchKeywordChunks(queryText string, embeddingModel, userID string, queryEmbedding pgvector.Vector, knowledgeBaseIDs []int64, candidateK int, minCoverage float64) []KnowledgeChunkRecord {
+func (s *Store) SearchKeywordChunks(queryText string, embeddingModel, userID string, queryEmbedding pgvector.Vector, knowledgeBaseIDs []int64, candidateK int, minCoverage float64, metadataFilter *MetadataFilter) []KnowledgeChunkRecord {
 	knowledgeBaseIDs = s.resolveSearchScope(userID, knowledgeBaseIDs)
 	if len(knowledgeBaseIDs) == 0 || candidateK <= 0 {
 		return nil
@@ -74,8 +74,8 @@ func (s *Store) SearchKeywordChunks(queryText string, embeddingModel, userID str
 			quoted = append(quoted, "'"+strings.ReplaceAll(t, "'", "''")+"'")
 		}
 		tsQuery = strings.Join(quoted, " | ")
-		err = s.db.Raw(
-			`SELECT c.*, d.path AS document_path, d.title, kb.name AS knowledge_base_name,
+
+		baseSQL := `SELECT c.*, d.path AS document_path, d.title, kb.name AS knowledge_base_name,
 			        d.knowledge_base_id, kb.domain_type, d.game_version, d.game_platform, d.published_at,
 			        d.medical_source, d.medical_reviewer, d.medical_reviewed_at
 			 FROM knowledge_chunks c
@@ -83,23 +83,43 @@ func (s *Store) SearchKeywordChunks(queryText string, embeddingModel, userID str
 			 JOIN knowledge_bases kb ON kb.id = d.knowledge_base_id
 			 WHERE c.embedding_model = ? AND d.status = 'ready' AND kb.enabled = true
 			   AND d.knowledge_base_id IN ? AND (kb.owner_id = ? OR kb.visibility = 'public')
-			   AND to_tsvector('simple', c.search_tokens) @@ to_tsquery('simple', ?)
-			 ORDER BY ts_rank_cd(to_tsvector('simple', c.search_tokens), to_tsquery('simple', ?)) DESC,
-			          c.embedding <=> ? ASC, c.id ASC LIMIT ?`,
-			embeddingModel, knowledgeBaseIDs, userID, tsQuery, tsQuery, queryEmbedding, candidateK*4,
-		).Scan(&rows).Error
+			   AND to_tsvector('simple', c.search_tokens) @@ to_tsquery('simple', ?)`
+		args := []interface{}{embeddingModel, knowledgeBaseIDs, userID, tsQuery}
+
+		// 应用元数据预过滤
+		if metadataFilter != nil {
+			filterSQL, filterArgs := buildMetadataFilterSQL(metadataFilter, "d")
+			if filterSQL != "" {
+				baseSQL += " AND " + filterSQL
+				args = append(args, filterArgs...)
+			}
+		}
+
+		args = append(args, tsQuery, queryEmbedding, candidateK*4)
+		baseSQL += ` ORDER BY ts_rank_cd(to_tsvector('simple', c.search_tokens), to_tsquery('simple', ?)) DESC,
+			          c.embedding <=> ? ASC, c.id ASC LIMIT ?`
+		err = s.db.Raw(baseSQL, args...).Scan(&rows).Error
 	} else {
-		err = s.db.Raw(
-			`SELECT c.*, d.path AS document_path, d.title, kb.name AS knowledge_base_name,
+		baseSQL := `SELECT c.*, d.path AS document_path, d.title, kb.name AS knowledge_base_name,
 			        d.knowledge_base_id, kb.domain_type, d.game_version, d.game_platform, d.published_at,
 			        d.medical_source, d.medical_reviewer, d.medical_reviewed_at
 			 FROM knowledge_chunks c
 			 JOIN knowledge_documents d ON d.id = c.document_id
 			 JOIN knowledge_bases kb ON kb.id = d.knowledge_base_id
 			 WHERE c.embedding_model = ? AND d.status = 'ready' AND kb.enabled = 1
-			   AND d.knowledge_base_id IN ? AND (kb.owner_id = ? OR kb.visibility = 'public')`,
-			embeddingModel, knowledgeBaseIDs, userID,
-		).Scan(&rows).Error
+			   AND d.knowledge_base_id IN ? AND (kb.owner_id = ? OR kb.visibility = 'public')`
+		args := []interface{}{embeddingModel, knowledgeBaseIDs, userID}
+
+		// 应用元数据预过滤
+		if metadataFilter != nil {
+			filterSQL, filterArgs := buildMetadataFilterSQL(metadataFilter, "d")
+			if filterSQL != "" {
+				baseSQL += " AND " + filterSQL
+				args = append(args, filterArgs...)
+			}
+		}
+
+		err = s.db.Raw(baseSQL, args...).Scan(&rows).Error
 	}
 	if err != nil {
 		return nil
@@ -108,8 +128,10 @@ func (s *Store) SearchKeywordChunks(queryText string, embeddingModel, userID str
 	var out []KnowledgeChunkRecord
 	if s.IsPostgres() {
 		for _, r := range rows {
-			if TokenizeCoverage(queryTokens, r.SearchTokens) >= minCoverage {
+			coverage := TokenizeCoverage(queryTokens, r.SearchTokens)
+			if coverage >= minCoverage {
 				rec := r.record(1.0-cosineDistance(queryEmbedding.Slice(), r.Embedding.Slice()), "keyword")
+				rec.CoverageScore = coverage
 				out = append(out, rec)
 			}
 		}
@@ -143,8 +165,11 @@ func (s *Store) SearchKeywordChunks(queryText string, embeddingModel, userID str
 			return candidates[a].row.ID < candidates[b].row.ID
 		})
 		for _, c := range candidates {
-			if TokenizeCoverage(queryTokens, c.row.SearchTokens) >= minCoverage {
-				out = append(out, c.row.record(c.sim, "keyword"))
+			coverage := TokenizeCoverage(queryTokens, c.row.SearchTokens)
+			if coverage >= minCoverage {
+				rec := c.row.record(c.sim, "keyword")
+				rec.CoverageScore = coverage
+				out = append(out, rec)
 			}
 		}
 	}
@@ -155,7 +180,7 @@ func (s *Store) SearchKeywordChunks(queryText string, embeddingModel, userID str
 }
 
 // SearchGraphChunks 查询实体链接到图谱节点，沿一度关系返回关联原始片段。
-func (s *Store) SearchGraphChunks(queryText string, embeddingModel, userID string, queryEmbedding pgvector.Vector, knowledgeBaseIDs []int64, candidateK int, minCoverage float64) []KnowledgeChunkRecord {
+func (s *Store) SearchGraphChunks(queryText string, embeddingModel, userID string, queryEmbedding pgvector.Vector, knowledgeBaseIDs []int64, candidateK int, minCoverage float64, metadataFilter *MetadataFilter) []KnowledgeChunkRecord {
 	knowledgeBaseIDs = s.resolveSearchScope(userID, knowledgeBaseIDs)
 	if len(knowledgeBaseIDs) == 0 || candidateK <= 0 {
 		return nil
@@ -177,6 +202,10 @@ func (s *Store) SearchGraphChunks(queryText string, embeddingModel, userID strin
 		Where("knowledge_chunks.embedding_model = ? AND knowledge_documents.status = 'ready' AND knowledge_bases.enabled = ? AND knowledge_documents.knowledge_base_id IN ?",
 			embeddingModel, s.enabledTrue(), knowledgeBaseIDs).
 		Where("knowledge_bases.owner_id = ? OR knowledge_bases.visibility = 'public'", userID)
+
+	// 应用元数据预过滤（第一步）
+	q = ApplyMetadataFilter(q, metadataFilter, "knowledge_documents")
+
 	for _, token := range queryTokens {
 		if norm := NormalizeGraphEntity(token); norm != "" {
 			pattern := "%" + norm + "%"
@@ -219,7 +248,7 @@ func (s *Store) SearchGraphChunks(queryText string, embeddingModel, userID strin
 		SourceEntity string
 		TargetEntity string
 	}
-	err := s.db.Table("knowledge_graph_edges").
+	q2 := s.db.Table("knowledge_graph_edges").
 		Select(`DISTINCT knowledge_chunks.*, knowledge_documents.path AS document_path, knowledge_documents.title,
 		        kb.name AS knowledge_base_name, knowledge_documents.knowledge_base_id, kb.domain_type,
 		        knowledge_documents.game_version, knowledge_documents.game_platform, knowledge_documents.published_at,
@@ -231,8 +260,12 @@ func (s *Store) SearchGraphChunks(queryText string, embeddingModel, userID strin
 		Where("knowledge_chunks.embedding_model = ? AND knowledge_documents.status = 'ready' AND kb.enabled = ? AND knowledge_documents.knowledge_base_id IN ?",
 			embeddingModel, s.enabledTrue(), knowledgeBaseIDs).
 		Where("kb.owner_id = ? OR kb.visibility = 'public'", userID).
-		Where("knowledge_graph_edges.source_entity IN ? OR knowledge_graph_edges.target_entity IN ?", linkedKeys, linkedKeys).
-		Limit(candidateK * 8).Scan(&edgeRows).Error
+		Where("knowledge_graph_edges.source_entity IN ? OR knowledge_graph_edges.target_entity IN ?", linkedKeys, linkedKeys)
+
+	// 应用元数据预过滤（第二步）
+	q2 = ApplyMetadataFilter(q2, metadataFilter, "knowledge_documents")
+
+	err := q2.Limit(candidateK * 8).Scan(&edgeRows).Error
 	if err != nil {
 		return nil
 	}
@@ -257,9 +290,9 @@ func (s *Store) SearchGraphChunks(queryText string, embeddingModel, userID strin
 		g, ok := byChunk[er.ID]
 		if !ok {
 			g = &grouped{
-				row: er.knowledgeRow,
+				row:        er.knowledgeRow,
 				similarity: 1.0 - cosineDistance(queryEmbedding.Slice(), er.Embedding.Slice()),
-				coverage: 1.0,
+				coverage:   1.0,
 			}
 			byChunk[er.ID] = g
 		}
@@ -291,6 +324,7 @@ func (s *Store) SearchGraphChunks(queryText string, embeddingModel, userID strin
 		}
 		rec := item.row.record(item.similarity, "graph")
 		rec.GraphScore = item.coverage
+		rec.CoverageScore = item.coverage
 		out = append(out, rec)
 	}
 	return out
@@ -305,20 +339,62 @@ type RecallChannelStats struct {
 
 // HybridSearchResult 融合结果及可观测计数。
 type HybridSearchResult struct {
-	Rows       []KnowledgeChunkRecord
+	Rows          []KnowledgeChunkRecord
 	ChannelCounts RecallChannelStats
-	FusedCount int
+	FusedCount    int
+	Trace         *SearchTrace `json:"trace,omitempty"`
+}
+
+// SearchTraceCandidate 是检索诊断中单个候选的精简快照。
+type SearchTraceCandidate struct {
+	ChunkID        int64    `json:"chunk_id"`
+	DocumentID     int64    `json:"document_id"`
+	DocumentTitle  string   `json:"document_title"`
+	DocumentPath   string   `json:"document_path"`
+	ChunkIndex     int      `json:"chunk_index"`
+	Section        string   `json:"section"`
+	ContentPreview string   `json:"content_preview"`
+	Similarity     float64  `json:"similarity"`
+	Coverage       float64  `json:"coverage,omitempty"`
+	GraphScore     float64  `json:"graph_score,omitempty"`
+	RRFScore       float64  `json:"rrf_score,omitempty"`
+	MatchType      string   `json:"match_type,omitempty"`
+	RecallChannels []string `json:"recall_channels,omitempty"`
+}
+
+// SearchTraceChannel 记录单个召回通道在过滤和通道截断后的候选。
+type SearchTraceChannel struct {
+	Count      int                    `json:"count"`
+	Candidates []SearchTraceCandidate `json:"candidates"`
+}
+
+// SearchTraceFusion 记录 RRF 去重后、最终 TopK 截断前的顺序。
+type SearchTraceFusion struct {
+	CandidateCount int                    `json:"candidate_count"`
+	Limit          int                    `json:"limit"`
+	Truncated      bool                   `json:"truncated"`
+	Candidates     []SearchTraceCandidate `json:"candidates"`
+}
+
+// SearchTrace 是检索测试专用的混合召回诊断轨迹。
+type SearchTrace struct {
+	Query             string                        `json:"query"`
+	QueryTokens       []string                      `json:"query_tokens"`
+	UniqueQueryTokens []string                      `json:"unique_query_tokens"`
+	Options           HybridOptions                 `json:"options"`
+	Channels          map[string]SearchTraceChannel `json:"channels"`
+	Fusion            SearchTraceFusion             `json:"fusion"`
 }
 
 // HybridSearchKnowledgeChunks 融合向量、关键词和图谱名次；RRF 分不是概率。
 func (s *Store) HybridSearchKnowledgeChunks(queryEmbedding pgvector.Vector, queryText, embeddingModel, userID string, knowledgeBaseIDs []int64, opts HybridOptions) HybridSearchResult {
-	vectorRows, _ := s.SearchKnowledgeChunks(queryEmbedding, embeddingModel, userID, knowledgeBaseIDs, opts.CandidateK, opts.CandidateK, opts.MinSimilarity)
+	vectorRows, _ := s.SearchKnowledgeChunks(queryEmbedding, embeddingModel, userID, knowledgeBaseIDs, opts.CandidateK, opts.CandidateK, opts.MinSimilarity, opts.MetadataFilter)
 	var keywordRows, graphRows []KnowledgeChunkRecord
 	if opts.HybridEnabled {
-		keywordRows = s.SearchKeywordChunks(queryText, embeddingModel, userID, queryEmbedding, knowledgeBaseIDs, opts.KeywordCandidateK, opts.KeywordMinCoverage)
+		keywordRows = s.SearchKeywordChunks(queryText, embeddingModel, userID, queryEmbedding, knowledgeBaseIDs, opts.KeywordCandidateK, opts.KeywordMinCoverage, opts.MetadataFilter)
 	}
 	if opts.GraphEnabled {
-		graphRows = s.SearchGraphChunks(queryText, embeddingModel, userID, queryEmbedding, knowledgeBaseIDs, opts.GraphCandidateK, opts.GraphMinCoverage)
+		graphRows = s.SearchGraphChunks(queryText, embeddingModel, userID, queryEmbedding, knowledgeBaseIDs, opts.GraphCandidateK, opts.GraphMinCoverage, opts.MetadataFilter)
 	}
 
 	channelRows := map[string][]KnowledgeChunkRecord{
@@ -391,6 +467,10 @@ func (s *Store) HybridSearchKnowledgeChunks(queryEmbedding pgvector.Vector, quer
 		}
 		return ordered[a].ChunkID < ordered[b].ChunkID
 	})
+	var trace *SearchTrace
+	if opts.IncludeTrace {
+		trace = newSearchTrace(queryText, opts, channelRows, ordered)
+	}
 	if len(ordered) > opts.TopK {
 		ordered = ordered[:opts.TopK]
 	}
@@ -398,21 +478,98 @@ func (s *Store) HybridSearchKnowledgeChunks(queryEmbedding pgvector.Vector, quer
 		Rows:          ordered,
 		ChannelCounts: RecallChannelStats{Vector: len(vectorRows), Keyword: len(keywordRows), Graph: len(graphRows)},
 		FusedCount:    len(merged),
+		Trace:         trace,
 	}
+}
+
+func newSearchTrace(queryText string, opts HybridOptions, channelRows map[string][]KnowledgeChunkRecord, fused []KnowledgeChunkRecord) *SearchTrace {
+	queryTokens := TokenizeForSearch(queryText)
+	uniqueTokens := dedupeTokens(queryTokens)
+	channelOrder := []string{"vector", "keyword", "graph"}
+	channels := make(map[string]SearchTraceChannel, len(channelOrder))
+	for _, name := range channelOrder {
+		rows := channelRows[name]
+		candidates := make([]SearchTraceCandidate, 0, len(rows))
+		for _, row := range rows {
+			candidates = append(candidates, newSearchTraceCandidate(row))
+		}
+		channels[name] = SearchTraceChannel{Count: len(rows), Candidates: candidates}
+	}
+	fusionCandidates := make([]SearchTraceCandidate, 0, len(fused))
+	for _, row := range fused {
+		fusionCandidates = append(fusionCandidates, newSearchTraceCandidate(row))
+	}
+	return &SearchTrace{
+		Query:             queryText,
+		QueryTokens:       queryTokens,
+		UniqueQueryTokens: uniqueTokens,
+		Options:           opts,
+		Channels:          channels,
+		Fusion: SearchTraceFusion{
+			CandidateCount: len(fused),
+			Limit:          opts.TopK,
+			Truncated:      len(fused) > opts.TopK,
+			Candidates:     fusionCandidates,
+		},
+	}
+}
+
+func newSearchTraceCandidate(row KnowledgeChunkRecord) SearchTraceCandidate {
+	return SearchTraceCandidate{
+		ChunkID:        row.ChunkID,
+		DocumentID:     row.DocumentID,
+		DocumentTitle:  row.Title,
+		DocumentPath:   row.DocumentPath,
+		ChunkIndex:     row.ChunkIndex,
+		Section:        row.Section,
+		ContentPreview: previewSearchTraceText(row.Content, 180),
+		Similarity:     row.Similarity,
+		Coverage:       row.CoverageScore,
+		GraphScore:     row.GraphScore,
+		RRFScore:       row.RRFScore,
+		MatchType:      row.MatchType,
+		RecallChannels: append([]string(nil), row.RecallChannels...),
+	}
+}
+
+// SetFusionCandidates 用自适应融合和精确词加权后的顺序覆盖诊断轨迹。
+func (t *SearchTrace) SetFusionCandidates(rows []KnowledgeChunkRecord, limit int) {
+	if t == nil {
+		return
+	}
+	candidates := make([]SearchTraceCandidate, 0, len(rows))
+	for _, row := range rows {
+		candidates = append(candidates, newSearchTraceCandidate(row))
+	}
+	t.Fusion.CandidateCount = len(rows)
+	t.Fusion.Limit = limit
+	t.Fusion.Truncated = limit > 0 && len(rows) > limit
+	t.Fusion.Candidates = candidates
+}
+
+func previewSearchTraceText(text string, limit int) string {
+	text = strings.TrimSpace(text)
+	runes := []rune(text)
+	if len(runes) <= limit {
+		return text
+	}
+	return strings.TrimSpace(string(runes[:limit])) + "…"
 }
 
 // HybridOptions 混合检索参数。
 type HybridOptions struct {
-	TopK               int
-	CandidateK         int
-	MinSimilarity      float64
-	HybridEnabled      bool
-	KeywordCandidateK  int
-	KeywordMinCoverage float64
-	GraphEnabled       bool
-	GraphCandidateK    int
-	GraphMinCoverage   float64
-	RRFK               int
+	TopK               int             `json:"top_k"`
+	CandidateK         int             `json:"candidate_k"`
+	MinSimilarity      float64         `json:"min_similarity"`
+	HybridEnabled      bool            `json:"hybrid_enabled"`
+	KeywordCandidateK  int             `json:"keyword_candidate_k"`
+	KeywordMinCoverage float64         `json:"keyword_min_coverage"`
+	GraphEnabled       bool            `json:"graph_enabled"`
+	GraphCandidateK    int             `json:"graph_candidate_k"`
+	GraphMinCoverage   float64         `json:"graph_min_coverage"`
+	RRFK               int             `json:"rrf_k"`
+	IncludeTrace       bool            `json:"include_trace,omitempty"`
+	MetadataFilter     *MetadataFilter `json:"metadata_filter,omitempty"` // 元数据预过滤
 }
 
 // MapKnowledgeBaseDomains 批量读取知识库领域。

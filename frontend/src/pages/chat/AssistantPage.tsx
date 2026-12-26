@@ -6,7 +6,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { StickToBottom } from 'use-stick-to-bottom'
 import { useChatStore } from '@/store/chatStore'
+import { listLLMKeys } from '@/services/llmKey'
+import type { LLMKeyItem } from '@/types/llmKey'
 import { useAuthStore } from '@/store/authStore'
+import { signOut } from '@/services/auth'
 import {
   answerQuestionStream,
   ChatRequestError,
@@ -67,7 +70,7 @@ export function AssistantPage() {
     setConversationMessages,
     markConversationHistoryLoaded,
   } = useChatStore()
-  const { user, setUser } = useAuthStore()
+  const { user } = useAuthStore()
   const navigate = useNavigate()
 
   const [input, setInput] = useState('')
@@ -110,6 +113,22 @@ export function AssistantPage() {
   const kbSelectionReady = active
     ? (active.knowledgeBindingLoaded ?? false)
     : newChatBindingLoaded
+  const [providerKeys, setProviderKeys] = useState<LLMKeyItem[]>([])
+  const [providerKeyId, setProviderKeyId] = useState<number | undefined>(undefined)
+
+  useEffect(() => {
+    let cancelled = false
+    listLLMKeys()
+      .then((result) => {
+        if (!cancelled) setProviderKeys(result.items)
+      })
+      .catch(() => {
+        // 端点列表加载失败不影响默认对话
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
   if (activeConversationId !== previousConversationId) {
     setPreviousConversationId(activeConversationId)
     setScrollSettled(false)
@@ -411,8 +430,8 @@ export function AssistantPage() {
     }
   }
 
-  function handleLogout() {
-    setUser(null)
+  async function handleLogout() {
+    await signOut()
     navigate('/login', { replace: true })
   }
 
@@ -521,6 +540,7 @@ export function AssistantPage() {
         buildStreamHandlers(conversationId, assistantId),
         user?.id ?? '',
         kbSelectionReady ? selectedKbIds : undefined,
+        providerKeyId,
       )
     } catch {
       useChatStore
@@ -972,6 +992,21 @@ export function AssistantPage() {
         </StickToBottom>
 
         <form className="as-composer" onSubmit={handleSend}>
+          {providerKeys.length > 0 && (
+            <select
+              className="as-model-select"
+              value={providerKeyId ?? ''}
+              onChange={(e) => setProviderKeyId(e.target.value === '' ? undefined : Number(e.target.value))}
+              title="选择模型服务"
+            >
+              <option value="">默认模型</option>
+              {providerKeys.map((key) => (
+                <option key={key.id} value={key.id}>
+                  {key.name}（{key.model}）
+                </option>
+              ))}
+            </select>
+          )}
           <input
             className="as-composer-input"
             value={input}
@@ -983,6 +1018,7 @@ export function AssistantPage() {
             className="as-composer-send"
             type="submit"
             disabled={composerLocked || input.trim() === ''}
+            aria-label="发送"
             title="发送消息"
           >
             <Send size={18} />

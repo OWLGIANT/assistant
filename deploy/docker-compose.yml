@@ -12,6 +12,10 @@ services:
         BUILD_TIME: ${BUILD_TIME:-unknown}
     container_name: assistant-backend
     restart: unless-stopped
+    # spark-kratos-db 由外部 compose(/root/postgres) 管理,后端加入其网络实现容器直连
+    networks:
+      - default
+      - postgres-net
     environment:
       APP_ENV: production
       APP_NAME: Assistant API
@@ -79,9 +83,9 @@ services:
       EMAIL_RESEND_API_KEY: ${EMAIL_RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
       EMAIL_HTTP_PROXY: ${EMAIL_HTTP_PROXY:-}
-      # 通过外部 IP 访问 PostgreSQL 容器
+      # 后端容器通过 docker 网络直连同机的 spark-kratos-db 数据库容器,不走公网
       # Go DSN 格式: postgres://user:password@host:port/dbname?sslmode=disable
-      DATABASE_URL: postgres://postgres:postgres@47.99.42.180:5432/assistant?sslmode=disable
+      DATABASE_URL: postgres://postgres:postgres@spark-kratos-db:5432/assistant?sslmode=disable
 
   frontend:
     build: ./frontend
@@ -91,3 +95,9 @@ services:
       - backend
     ports:
       - "8000:80"
+
+# 声明外部网络,名称以服务器上实际网络为准(可通过 docker network ls 查看)
+networks:
+  postgres-net:
+    external: true
+    name: postgres_default

@@ -12,10 +12,10 @@ import (
 
 // ConversationState 调用前已保存的会话状态。
 type ConversationState struct {
-	Summary        string              `json:"summary"`
-	Tags           []string            `json:"tags"`
-	ShortTermMemory string             `json:"short_term_memory"`
-	LongTermMemory []ManagedMemory     `json:"long_term_memory"`
+	Summary         string          `json:"summary"`
+	Tags            []string        `json:"tags"`
+	ShortTermMemory string          `json:"short_term_memory"`
+	LongTermMemory  []ManagedMemory `json:"long_term_memory"`
 }
 
 // ManagedMemory 提供给分析模型的当前用户记忆快照。

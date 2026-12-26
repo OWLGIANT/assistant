@@ -2,6 +2,8 @@ package store
 
 import (
 	"math"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/OWLGIANT/assistant/internal/models"
 	"github.com/pgvector/pgvector-go"
@@ -58,6 +60,9 @@ func (s *Store) ListUserMemoriesForAnalysis(userID string, limit int) ([]*Stored
 
 // AddUserMemory 新增记忆；助手推导强制 tentative，用户来源默认 active。
 func (s *Store) AddUserMemory(userID, content, memoryType, sourceKind, sourceSessionID string, sourceMessageID *int64, embedding *pgvector.Vector) (*StoredUserMemory, error) {
+	// 验证并清理 UTF-8：移除非法字节序列
+	content = sanitizeUTF8(content)
+
 	status := "active"
 	if sourceKind == "assistant_derived" {
 		status = "tentative"
@@ -80,6 +85,9 @@ func (s *Store) AddUserMemory(userID, content, memoryType, sourceKind, sourceSes
 
 // UpdateUserMemory 按 ID + user_id 修改正文。
 func (s *Store) UpdateUserMemory(memoryID int64, userID, content, memoryType string, embedding *pgvector.Vector, sourceSessionID *string, sourceMessageID *int64) (bool, error) {
+	// 验证并清理 UTF-8
+	content = sanitizeUTF8(content)
+
 	values := map[string]interface{}{"content": content, "memory_type": memoryType, "updated_at": now()}
 	if sourceSessionID != nil {
 		values["source_session_id"] = *sourceSessionID
@@ -96,6 +104,9 @@ func (s *Store) UpdateUserMemory(memoryID int64, userID, content, memoryType str
 
 // ReplaceUserMemory 同事务将旧记忆标为 superseded 并插入新记忆。
 func (s *Store) ReplaceUserMemory(memoryID int64, userID, content, memoryType, sourceSessionID string, sourceMessageID int64, embedding *pgvector.Vector) (*StoredUserMemory, error) {
+	// 验证并清理 UTF-8
+	content = sanitizeUTF8(content)
+
 	var created models.UserMemory
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		result := tx.Model(&models.UserMemory{}).
@@ -192,4 +203,71 @@ func cosineDistance(a, b []float32) float64 {
 		return 2.0
 	}
 	return 1.0 - dot/(math.Sqrt(an)*math.Sqrt(bn))
+}
+
+// sanitizeUTF8 验证并清理字符串中的非法 UTF-8 字节序列
+//
+// 问题场景：
+//   - 向量化服务截断文本时可能在多字节 UTF-8 字符中间切断
+//   - LLM 返回损坏的 Unicode 转义序列
+//   - 导致 PostgreSQL 拒绝写入（SQLSTATE 22021）
+//
+// 解决方案：
+//  1. 检查字符串是否为合法 UTF-8
+//  2. 如果非法，自动修复：替换非法字节为 � (U+FFFD)
+//  3. 去除首尾空白（防止空白字符导致的问题）
+//
+// 示例：
+//
+//	输入: "我要详细\xe4\xb8"（损坏的 UTF-8，最后一个字符不完整）
+//	输出: "我要详细�"（非法字节被替换为替换字符）
+func sanitizeUTF8(s string) string {
+	// 步骤 1: 去除首尾空白
+	s = strings.TrimSpace(s)
+
+	// 步骤 2: 检查是否为合法 UTF-8
+	if utf8.ValidString(s) {
+		return s // 合法字符串，直接返回
+	}
+
+	// 步骤 3: 自动修复非法 UTF-8
+	// strings.ToValidUTF8 会将非法字节替换为替换字符 � (U+FFFD)
+	// 这样可以保留大部分内容，只替换损坏部分
+	return strings.ToValidUTF8(s, "�")
+}
+
+// memorySortColumns 排序字段白名单（列名 → SQL）。
+var memorySortColumns = map[string]string{
+	"created_at":  "created_at",
+	"updated_at":  "updated_at",
+	"content":     "content",
+	"memory_type": "memory_type",
+}
+
+// ListUserMemoriesPage 分页列出用户记忆（管理界面用）。
+// sortBy 只接受白名单列，order 只接受 asc/desc，杜绝注入。
+func (s *Store) ListUserMemoriesPage(userID string, offset, limit int, sortBy, order, status string) ([]models.UserMemory, int64, error) {
+	column, ok := memorySortColumns[sortBy]
+	if !ok {
+		column = "updated_at"
+	}
+	if order != "asc" {
+		order = "desc"
+	}
+	query := s.db.Model(&models.UserMemory{}).Where("user_id = ?", userID)
+	switch status {
+	case "active", "tentative", "retracted", "superseded":
+		query = query.Where("status = ?", status)
+	default:
+		// 未指定状态时展示未失效记忆。
+		query = query.Where("status IN ?", []string{"active", "tentative"})
+	}
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var rows []models.UserMemory
+	err := query.Order(column + " " + order + ", id " + order).
+		Offset(offset).Limit(limit).Find(&rows).Error
+	return rows, total, err
 }

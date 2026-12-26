@@ -26,11 +26,14 @@ func Setup(cfg *config.Settings, db *store.Store) *gin.Engine {
 
 	// 初始化各 Handler
 	healthHandler := handlers.NewHealthHandler(db, cfg)
-	userHandler := handlers.NewUserHandler(db)
+	userHandler := handlers.NewUserHandler(db, cfg)
 	chatHandler := handlers.NewChatHandler(db, cfg)
 	knowledgeHandler := handlers.NewKnowledgeHandler(db, cfg)
 	toolHandler := handlers.NewToolHandler(db)
 	traceHandler := handlers.NewTraceHandler(db)
+	usageHandler := handlers.NewUsageHandler(db, cfg)
+	memoryHandler := handlers.NewMemoryHandler(db, cfg)
+	llmKeyHandler := handlers.NewLLMKeyHandler(db, cfg)
 
 	// 根路由与健康检查（不带前缀，对齐 Python）
 	registerHealthRoutes(router, healthHandler)
@@ -40,10 +43,17 @@ func Setup(cfg *config.Settings, db *store.Store) *gin.Engine {
 	{
 		registerHealthV1Routes(v1, healthHandler)
 		registerUserRoutes(v1, userHandler)
-		registerChatRoutes(v1, chatHandler)
-		registerKnowledgeRoutes(v1, knowledgeHandler)
-		registerToolRoutes(v1, toolHandler)
-		registerTraceRoutes(v1, traceHandler)
+
+		// 以下接口必须携带登录令牌，用户身份只从令牌解析。
+		authed := v1.Group("", middleware.RequireAuth(db))
+		registerAccountRoutes(authed, userHandler)
+		registerChatRoutes(authed, chatHandler)
+		registerKnowledgeRoutes(authed, knowledgeHandler)
+		registerToolRoutes(authed, toolHandler)
+		registerTraceRoutes(authed, traceHandler)
+		registerUsageRoutes(authed, usageHandler)
+		registerMemoryRoutes(authed, memoryHandler)
+		registerLLMKeyRoutes(authed, llmKeyHandler)
 	}
 
 	return router

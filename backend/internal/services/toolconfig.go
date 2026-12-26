@@ -14,11 +14,11 @@ import (
 
 // ToolConfigResponse 完整工具清单与当前用户的配置快照。
 type ToolConfigResponse struct {
-	UserID     string                 `json:"user_id"`
-	Categories []toolCategoryItem     `json:"categories"`
-	Services   []toolServiceItem      `json:"services"`
-	Tools      []toolItem             `json:"tools"`
-	UpdatedAt  *time.Time             `json:"updated_at"`
+	UserID     string             `json:"user_id"`
+	Categories []toolCategoryItem `json:"categories"`
+	Services   []toolServiceItem  `json:"services"`
+	Tools      []toolItem         `json:"tools"`
+	UpdatedAt  *time.Time         `json:"updated_at"`
 }
 
 type toolCategoryItem struct {
@@ -84,12 +84,12 @@ func BuildToolConfigResponse(userID string, rows []store.UserToolConfig) *ToolCo
 		toolEnabled := policy.Enabled2(tool.ScopeTool, def.Spec.Name)
 		reason := tool.UnavailableReason(def)
 		toolItems = append(toolItems, toolItem{
-			Name: def.Spec.Name,
+			Name:  def.Spec.Name,
 			Title: def.Title, Description: def.Summary,
 			Source: string(def.Source), Service: string(def.Service),
 			Enabled: toolEnabled, CategoryEnabled: categoryEnabled, ServiceEnabled: serviceEnabled,
-			Available: reason == "",
-			EffectiveEnabled: categoryEnabled && serviceEnabled && toolEnabled && reason == "",
+			Available:         reason == "",
+			EffectiveEnabled:  categoryEnabled && serviceEnabled && toolEnabled && reason == "",
 			UnavailableReason: reason, InputSchema: def.Spec.Parameters,
 		})
 	}
@@ -128,7 +128,7 @@ func BuildToolConfigResponse(userID string, rows []store.UserToolConfig) *ToolCo
 		}
 		serviceItems = append(serviceItems, toolServiceItem{
 			ID: serviceID, Name: meta[0], Description: meta[2], Source: meta[1],
-			Enabled: policy.Enabled2(tool.ScopeService, serviceID),
+			Enabled:   policy.Enabled2(tool.ScopeService, serviceID),
 			Available: anyAvailable, UnavailableReason: reason,
 			ToolCount: len(related), ActiveCount: active,
 		})
@@ -160,7 +160,7 @@ func BuildToolConfigResponse(userID string, rows []store.UserToolConfig) *ToolCo
 		}
 		categoryItems = append(categoryItems, toolCategoryItem{
 			Source: source, Name: meta[0], Description: meta[1],
-			Enabled: policy.Enabled2(tool.ScopeCategory, source),
+			Enabled:      policy.Enabled2(tool.ScopeCategory, source),
 			ServiceCount: serviceCount, ToolCount: len(related), ActiveCount: active,
 		})
 	}

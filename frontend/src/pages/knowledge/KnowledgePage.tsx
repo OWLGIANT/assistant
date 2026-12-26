@@ -38,6 +38,9 @@ import type {
   IngestParameters,
   IngestPreviewResult,
   KnowledgeSearchResult,
+  KnowledgeSearchTrace,
+  KnowledgeQueryPlan,
+  KnowledgeTraceCandidate,
   KnowledgeRAGSettings,
   KnowledgeRuntimeInfo,
   KnowledgeDomainType,
@@ -53,7 +56,7 @@ const STATUS_LABELS: Record<KnowledgeDocumentStatus, string> = {
 
 const DEFAULT_RAG_SETTINGS: KnowledgeRAGSettings = {
   knowledge_enabled: true,
-  top_k: 5,
+  top_k: 8,
   candidate_k: 30,
   hybrid_enabled: true,
   keyword_candidate_k: 30,
@@ -70,37 +73,65 @@ const DEFAULT_RAG_SETTINGS: KnowledgeRAGSettings = {
   rerank_model: 'BAAI/bge-reranker-v2-m3',
   rerank_timeout: 20,
   min_similarity: 0.6,
+  vector_recall_min_similarity: 0.2,
+  vector_recall_threshold_enabled: false,
+  rerank_min_score: 0,
+  final_token_budget: 6000,
+  per_document_chunk_cap: 3,
+  adaptive_retrieval_enabled: true,
   max_upload_mb: 20,
+  parent_child_enabled: true,
+  parent_full_doc_chars: 6000,
+  parent_section_chars: 3000,
+  parent_window_neighbors: 1,
+  parent_merge_ratio: 0.5,
+  context_token_budget: 12000,
 }
 
 type NumberSettingKey = {
   [K in keyof KnowledgeRAGSettings]: KnowledgeRAGSettings[K] extends number ? K : never
 }[keyof KnowledgeRAGSettings]
 
-const RETRIEVAL_NUMBER_FIELDS: {
+type RetrievalNumberField = {
   key: NumberSettingKey
   label: string
   min: number
   max: number
   step?: number
   hint: string
-}[] = [
-  { key: 'top_k', label: '最终 TopN', min: 1, max: 50, hint: 'rerank 后注入回答和返回的片段数' },
-  { key: 'candidate_k', label: '向量候选数', min: 1, max: 200, hint: '向量通道参与 RRF 的候选上限' },
-  { key: 'keyword_candidate_k', label: '关键词候选数', min: 1, max: 200, hint: 'BM25 / 关键词通道候选上限' },
+}
+
+const FINAL_NUMBER_FIELDS: RetrievalNumberField[] = [
+  { key: 'top_k', label: '最大片段数（硬上限）', min: 1, max: 50, hint: '最终注入回答和测试返回的最大条数；普通事实题通常由 Token 预算提前收敛' },
+  { key: 'final_token_budget', label: '上下文 Token 预算', min: 500, max: 32000, step: 100, hint: '按中英文混合估算的软预算，避免固定条数在长表格/短问答之间不稳定' },
+  { key: 'per_document_chunk_cap', label: '单文档片段配额', min: 1, max: 20, hint: '只限制每篇文档进入引用的片段数；开启父子检索后，送给模型的内容按下方参数扩展' },
+  { key: 'context_token_budget', label: '扩展上下文 Token 预算', min: 500, max: 64000, step: 100, hint: '命中片段扩展为整篇或章节后的总预算；不足时整篇降为章节、章节降为前后片段' },
+  { key: 'parent_full_doc_chars', label: '整篇文档上限（字符）', min: 500, max: 200000, step: 500, hint: '文档不超过该长度时，命中后把整篇交给模型' },
+  { key: 'parent_section_chars', label: '章节上限（字符）', min: 200, max: 50000, step: 100, hint: '超过整篇上限的大文档改为给出命中章节；章节超过该长度时只给出命中片段及相邻内容' },
+  { key: 'parent_window_neighbors', label: '相邻片段数', min: 0, max: 5, hint: '章节过长时，命中片段前后各补充的分块数量' },
+  { key: 'parent_merge_ratio', label: '整篇合并比例', min: 0.05, max: 1, step: 0.05, hint: '大文档中命中片段占全部分块的比例达到该值时，合并为整篇；仍受扩展预算限制' },
+]
+
+const RECALL_NUMBER_FIELDS: RetrievalNumberField[] = [
+  { key: 'candidate_k', label: '向量候选数', min: 1, max: 200, hint: '向量通道参与 RRF 的候选上限；召回阶段建议宽一些' },
+  { key: 'keyword_candidate_k', label: '关键词候选数', min: 1, max: 200, hint: 'BM25 / 关键词通道候选上限，适合型号、错误码和专有名词' },
   { key: 'keyword_min_coverage', label: '关键词最低覆盖率', min: 0, max: 1, step: 0.05, hint: '过滤与问题重合过少的关键词结果' },
   { key: 'graph_candidate_k', label: '图谱候选数', min: 1, max: 200, hint: '实体一度关系扩展后的片段上限' },
   { key: 'graph_min_coverage', label: '实体链接最低覆盖率', min: 0, max: 1, step: 0.05, hint: '查询实体与图谱节点的匹配门槛' },
-  { key: 'rrf_k', label: 'RRF 平滑常数', min: 1, max: 1000, hint: '越大则不同名次之间的分差越小，通常 60' },
-  { key: 'rerank_candidate_k', label: 'Rerank 候选数', min: 1, max: 200, hint: 'RRF 后送入精排模型的最大片段数' },
-  { key: 'min_similarity', label: '向量最低相似度', min: 0, max: 1, step: 0.01, hint: '仅约束向量通道；关键词和图谱可通过精确匹配补回' },
+  { key: 'rrf_k', label: 'RRF 平滑常数', min: 1, max: 1000, hint: '越大则不同名次之间的分差越小，通常保持 60' },
+  { key: 'vector_recall_min_similarity', label: '向量召回前宽松阈值', min: 0, max: 1, step: 0.01, hint: '只在开启左侧开关后生效；它不是 rerank 后的最终相关度门' },
 ]
 
-const GRAPH_NUMBER_FIELDS: typeof RETRIEVAL_NUMBER_FIELDS = [
+const RERANK_NUMBER_FIELDS: RetrievalNumberField[] = [
+  { key: 'rerank_candidate_k', label: 'Rerank 候选池', min: 1, max: 200, hint: 'RRF 后送入精排模型的最大候选数；精排返回数已与最终 TopK 解耦' },
+  { key: 'rerank_min_score', label: 'Rerank 后最低分', min: 0, max: 1, step: 0.01, hint: '0 表示关闭硬阈值；启用前应先用检索诊断和评测集校准当前 rerank 模型分数' },
+]
+
+const GRAPH_NUMBER_FIELDS: RetrievalNumberField[] = [
   { key: 'graph_batch_chars', label: 'LLM 抽取批次字符数', min: 500, max: 100000, step: 500, hint: '仅影响新索引和图谱回填的抽取批次' },
 ]
 
-const UPLOAD_NUMBER_FIELDS: typeof RETRIEVAL_NUMBER_FIELDS = [
+const UPLOAD_NUMBER_FIELDS: RetrievalNumberField[] = [
   { key: 'max_upload_mb', label: '单文件上传上限（MB）', min: 1, max: 200, hint: '保存后对后续上传立即生效' },
 ]
 
@@ -119,6 +150,271 @@ function formatTime(value: string | null): string {
   if (!value) return '尚未完成索引'
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
+}
+
+const TRACE_CHANNEL_LABELS = {
+  vector: '向量',
+  keyword: '关键词',
+  graph: '图谱',
+} as const
+
+function formatTraceNumber(value: number | null | undefined, digits = 4): string {
+  return typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : '—'
+}
+
+function traceCandidateTitle(candidate: {
+  document_title?: string
+  document_path?: string
+  document_id?: number
+}): string {
+  return candidate.document_title || candidate.document_path || `文档 #${candidate.document_id ?? '?'}`
+}
+
+function TraceCandidateRow({ rank, candidate }: { rank: number; candidate: KnowledgeTraceCandidate }) {
+  return (
+    <div className="kb-trace-item">
+      <span className="kb-trace-rank">{rank + 1}</span>
+      <div className="kb-trace-main">
+        <div className="kb-trace-item-head">
+          <strong>{traceCandidateTitle(candidate)}</strong>
+          <span>RRF {formatTraceNumber(candidate.rrf_score)}</span>
+        </div>
+        {candidate.content_preview && <p>{candidate.content_preview}</p>}
+        <div className="kb-trace-meta">
+          <span>chunk {candidate.chunk_index}</span>
+          <span>ID {candidate.chunk_id}</span>
+          {candidate.section && <span>{candidate.section}</span>}
+          <span>相似 {formatTraceNumber(candidate.similarity, 3)}</span>
+          {candidate.coverage !== undefined && <span>覆盖 {formatTraceNumber(candidate.coverage, 3)}</span>}
+          {candidate.graph_score !== undefined && candidate.graph_score > 0 && (
+            <span>图谱分 {formatTraceNumber(candidate.graph_score, 3)}</span>
+          )}
+          {candidate.recall_channels?.map((channel) => (
+            <span key={channel}>{TRACE_CHANNEL_LABELS[channel]}</span>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function RetrievalTracePanel({ trace, mergedPlan = false }: { trace: KnowledgeSearchTrace; mergedPlan?: boolean }) {
+  const search = trace.search
+  const channelKeys = ['vector', 'keyword', 'graph'] as const
+  const settingKeys = [
+    'top_k', 'final_token_budget', 'per_document_chunk_cap', 'candidate_k',
+    'keyword_candidate_k', 'graph_candidate_k', 'rerank_candidate_k',
+    'vector_recall_threshold_enabled', 'vector_recall_min_similarity', 'rerank_min_score',
+    'adaptive_retrieval_enabled', 'keyword_min_coverage', 'graph_min_coverage', 'rrf_k', 'rerank_model',
+    'parent_child_enabled', 'context_token_budget',
+  ]
+
+  return (
+    <details className="kb-trace">
+      <summary>检索诊断轨迹：Token、通道候选、RRF、rerank 与截断</summary>
+      <div className="kb-trace-body">
+        {mergedPlan && (
+          <p className="kb-plan-analysis">
+            以下轨迹对应原查询；启用 LLM 查询计划后，顶部结果是原查询、重写句和子查询 round-robin 合并后的列表，重写句与子查询轨迹见上方面板。
+          </p>
+        )}
+        <section className="kb-trace-section">
+          <h4>查询分词</h4>
+          <div className="kb-trace-tokens">
+            {trace.unique_query_tokens.map((token) => <code key={token}>{token}</code>)}
+          </div>
+        </section>
+
+        <section className="kb-trace-section">
+          <h4>本次实际窗口</h4>
+          <div className="kb-trace-tokens">
+            {settingKeys.map((key) => (
+              <span key={key} className="kb-trace-setting">
+                <b>{key}</b>
+                {String(trace.effective_settings[key] ?? '—')}
+              </span>
+            ))}
+          </div>
+        </section>
+
+        {trace.adaptive && (
+          <section className="kb-trace-section">
+            <h4>自适应查询画像</h4>
+            <div className="kb-trace-tokens">
+              <span className="kb-trace-setting"><b>意图</b>{trace.adaptive.intent}</span>
+              <span className="kb-trace-setting"><b>启用</b>{String(trace.adaptive.enabled)}</span>
+              <span className="kb-trace-setting"><b>额外召回</b>{trace.adaptive.extra_searches}</span>
+              {trace.adaptive.identifiers.map((item) => <code key={`id-${item}`}>{item}</code>)}
+              {trace.adaptive.entities.map((item) => <code key={`entity-${item}`}>{item}</code>)}
+            </div>
+            {trace.adaptive.queries.length > 0 && (
+              <p className="kb-trace-empty">实体检索：{trace.adaptive.queries.join(' / ')}</p>
+            )}
+          </section>
+        )}
+
+        {search && channelKeys.map((key) => {
+          const channel = search.channels[key]
+          if (!channel) return null
+          return (
+            <section className="kb-trace-section" key={key}>
+              <h4>{TRACE_CHANNEL_LABELS[key]}通道候选（{channel.count}）</h4>
+              {channel.candidates.length === 0 ? (
+                <p className="kb-trace-empty">无通过该通道过滤后的候选。</p>
+              ) : channel.candidates.map((candidate, index) => (
+                <TraceCandidateRow
+                  key={`${key}-${candidate.chunk_id}-${index}`}
+                  rank={index}
+                  candidate={candidate}
+                />
+              ))}
+            </section>
+          )
+        })}
+
+        {search && (
+          <section className="kb-trace-section">
+            <h4>
+              RRF 融合顺序（{search.fusion.candidate_count}，截断上限 {search.fusion.limit}
+              {search.fusion.truncated ? '，已截断' : ''}）
+            </h4>
+            {search.fusion.candidates.map((candidate, index) => (
+              <TraceCandidateRow
+                key={`fusion-${candidate.chunk_id}-${index}`}
+                rank={index}
+                candidate={candidate}
+              />
+            ))}
+          </section>
+        )}
+
+        {trace.rerank && (
+          <section className="kb-trace-section">
+            <h4>
+              Rerank 返回顺序（{trace.rerank.applied ? `返回 ${trace.rerank.results.length} 条` : '未应用'}
+              ；输入 {trace.rerank.candidate_count} / TopN {trace.rerank.top_n}）
+            </h4>
+            {trace.rerank.error && <p className="kb-pipeline-error">{trace.rerank.error}</p>}
+            {trace.rerank.results.map((result, index) => (
+              <div className="kb-trace-item" key={`rerank-${result.chunk_id}-${index}`}>
+                <span className="kb-trace-rank">{index + 1}</span>
+                <div className="kb-trace-main">
+                  <div className="kb-trace-item-head">
+                    <strong>{traceCandidateTitle(result)}</strong>
+                    <span>rerank {formatTraceNumber(result.score)}</span>
+                  </div>
+                  <div className="kb-trace-meta">
+                    <span>原始位置 {result.index + 1}</span>
+                    <span>chunk {result.chunk_index}</span>
+                    <span>ID {result.chunk_id}</span>
+                    <span>{result.document_path}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </section>
+        )}
+
+        {trace.final && (
+          <section className="kb-trace-section">
+            <h4>最终选择</h4>
+            <p className="kb-trace-empty">
+              重排/融合候选 {trace.final.candidate_count} → 返回 {trace.final.returned_count}，硬上限 {trace.final.limit}
+              {typeof trace.final.estimated_tokens === 'number' && typeof trace.final.token_budget === 'number'
+                ? `；估算 ${trace.final.estimated_tokens}/${trace.final.token_budget} tokens`
+                : ''}
+              {typeof trace.final.filtered_by_score === 'number' && trace.final.filtered_by_score > 0
+                ? `；分数过滤 ${trace.final.filtered_by_score}`
+                : ''}
+              {typeof trace.final.deduplicated_count === 'number' && trace.final.deduplicated_count > 0
+                ? `；去重 ${trace.final.deduplicated_count}`
+                : ''}
+              {trace.final.strategy ? `；策略 ${trace.final.strategy}` : ''}
+            </p>
+            <div className="kb-trace-tokens">
+              {trace.final.chunk_ids.map((id) => <code key={id}>{id}</code>)}
+            </div>
+          </section>
+        )}
+      </div>
+    </details>
+  )
+}
+
+function queryPlanRoleLabel(role: string): string {
+  if (role === 'original') return '原查询'
+  if (role === 'rewritten') return '重写查询'
+  return '子查询'
+}
+
+function QueryPlanPanel({ plan }: { plan: KnowledgeQueryPlan }) {
+  const originalQuery = plan.queries.find((item) => item.role === 'original')?.query
+  const expandedQueryCount = plan.queries.filter((item) => item.role !== 'original').length
+
+  return (
+    <details className="kb-trace kb-query-plan" open={plan.applied}>
+      <summary>
+        LLM 查询计划{plan.applied ? `：查询重写并执行 ${expandedQueryCount} 个扩展查询` : '：未生效，已回退原查询'}
+        （{plan.latency_ms}ms）
+      </summary>
+      <div className="kb-trace-body">
+        {plan.fallback_reason && <p className="kb-pipeline-error">{plan.fallback_reason}</p>}
+        {plan.applied && (
+          <p className="kb-plan-analysis">
+            顶部 pipeline 为原查询、重写查询和全部子查询的计数聚合；顶部 chunks 按各查询名次 round-robin 去重合并。
+          </p>
+        )}
+        {plan.rewritten_query && (
+          <section className="kb-trace-section kb-plan-rewrite">
+            <h4>大模型查询重写句</h4>
+            {originalQuery && (
+              <p className="kb-plan-rewrite-from">
+                <span>原句</span>
+                {originalQuery}
+              </p>
+            )}
+            <p className="kb-plan-rewrite-arrow" aria-hidden="true">↓</p>
+            <p className="kb-plan-rewrite-to">
+              <span>重写</span>
+              <strong>{plan.rewritten_query}</strong>
+            </p>
+          </section>
+        )}
+        {plan.analysis && <p className="kb-plan-analysis">{plan.analysis}</p>}
+        <section className="kb-trace-section">
+          <h4>意图、实体与别名</h4>
+          <div className="kb-trace-tokens">
+            {plan.intent && (
+              <span className="kb-trace-setting"><b>intent</b>{plan.intent}</span>
+            )}
+            {plan.entities.map((entity) => <code key={`entity-${entity}`}>{entity}</code>)}
+            {plan.aliases.map((alias) => <code key={`alias-${alias}`}>{alias}</code>)}
+          </div>
+        </section>
+        <section className="kb-trace-section">
+          <h4>原句、重写句与子查询执行轨迹</h4>
+          <div className="kb-plan-queries">
+            {plan.queries.map((item, index) => (
+              <div className="kb-plan-query" key={`${item.role}-${index}-${item.query}`}>
+                <div className="kb-trace-item-head">
+                  <strong>{queryPlanRoleLabel(item.role)}：{item.query}</strong>
+                  <span>{item.status} · {item.chunk_count} 条</span>
+                </div>
+                {item.error && <p className="kb-plan-query-error" role="alert">{item.error}</p>}
+                {item.role !== 'original' && item.trace && <RetrievalTracePanel trace={item.trace} />}
+              </div>
+            ))}
+          </div>
+        </section>
+        {plan.warnings.length > 0 && (
+          <section className="kb-trace-section">
+            <h4>降级/修正提示</h4>
+            {plan.warnings.map((warning) => <p className="kb-trace-empty" key={warning}>{warning}</p>)}
+          </section>
+        )}
+      </div>
+    </details>
+  )
 }
 
 export function KnowledgePage() {
@@ -183,12 +479,23 @@ export function KnowledgePage() {
 
   const [query, setQuery] = useState('')
   const [topK, setTopK] = useState('')
-  const [similarity, setSimilarity] = useState('0.60')
+  const [similarity, setSimilarity] = useState('')
+  const [rerankScore, setRerankScore] = useState('')
+  const [useLLMQueryPlan, setUseLLMQueryPlan] = useState(false)
   const [searching, setSearching] = useState(false)
   const [searchResult, setSearchResult] = useState<KnowledgeSearchResult | null>(null)
+  const searchResultRef = useRef<HTMLDivElement | null>(null)
 
   const selectedKb = bases.find((item) => item.id === selectedKbId) ?? null
   const canManageSelectedKb = selectedKb?.is_owner ?? false
+
+  useEffect(() => {
+    if (!searchResult) return
+    const timer = window.setTimeout(() => {
+      searchResultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 60)
+    return () => window.clearTimeout(timer)
+  }, [searchResult])
 
   const refresh = useCallback(async (silent = false, kbId = selectedKbId) => {
     if (!silent) setLoading(true)
@@ -643,13 +950,18 @@ export function KnowledgePage() {
       if (threshold !== undefined && (!Number.isFinite(threshold) || threshold < 0 || threshold > 1)) {
         throw new Error('相似度需为 0 到 1 之间的数字')
       }
+      const parsedRerankScore = rerankScore.trim() === '' ? undefined : Number(rerankScore)
+      if (parsedRerankScore !== undefined && (!Number.isFinite(parsedRerankScore) || parsedRerankScore < 0 || parsedRerankScore > 1)) {
+        throw new Error('Rerank 分数需为 0 到 1 之间的数字')
+      }
       const parsedTopK = topK.trim() === '' ? undefined : Number(topK)
       if (parsedTopK !== undefined && (!Number.isInteger(parsedTopK) || parsedTopK < 1 || parsedTopK > 50)) {
         throw new Error('TopK 需为 1 到 50 之间的整数，或留空使用服务端配置')
       }
-      setSearchResult(await testKnowledgeRetrieval(
-        query.trim(), parsedTopK, threshold, userId, selectedKbId ?? undefined,
-      ))
+      const result = await testKnowledgeRetrieval(
+        query.trim(), parsedTopK, threshold, userId, selectedKbId ?? undefined, useLLMQueryPlan, parsedRerankScore,
+      )
+      setSearchResult(result)
     } catch (err) {
       setError(err instanceof Error ? err.message : '检索失败')
     } finally {
@@ -1154,13 +1466,14 @@ export function KnowledgePage() {
             </div>
 
             <div className="kb-settings-group">
-              <div className="kb-settings-group-title">总开关与召回融合</div>
+              <div className="kb-settings-group-title">通用上下文策略</div>
               <div className="kb-switch-grid">
                 <label><input type="checkbox" checked={ragSettings.knowledge_enabled} onChange={(e) => setRagSettings({ ...ragSettings, knowledge_enabled: e.target.checked })} />启用知识库检索</label>
-                <label><input type="checkbox" checked={ragSettings.hybrid_enabled} onChange={(e) => setRagSettings({ ...ragSettings, hybrid_enabled: e.target.checked })} />关键词召回</label>
+                <label><input type="checkbox" checked={ragSettings.adaptive_retrieval_enabled} onChange={(e) => setRagSettings({ ...ragSettings, adaptive_retrieval_enabled: e.target.checked })} />对比/多实体问题自适应召回与覆盖</label>
+                <label><input type="checkbox" checked={ragSettings.parent_child_enabled} onChange={(e) => setRagSettings({ ...ragSettings, parent_child_enabled: e.target.checked })} />父子检索：命中片段所在文档补充整篇或章节后再交给模型</label>
               </div>
               <div className="kb-param-grid">
-                {RETRIEVAL_NUMBER_FIELDS.map((field) => (
+                {FINAL_NUMBER_FIELDS.map((field) => (
                   <label className="kb-field" key={field.key} title={field.hint}>
                     <span className="kb-field-label">{field.label}</span>
                     <input
@@ -1176,6 +1489,38 @@ export function KnowledgePage() {
                   </label>
                 ))}
               </div>
+              <details className="kb-advanced-settings">
+                <summary>高级召回 / 融合参数（通常保持默认）</summary>
+                <div className="kb-switch-grid">
+                  <label><input type="checkbox" checked={ragSettings.hybrid_enabled} onChange={(e) => setRagSettings({ ...ragSettings, hybrid_enabled: e.target.checked })} />关键词召回</label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={ragSettings.vector_recall_threshold_enabled}
+                      onChange={(e) => setRagSettings({ ...ragSettings, vector_recall_threshold_enabled: e.target.checked })}
+                    />
+                    启用向量召回前宽松阈值
+                  </label>
+                </div>
+                <div className="kb-param-grid">
+                  {RECALL_NUMBER_FIELDS.map((field) => (
+                    <label className="kb-field" key={field.key} title={field.hint}>
+                      <span className="kb-field-label">{field.label}</span>
+                      <input
+                        className="kb-input"
+                        type="number"
+                        min={field.min}
+                        max={field.max}
+                        step={field.step ?? 1}
+                        value={ragSettings[field.key]}
+                        disabled={field.key === 'vector_recall_min_similarity' && !ragSettings.vector_recall_threshold_enabled}
+                        onChange={(e) => updateRagNumber(field.key, e.target.value)}
+                      />
+                      <span className="kb-field-hint">{field.hint}</span>
+                    </label>
+                  ))}
+                </div>
+              </details>
             </div>
 
             <div className="kb-settings-group">
@@ -1184,6 +1529,21 @@ export function KnowledgePage() {
                 <label><input type="checkbox" checked={ragSettings.rerank_enabled} onChange={(e) => setRagSettings({ ...ragSettings, rerank_enabled: e.target.checked })} />启用 rerank；失败时保留 RRF 顺序</label>
               </div>
               <div className="kb-param-grid">
+                {RERANK_NUMBER_FIELDS.map((field) => (
+                  <label className="kb-field" key={field.key} title={field.hint}>
+                    <span className="kb-field-label">{field.label}</span>
+                    <input
+                      className="kb-input"
+                      type="number"
+                      min={field.min}
+                      max={field.max}
+                      step={field.step ?? 1}
+                      value={ragSettings[field.key]}
+                      onChange={(e) => updateRagNumber(field.key, e.target.value)}
+                    />
+                    <span className="kb-field-hint">{field.hint}</span>
+                  </label>
+                ))}
                 <label className="kb-field">
                   <span className="kb-field-label">Rerank 模型</span>
                   <input className="kb-input" value={ragSettings.rerank_model} onChange={(e) => setRagSettings({ ...ragSettings, rerank_model: e.target.value })} />
@@ -1261,25 +1621,43 @@ export function KnowledgePage() {
             />
             <div className="kb-search-options">
               <label>
-                Top K
+                本次最大条数
                 <input
                   className="kb-input"
                   type="number"
                   min={1}
                   max={50}
                   value={topK}
-                  placeholder="默认"
+                  placeholder="默认 8"
                   onChange={(event) => setTopK(event.target.value)}
                 />
               </label>
               <label>
-                最低相似度
+                临时向量阈值
                 <input
                   className="kb-input"
                   value={similarity}
                   onChange={(event) => setSimilarity(event.target.value)}
-                  placeholder="0.60"
+                  placeholder="留空走系统策略"
                 />
+              </label>
+              <label>
+                临时 Rerank 分
+                <input
+                  className="kb-input"
+                  value={rerankScore}
+                  onChange={(event) => setRerankScore(event.target.value)}
+                  placeholder="留空走系统策略"
+                />
+              </label>
+              <label className="kb-search-plan-toggle">
+                <input
+                  type="checkbox"
+                  checked={useLLMQueryPlan}
+                  onChange={(event) => setUseLLMQueryPlan(event.target.checked)}
+                  disabled={searching}
+                />
+                LLM 查询计划
               </label>
               <button
                 className="kb-button kb-button-primary"
@@ -1289,21 +1667,32 @@ export function KnowledgePage() {
                 {searching ? '检索中…' : '测试检索'}
               </button>
             </div>
+            <p className="kb-param-tip">这里的条数、向量阈值和 Rerank 分数仅用于本次诊断，不会保存为正式聊天配置；正式默认值在下方“检索设置”。</p>
 
             {searchResult && (
-              <div className="kb-search-result">
+              <div className="kb-search-result" ref={searchResultRef}>
                 <div className="kb-search-summary">
-                  状态：{searchResult.status} · TopK {searchResult.top_k} · 阈值 {searchResult.min_similarity.toFixed(2)} · 模型 {searchResult.query_embedding_model || '未配置'}
+                  状态：{searchResult.status} · 最大条数 {searchResult.top_k} · 向量召回阈值 {typeof searchResult.min_similarity === 'number' ? searchResult.min_similarity.toFixed(2) : '关闭/系统策略'} · 模型 {searchResult.query_embedding_model || '未配置'}
                 </div>
+                {searchResult.error && (
+                  <div className="kb-search-error" role="alert">
+                    检索失败：{searchResult.error}
+                  </div>
+                )}
                 {searchResult.pipeline && (
                   <div className="kb-pipeline">
                     <span>向量 {searchResult.pipeline.vector_candidates}</span>
                     <span>关键词 {searchResult.pipeline.keyword_candidates}</span>
                     <span>图谱 {searchResult.pipeline.graph_candidates}</span>
                     <span>RRF 去重 {searchResult.pipeline.fused_candidates}</span>
+                    {Array.isArray(searchResult.pipeline.adaptive_queries) && searchResult.pipeline.adaptive_queries.length > 0 && (
+                      <span>自适应子查询 {searchResult.pipeline.adaptive_queries.length}</span>
+                    )}
                     <span>
                       rerank {searchResult.pipeline.rerank_applied
-                        ? `已完成（${searchResult.pipeline.rerank_candidates} 进 ${searchResult.chunks.length}）`
+                        ? searchResult.query_plan?.applied
+                          ? `已完成（各查询合计 ${searchResult.pipeline.rerank_candidates} 候选，合并后 ${searchResult.chunks.length}）`
+                          : `已完成（${searchResult.pipeline.rerank_candidates} 进 ${searchResult.chunks.length}）`
                         : searchResult.pipeline.rerank_enabled ? '未完成，保留 RRF 顺序' : '未启用'}
                     </span>
                     {searchResult.pipeline.rerank_error && (
@@ -1311,8 +1700,19 @@ export function KnowledgePage() {
                     )}
                   </div>
                 )}
+                {searchResult.query_plan && <QueryPlanPanel plan={searchResult.query_plan} />}
+                {searchResult.trace && (
+                  <RetrievalTracePanel
+                    trace={searchResult.trace}
+                    mergedPlan={searchResult.query_plan?.applied === true}
+                  />
+                )}
                 {searchResult.chunks.length === 0 ? (
-                  <div className="kb-empty">没有达到阈值的片段，可降低阈值或补充资料。</div>
+                  searchResult.status === 'error' ? (
+                    <div className="kb-empty">检索未完成，请先根据上方错误检查 Embedding/Rerank 凭证、网络或服务日志。</div>
+                  ) : (
+                    <div className="kb-empty">没有达到阈值的片段，可降低阈值或补充资料。</div>
+                  )
                 ) : searchResult.chunks.map((chunk, index) => (
                   <article className="kb-hit" key={`${chunk.document_path}-${chunk.chunk_index}-${index}`}>
                     <div className="kb-hit-head">

@@ -23,12 +23,11 @@ func NewToolHandler(st *store.Store) *ToolHandler {
 // @Description 获取用户的工具和MCP配置信息
 // @Tags 工具
 // @Produce json
-// @Param user_id query string false "用户ID"
 // @Success 200 {object} map[string]interface{} "工具配置信息"
 // @Failure 500 {object} map[string]string "服务器错误"
 // @Router /api/v1/tools [get]
 func (h *ToolHandler) GetConfig(c *gin.Context) {
-	out, err := services.GetToolConfig(h.store, c.Query("user_id"))
+	out, err := services.GetToolConfig(h.store, CurrentUserID(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"detail": err.Error()})
 		return
@@ -38,8 +37,7 @@ func (h *ToolHandler) GetConfig(c *gin.Context) {
 
 // UpdateConfigRequest 更新工具配置请求
 type UpdateConfigRequest struct {
-	UserID  string                      `json:"user_id"`  // 用户ID
-	Changes []services.ToolConfigChange `json:"changes"`  // 配置变更列表
+	Changes []services.ToolConfigChange `json:"changes"` // 配置变更列表
 }
 
 // UpdateConfig 更新工具开关
@@ -58,7 +56,7 @@ func (h *ToolHandler) UpdateConfig(c *gin.Context) {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"detail": err.Error()})
 		return
 	}
-	out, err := services.UpdateToolConfig(h.store, body.UserID, body.Changes)
+	out, err := services.UpdateToolConfig(h.store, CurrentUserID(c), body.Changes)
 	if err != nil {
 		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 		return
@@ -71,11 +69,10 @@ func (h *ToolHandler) UpdateConfig(c *gin.Context) {
 // @Description 将用户的工具配置恢复为默认设置
 // @Tags 工具
 // @Produce json
-// @Param user_id query string false "用户ID"
 // @Success 200 {object} map[string]interface{} "重置后的配置"
 // @Router /api/v1/tools/config [delete]
 func (h *ToolHandler) ResetConfig(c *gin.Context) {
-	out, err := services.ResetToolConfig(h.store, c.Query("user_id"))
+	out, err := services.ResetToolConfig(h.store, CurrentUserID(c))
 	if err != nil {
 		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 		return

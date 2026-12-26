@@ -106,7 +106,19 @@ export interface KnowledgeRAGSettings {
   rerank_model: string
   rerank_timeout: number
   min_similarity: number
+  vector_recall_min_similarity: number
+  vector_recall_threshold_enabled: boolean
+  rerank_min_score: number
+  final_token_budget: number
+  per_document_chunk_cap: number
+  adaptive_retrieval_enabled: boolean
   max_upload_mb: number
+  parent_child_enabled: boolean
+  parent_full_doc_chars: number
+  parent_section_chars: number
+  parent_window_neighbors: number
+  parent_merge_ratio: number
+  context_token_budget: number
 }
 
 export interface KnowledgeRuntimeInfo {
@@ -117,6 +129,8 @@ export interface KnowledgeRuntimeInfo {
 
 export interface KnowledgeSearchHit {
   content: string
+  /** 父子检索：该命中片段所属上下文的扩展级别 */
+  context_mode?: 'document' | 'section' | 'window' | 'chunk'
   score: number
   source: string
   document_path: string
@@ -150,6 +164,103 @@ export interface KnowledgeRetrievalPipeline {
   rerank_applied: boolean
   rerank_model: string
   rerank_error: string
+  adaptive_queries?: string[] | null
+}
+
+export interface KnowledgeTraceCandidate {
+  chunk_id: number
+  document_id: number
+  document_title: string
+  document_path: string
+  chunk_index: number
+  section: string
+  content_preview: string
+  similarity: number
+  coverage?: number
+  graph_score?: number
+  rrf_score?: number
+  match_type?: string
+  recall_channels?: ('vector' | 'keyword' | 'graph')[]
+}
+
+export interface KnowledgeTraceChannel {
+  count: number
+  candidates: KnowledgeTraceCandidate[]
+}
+
+export interface KnowledgeRerankTraceResult {
+  index: number
+  score: number
+  chunk_id: number
+  document_id: number
+  document_title: string
+  document_path: string
+  chunk_index: number
+}
+
+export interface KnowledgeAdaptiveTrace {
+  enabled: boolean
+  intent: string
+  identifiers: string[]
+  entities: string[]
+  exact_terms: string[]
+  queries: string[]
+  extra_searches: number
+}
+
+export interface KnowledgeContextUnit {
+  document_id: number
+  document_title: string
+  /** document=整篇文档 section=命中章节 window=命中片段及相邻内容 chunk=仅命中片段 */
+  mode: 'document' | 'section' | 'window' | 'chunk'
+  section?: string
+  tokens: number
+  chunk_indexes: number[]
+  hit_chunk_indexes: number[]
+  content: string
+}
+
+export interface KnowledgeSearchTrace {
+  query: string
+  query_tokens: string[]
+  unique_query_tokens: string[]
+  effective_settings: Record<string, string | number | boolean>
+  adaptive?: KnowledgeAdaptiveTrace | null
+  search?: {
+    query: string
+    query_tokens: string[]
+    unique_query_tokens: string[]
+    options: Record<string, string | number | boolean>
+    channels: Partial<Record<'vector' | 'keyword' | 'graph', KnowledgeTraceChannel>>
+    fusion: {
+      candidate_count: number
+      limit: number
+      truncated: boolean
+      candidates: KnowledgeTraceCandidate[]
+    }
+  }
+  rerank?: {
+    enabled: boolean
+    applied: boolean
+    model: string
+    candidate_count: number
+    top_n: number
+    error?: string
+    results: KnowledgeRerankTraceResult[]
+  }
+  final?: {
+    limit: number
+    candidate_count: number
+    returned_count: number
+    chunk_ids: number[]
+    token_budget?: number
+    estimated_tokens?: number
+    rerank_min_score?: number
+    per_document_cap?: number
+    filtered_by_score?: number
+    deduplicated_count?: number
+    strategy?: string
+  }
 }
 
 export interface IngestPreviewChunk {
@@ -188,11 +299,48 @@ export interface KnowledgeAuditLog {
   created_at: string
 }
 
+export interface KnowledgeQueryPlanQuery {
+  role: 'original' | 'rewritten' | 'subquery' | string
+  query: string
+  status: string
+  error?: string | null
+  chunk_count: number
+  pipeline: KnowledgeRetrievalPipeline
+  trace?: KnowledgeSearchTrace | null
+}
+
+export interface KnowledgeQueryPlan {
+  enabled: boolean
+  applied: boolean
+  model?: string
+  intent?: string
+  analysis?: string
+  rewritten_query?: string
+  entities: string[]
+  aliases: string[]
+  subqueries: string[]
+  latency_ms: number
+  fallback_reason?: string
+  warnings: string[]
+  queries: KnowledgeQueryPlanQuery[]
+}
+
 export interface KnowledgeSearchResult {
   status: 'disabled' | 'empty' | 'error' | 'no_match' | 'hits'
+  error?: string | null
   query_embedding_model: string
-  min_similarity: number
+  min_similarity?: number | null
+  vector_recall_min_similarity?: number
+  vector_recall_threshold_enabled?: boolean
+  rerank_min_score?: number
+  final_token_budget?: number
+  per_document_chunk_cap?: number
+  adaptive_retrieval_enabled?: boolean
+  /** 父子检索：命中片段扩展后真正送给模型的上下文 */
+  context_units?: KnowledgeContextUnit[]
   top_k: number
   chunks: KnowledgeSearchHit[]
   pipeline: KnowledgeRetrievalPipeline
+  trace?: KnowledgeSearchTrace | null
+  query_plan?: KnowledgeQueryPlan | null
 }

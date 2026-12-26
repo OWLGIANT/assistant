@@ -28,7 +28,7 @@ LOCAL_PORT  ?= 8000
 GO_BIN      ?= bin/assistant
 
 # ---------- 远程服务器配置 ----------
-REMOTE_HOST ?= 113.44.70.194
+REMOTE_HOST ?= 43.131.226.176
 REMOTE_PORT ?= 8000
 DEPLOY_USER ?= root
 DEPLOY_HOST ?= $(DEPLOY_USER)@$(REMOTE_HOST)
@@ -232,9 +232,9 @@ deploy: deploy-backend deploy-frontend
 deploy-backend:
 	@rsync -az --delete \
 		--exclude '.env' --exclude 'bin' \
-		./ $(DEPLOY_HOST):$(DEPLOY_DIR)/backend-go/
+		./ $(DEPLOY_HOST):$(DEPLOY_DIR)/backend/
 	@rsync -az ../deploy/docker-compose.yml $(DEPLOY_HOST):$(DEPLOY_DIR)/docker-compose.yml
-	@rsync -az ../backend/.env $(DEPLOY_HOST):$(DEPLOY_DIR)/.env.uploaded
+	@rsync -az ./.env $(DEPLOY_HOST):$(DEPLOY_DIR)/.env.uploaded
 	@ssh $(DEPLOY_HOST) "cd $(DEPLOY_DIR) && \
 		grep '^POSTGRES_PASSWORD=' .env 2>/dev/null | head -1 > .env.pg; \
 		awk '!/^POSTGRES_PASSWORD=/' .env.uploaded > .env && cat .env.pg >> .env && rm .env.uploaded .env.pg && chmod 600 .env && \

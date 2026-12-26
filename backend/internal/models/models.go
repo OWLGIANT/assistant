@@ -32,14 +32,14 @@ func (User) TableName() string { return "user" }
 
 // ChatSession 会话表，表名 chat_sessions。
 type ChatSession struct {
-	ID                      string    `gorm:"type:varchar(36);primaryKey" json:"id"`
-	UserID                  string    `gorm:"type:varchar(64);index;not null" json:"user_id"`
-	Title                   string    `gorm:"type:varchar(64);default:'新对话'" json:"title"`
-	Summary                 string    `gorm:"type:text;default:''" json:"summary"`
-	SummaryUntil            int64     `gorm:"default:0" json:"summary_until"`
-	KnowledgeBasesConfigured bool     `gorm:"default:false" json:"knowledge_bases_configured"`
-	CreatedAt               time.Time `gorm:"not null" json:"created_at"`
-	UpdatedAt               time.Time `gorm:"not null" json:"updated_at"`
+	ID                       string    `gorm:"type:varchar(36);primaryKey" json:"id"`
+	UserID                   string    `gorm:"type:varchar(64);index;not null" json:"user_id"`
+	Title                    string    `gorm:"type:varchar(64);default:'新对话'" json:"title"`
+	Summary                  string    `gorm:"type:text;default:''" json:"summary"`
+	SummaryUntil             int64     `gorm:"default:0" json:"summary_until"`
+	KnowledgeBasesConfigured bool      `gorm:"default:false" json:"knowledge_bases_configured"`
+	CreatedAt                time.Time `gorm:"not null" json:"created_at"`
+	UpdatedAt                time.Time `gorm:"not null" json:"updated_at"`
 }
 
 func (ChatSession) TableName() string { return "chat_sessions" }
@@ -62,11 +62,11 @@ func (ChatMessage) TableName() string { return "chat_messages" }
 
 // SessionMemory 会话语义记忆，表名 session_memory。
 type SessionMemory struct {
-	SessionID      string         `gorm:"type:varchar(36);primaryKey" json:"session_id"`
-	Tags           datatypes.JSON `gorm:"type:json;default:'[]'" json:"tags"`
-	ShortTermMemory string        `gorm:"type:text;default:''" json:"short_term_memory"`
-	LongTermMemory datatypes.JSON `gorm:"type:json;default:'[]'" json:"long_term_memory"`
-	UpdatedAt      time.Time      `gorm:"not null" json:"updated_at"`
+	SessionID       string         `gorm:"type:varchar(36);primaryKey" json:"session_id"`
+	Tags            datatypes.JSON `gorm:"type:json;default:'[]'" json:"tags"`
+	ShortTermMemory string         `gorm:"type:text;default:''" json:"short_term_memory"`
+	LongTermMemory  datatypes.JSON `gorm:"type:json;default:'[]'" json:"long_term_memory"`
+	UpdatedAt       time.Time      `gorm:"not null" json:"updated_at"`
 }
 
 func (SessionMemory) TableName() string { return "session_memory" }
@@ -118,42 +118,42 @@ func (AgentKnowledgeBase) TableName() string { return "agent_knowledge_bases" }
 
 // KnowledgeDocument 知识文档，表名 knowledge_documents。
 type KnowledgeDocument struct {
-	ID                   int64     `gorm:"primaryKey;autoIncrement" json:"id"`
-	KnowledgeBaseID      int64     `gorm:"index;default:1" json:"knowledge_base_id"`
-	Path                 string    `gorm:"type:varchar(512);index" json:"path"`
-	Title                string    `gorm:"type:varchar(512);default:''" json:"title"`
-	SourceFormat         string    `gorm:"type:varchar(16);default:'md'" json:"source_format"`
-	Status               string    `gorm:"type:varchar(20);default:'queued';index" json:"status"`
-	ContentHash          string    `gorm:"type:varchar(64)" json:"content_hash"`
-	SourceContent        []byte    `gorm:"type:bytea" json:"-"`
-	EmbeddingModel       string    `gorm:"type:varchar(128);default:''" json:"embedding_model"`
-	Revision             int       `gorm:"default:0" json:"revision"`
-	ChunkCount           int       `gorm:"default:0" json:"chunk_count"`
-	RawText              string    `gorm:"type:text;default:''" json:"raw_text"`
-	CleanedText          string    `gorm:"type:text;default:''" json:"cleaned_text"`
-	ErrorMessage         string    `gorm:"type:text;default:''" json:"error_message"`
+	ID                   int64      `gorm:"primaryKey;autoIncrement" json:"id"`
+	KnowledgeBaseID      int64      `gorm:"index;default:1" json:"knowledge_base_id"`
+	Path                 string     `gorm:"type:varchar(512);index" json:"path"`
+	Title                string     `gorm:"type:varchar(512);default:''" json:"title"`
+	SourceFormat         string     `gorm:"type:varchar(16);default:'md'" json:"source_format"`
+	Status               string     `gorm:"type:varchar(20);default:'queued';index" json:"status"`
+	ContentHash          string     `gorm:"type:varchar(64)" json:"content_hash"`
+	SourceContent        []byte     `gorm:"type:bytea" json:"-"`
+	EmbeddingModel       string     `gorm:"type:varchar(128);default:''" json:"embedding_model"`
+	Revision             int        `gorm:"default:0" json:"revision"`
+	ChunkCount           int        `gorm:"default:0" json:"chunk_count"`
+	RawText              string     `gorm:"type:text;default:''" json:"raw_text"`
+	CleanedText          string     `gorm:"type:text;default:''" json:"cleaned_text"`
+	ErrorMessage         string     `gorm:"type:text;default:''" json:"error_message"`
 	IndexedAt            *time.Time `json:"indexed_at"`
-	ChunkSize            int       `gorm:"default:0" json:"chunk_size"`
-	ChunkOverlap         int       `gorm:"default:-1" json:"chunk_overlap"`
-	MinChunkChars        int       `gorm:"default:-1" json:"min_chunk_chars"`
-	HeadingLevel         int       `gorm:"default:6" json:"heading_level"`
-	FAQMode              bool      `gorm:"default:false" json:"faq_mode"`
-	ContextualEnrichment bool      `gorm:"default:false" json:"contextual_enrichment"`
-	GameVersion          string    `gorm:"type:varchar(128);default:''" json:"game_version"`
-	GamePlatform         string    `gorm:"type:varchar(128);default:''" json:"game_platform"`
-	PublishedAt          *string   `gorm:"type:varchar(10)" json:"published_at"`
-	MedicalSource        string    `gorm:"type:varchar(512);default:''" json:"medical_source"`
-	MedicalReviewer      string    `gorm:"type:varchar(256);default:''" json:"medical_reviewer"`
-	MedicalReviewedAt    *string   `gorm:"type:varchar(10)" json:"medical_reviewed_at"`
-	CreatedAt            time.Time `gorm:"not null" json:"created_at"`
-	UpdatedAt            time.Time `gorm:"not null" json:"updated_at"`
+	ChunkSize            int        `gorm:"default:0" json:"chunk_size"`
+	ChunkOverlap         int        `gorm:"default:-1" json:"chunk_overlap"`
+	MinChunkChars        int        `gorm:"default:-1" json:"min_chunk_chars"`
+	HeadingLevel         int        `gorm:"default:6" json:"heading_level"`
+	FAQMode              bool       `gorm:"default:false" json:"faq_mode"`
+	ContextualEnrichment bool       `gorm:"default:false" json:"contextual_enrichment"`
+	GameVersion          string     `gorm:"type:varchar(128);default:''" json:"game_version"`
+	GamePlatform         string     `gorm:"type:varchar(128);default:''" json:"game_platform"`
+	PublishedAt          *string    `gorm:"type:varchar(10)" json:"published_at"`
+	MedicalSource        string     `gorm:"type:varchar(512);default:''" json:"medical_source"`
+	MedicalReviewer      string     `gorm:"type:varchar(256);default:''" json:"medical_reviewer"`
+	MedicalReviewedAt    *string    `gorm:"type:varchar(10)" json:"medical_reviewed_at"`
+	CreatedAt            time.Time  `gorm:"not null" json:"created_at"`
+	UpdatedAt            time.Time  `gorm:"not null" json:"updated_at"`
 }
 
 func (KnowledgeDocument) TableName() string { return "knowledge_documents" }
 
 // KnowledgeIngestDefaults 全局默认切分参数，表名 knowledge_ingest_defaults。
 type KnowledgeIngestDefaults struct {
-	ID                   int64     `gorm:"primaryKey;default:1" json:"id"`
+	ID                   int64     `gorm:"primaryKey;autoIncrement:false" json:"id"`
 	ChunkSize            int       `gorm:"default:700" json:"chunk_size"`
 	ChunkOverlap         int       `gorm:"default:100" json:"chunk_overlap"`
 	MinChunkChars        int       `gorm:"default:80" json:"min_chunk_chars"`
@@ -167,48 +167,62 @@ func (KnowledgeIngestDefaults) TableName() string { return "knowledge_ingest_def
 
 // KnowledgeUserIngestDefaults 用户级入库与检索策略，表名 knowledge_user_ingest_defaults。
 type KnowledgeUserIngestDefaults struct {
-	UserID               string    `gorm:"type:varchar(64);primaryKey" json:"user_id"`
-	ChunkSize            int       `gorm:"default:700" json:"chunk_size"`
-	ChunkOverlap         int       `gorm:"default:100" json:"chunk_overlap"`
-	MinChunkChars        int       `gorm:"default:80" json:"min_chunk_chars"`
-	HeadingLevel         int       `gorm:"default:6" json:"heading_level"`
-	FAQMode              bool      `gorm:"default:false" json:"faq_mode"`
-	ContextualEnrichment bool      `gorm:"default:false" json:"contextual_enrichment"`
-	KnowledgeEnabled     *bool     `gorm:"type:boolean" json:"knowledge_enabled"`
-	TopK                 *int      `json:"top_k"`
-	CandidateK           *int      `json:"candidate_k"`
-	HybridEnabled        *bool     `gorm:"type:boolean" json:"hybrid_enabled"`
-	KeywordCandidateK    *int      `json:"keyword_candidate_k"`
-	KeywordMinCoverage   *float64  `json:"keyword_min_coverage"`
-	GraphEnabled         *bool     `gorm:"type:boolean" json:"graph_enabled"`
-	GraphCandidateK      *int      `json:"graph_candidate_k"`
-	GraphMinCoverage     *float64  `json:"graph_min_coverage"`
-	GraphLLMEnabled      *bool     `gorm:"type:boolean" json:"graph_llm_enabled"`
-	GraphBatchChars      *int      `json:"graph_batch_chars"`
-	RRFK                 *int      `json:"rrf_k"`
-	RerankEnabled        *bool     `gorm:"type:boolean" json:"rerank_enabled"`
-	RerankCandidateK     *int      `json:"rerank_candidate_k"`
-	RerankBaseURL        *string   `gorm:"type:varchar(512)" json:"rerank_base_url"`
-	RerankModel          *string   `gorm:"type:varchar(128)" json:"rerank_model"`
-	RerankTimeout        *float64  `json:"rerank_timeout"`
-	MinSimilarity        *float64  `json:"min_similarity"`
-	MaxUploadMB          *int      `json:"max_upload_mb"`
-	UpdatedAt            time.Time `gorm:"not null" json:"updated_at"`
+	UserID               string   `gorm:"type:varchar(64);primaryKey" json:"user_id"`
+	ChunkSize            int      `gorm:"default:700" json:"chunk_size"`
+	ChunkOverlap         int      `gorm:"default:100" json:"chunk_overlap"`
+	MinChunkChars        int      `gorm:"default:80" json:"min_chunk_chars"`
+	HeadingLevel         int      `gorm:"default:6" json:"heading_level"`
+	FAQMode              bool     `gorm:"default:false" json:"faq_mode"`
+	ContextualEnrichment bool     `gorm:"default:false" json:"contextual_enrichment"`
+	KnowledgeEnabled     *bool    `gorm:"type:boolean" json:"knowledge_enabled"`
+	TopK                 *int     `json:"top_k"`
+	CandidateK           *int     `json:"candidate_k"`
+	HybridEnabled        *bool    `gorm:"type:boolean" json:"hybrid_enabled"`
+	KeywordCandidateK    *int     `json:"keyword_candidate_k"`
+	KeywordMinCoverage   *float64 `json:"keyword_min_coverage"`
+	GraphEnabled         *bool    `gorm:"type:boolean" json:"graph_enabled"`
+	GraphCandidateK      *int     `json:"graph_candidate_k"`
+	GraphMinCoverage     *float64 `json:"graph_min_coverage"`
+	GraphLLMEnabled      *bool    `gorm:"type:boolean" json:"graph_llm_enabled"`
+	GraphBatchChars      *int     `json:"graph_batch_chars"`
+	RRFK                 *int     `json:"rrf_k"`
+	RerankEnabled        *bool    `gorm:"type:boolean" json:"rerank_enabled"`
+	RerankCandidateK     *int     `json:"rerank_candidate_k"`
+	RerankBaseURL        *string  `gorm:"type:varchar(512)" json:"rerank_base_url"`
+	RerankModel          *string  `gorm:"type:varchar(128)" json:"rerank_model"`
+	RerankTimeout        *float64 `json:"rerank_timeout"`
+	MinSimilarity        *float64 `json:"min_similarity"`
+	// 召回前阈值、rerank 后阈值、最终上下文预算分开配置，避免单个 TopK/相似度耦合所有阶段。
+	VectorRecallMinSimilarity    *float64 `json:"vector_recall_min_similarity"`
+	VectorRecallThresholdEnabled *bool    `gorm:"type:boolean" json:"vector_recall_threshold_enabled"`
+	RerankMinScore               *float64 `json:"rerank_min_score"`
+	FinalTokenBudget             *int     `json:"final_token_budget"`
+	PerDocumentChunkCap          *int     `json:"per_document_chunk_cap"`
+	AdaptiveRetrievalEnabled     *bool    `gorm:"type:boolean" json:"adaptive_retrieval_enabled"`
+	MaxUploadMB                  *int     `json:"max_upload_mb"`
+	// 父子检索：未保存时用环境默认值。
+	ParentChildEnabled    *bool     `gorm:"type:boolean" json:"parent_child_enabled"`
+	ParentFullDocChars    *int      `json:"parent_full_doc_chars"`
+	ParentSectionChars    *int      `json:"parent_section_chars"`
+	ParentWindowNeighbors *int      `json:"parent_window_neighbors"`
+	ParentMergeRatio      *float64  `json:"parent_merge_ratio"`
+	ContextTokenBudget    *int      `json:"context_token_budget"`
+	UpdatedAt             time.Time `gorm:"not null" json:"updated_at"`
 }
 
 func (KnowledgeUserIngestDefaults) TableName() string { return "knowledge_user_ingest_defaults" }
 
 // KnowledgeChunk 知识片段，表名 knowledge_chunks；embedding 为 pgvector 向量。
 type KnowledgeChunk struct {
-	ID             int64            `gorm:"primaryKey;autoIncrement" json:"id"`
-	DocumentID     int64            `gorm:"index;not null" json:"document_id"`
-	ChunkIndex     int              `json:"chunk_index"`
-	Content        string           `gorm:"type:text;not null" json:"content"`
-	Section        string           `gorm:"type:varchar(512);default:''" json:"section"`
-	EmbeddingModel string           `gorm:"type:varchar(128);index" json:"embedding_model"`
-	SearchTokens   string           `gorm:"type:text;default:''" json:"search_tokens"`
-	Embedding      pgvector.Vector  `gorm:"type:vector" json:"-"`
-	CreatedAt      time.Time        `gorm:"not null" json:"created_at"`
+	ID             int64           `gorm:"primaryKey;autoIncrement" json:"id"`
+	DocumentID     int64           `gorm:"index;not null" json:"document_id"`
+	ChunkIndex     int             `json:"chunk_index"`
+	Content        string          `gorm:"type:text;not null" json:"content"`
+	Section        string          `gorm:"type:varchar(512);default:''" json:"section"`
+	EmbeddingModel string          `gorm:"type:varchar(128);index" json:"embedding_model"`
+	SearchTokens   string          `gorm:"type:text;default:''" json:"search_tokens"`
+	Embedding      pgvector.Vector `gorm:"type:vector" json:"-"`
+	CreatedAt      time.Time       `gorm:"not null" json:"created_at"`
 }
 
 func (KnowledgeChunk) TableName() string { return "knowledge_chunks" }
@@ -246,17 +260,17 @@ func (KnowledgeAuditLog) TableName() string { return "knowledge_audit_logs" }
 
 // UserMemory 用户长期记忆，表名 user_memories；embedding 为 pgvector 向量。
 type UserMemory struct {
-	ID              int64           `gorm:"primaryKey;autoIncrement" json:"id"`
-	UserID          string          `gorm:"type:varchar(64);index;not null" json:"user_id"`
-	Content         string          `gorm:"type:text;not null" json:"content"`
-	MemoryType      string          `gorm:"type:varchar(24);default:'fact'" json:"memory_type"`
-	Status          string          `gorm:"type:varchar(24);default:'active';index" json:"status"`
-	SourceKind      string          `gorm:"type:varchar(32);default:'user_asserted'" json:"source_kind"`
-	SourceSessionID string          `gorm:"type:varchar(36);default:''" json:"source_session_id"`
-	SourceMessageID *int64          `gorm:"type:bigint" json:"source_message_id"`
+	ID              int64            `gorm:"primaryKey;autoIncrement" json:"id"`
+	UserID          string           `gorm:"type:varchar(64);index;not null" json:"user_id"`
+	Content         string           `gorm:"type:text;not null" json:"content"`
+	MemoryType      string           `gorm:"type:varchar(24);default:'fact'" json:"memory_type"`
+	Status          string           `gorm:"type:varchar(24);default:'active';index" json:"status"`
+	SourceKind      string           `gorm:"type:varchar(32);default:'user_asserted'" json:"source_kind"`
+	SourceSessionID string           `gorm:"type:varchar(36);default:''" json:"source_session_id"`
+	SourceMessageID *int64           `gorm:"type:bigint" json:"source_message_id"`
 	Embedding       *pgvector.Vector `gorm:"type:vector" json:"-"`
-	CreatedAt       time.Time       `gorm:"not null" json:"created_at"`
-	UpdatedAt       time.Time       `gorm:"not null" json:"updated_at"`
+	CreatedAt       time.Time        `gorm:"not null" json:"created_at"`
+	UpdatedAt       time.Time        `gorm:"not null" json:"updated_at"`
 }
 
 func (UserMemory) TableName() string { return "user_memories" }
@@ -315,19 +329,46 @@ func (UsageRow) TableName() string { return "assistant_usage" }
 
 // QuestionRun 结构化提问运行记录，表名 question_runs。
 type QuestionRun struct {
-	RunID         string     `gorm:"type:varchar(64);primaryKey" json:"run_id"`
-	SessionID     string     `gorm:"type:varchar(64);index" json:"session_id"`
-	QuestionID    string     `gorm:"type:varchar(64);uniqueIndex" json:"question_id"`
-	ToolCallID    string     `gorm:"type:varchar(128)" json:"tool_call_id"`
-	Status        string     `gorm:"type:varchar(24);index" json:"status"`
-	QuestionJSON  string     `gorm:"type:text" json:"question_json"`
-	MessagesJSON  string     `gorm:"type:text" json:"messages_json"`
-	AnswerJSON    string     `gorm:"type:text;default:''" json:"answer_json"`
-	Turns         int        `gorm:"default:0" json:"turns"`
-	QuestionCount int        `gorm:"default:0" json:"question_count"`
-	ExpiresAt     time.Time  `gorm:"index" json:"expires_at"`
-	CreatedAt     time.Time  `gorm:"not null" json:"created_at"`
-	UpdatedAt     time.Time  `gorm:"not null" json:"updated_at"`
+	RunID         string    `gorm:"type:varchar(64);primaryKey" json:"run_id"`
+	SessionID     string    `gorm:"type:varchar(64);index" json:"session_id"`
+	QuestionID    string    `gorm:"type:varchar(64);uniqueIndex" json:"question_id"`
+	ToolCallID    string    `gorm:"type:varchar(128)" json:"tool_call_id"`
+	Status        string    `gorm:"type:varchar(24);index" json:"status"`
+	QuestionJSON  string    `gorm:"type:text" json:"question_json"`
+	MessagesJSON  string    `gorm:"type:text" json:"messages_json"`
+	AnswerJSON    string    `gorm:"type:text;default:''" json:"answer_json"`
+	Turns         int       `gorm:"default:0" json:"turns"`
+	QuestionCount int       `gorm:"default:0" json:"question_count"`
+	ExpiresAt     time.Time `gorm:"index" json:"expires_at"`
+	CreatedAt     time.Time `gorm:"not null" json:"created_at"`
+	UpdatedAt     time.Time `gorm:"not null" json:"updated_at"`
 }
 
 func (QuestionRun) TableName() string { return "question_runs" }
+
+// AuthSession 登录会话，表名 auth_sessions。
+// 只保存令牌的 SHA-256 哈希，数据库内容泄露也无法反推出可用令牌。
+type AuthSession struct {
+	TokenHash string    `gorm:"type:varchar(64);primaryKey" json:"-"`
+	UserID    string    `gorm:"type:varchar(36);index;not null" json:"user_id"`
+	CreatedAt time.Time `gorm:"not null" json:"created_at"`
+	ExpiresAt time.Time `gorm:"not null;index" json:"expires_at"`
+}
+
+func (AuthSession) TableName() string { return "auth_sessions" }
+
+// UserLLMKey 用户自带的 OpenAI 兼容模型端点配置（BYOK）。
+// APIKey 只存密文（见 services.encryptLLMKey），数据库内容泄露也无法还原明文。
+type UserLLMKey struct {
+	ID           int64     `gorm:"primaryKey;autoIncrement" json:"id"`
+	UserID       string    `gorm:"type:varchar(64);index;not null" json:"user_id"`
+	Name         string    `gorm:"type:varchar(64);not null" json:"name"`
+	BaseURL      string    `gorm:"type:varchar(512);not null" json:"base_url"`
+	Model        string    `gorm:"type:varchar(128);default:''" json:"model"`
+	APIKeyCipher string    `gorm:"type:text" json:"-"`
+	KeyLast4     string    `gorm:"type:varchar(8);default:''" json:"key_last4"`
+	CreatedAt    time.Time `gorm:"not null" json:"created_at"`
+	UpdatedAt    time.Time `gorm:"not null" json:"updated_at"`
+}
+
+func (UserLLMKey) TableName() string { return "user_llm_keys" }

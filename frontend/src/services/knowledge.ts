@@ -279,6 +279,8 @@ export async function testKnowledgeRetrieval(
   minSimilarity?: number,
   userId = '',
   knowledgeBaseId?: number,
+  useLLMQueryPlan = false,
+  rerankMinScore?: number,
 ): Promise<KnowledgeSearchResult> {
   return request<KnowledgeSearchResult>(withUser(`${BASE}/retrieve-test`, userId), {
     method: 'POST',
@@ -287,7 +289,9 @@ export async function testKnowledgeRetrieval(
       knowledge_base_id: knowledgeBaseId ?? null,
       top_k: topK ?? null,
       min_similarity: minSimilarity ?? null,
+      rerank_min_score: rerankMinScore ?? null,
+      use_llm_query_plan: useLLMQueryPlan,
     },
-    timeoutMs: 60_000,
+    timeoutMs: useLLMQueryPlan ? 120_000 : 60_000,
   })
 }

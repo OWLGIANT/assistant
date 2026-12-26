@@ -3,6 +3,7 @@ package store
 import (
 	"github.com/OWLGIANT/assistant/internal/models"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 // UserStoreMixin 用户表读写，只做持久化，业务判断在 services 层。
@@ -63,10 +64,18 @@ func (s *Store) UpdateUser(userID string, passwordHash, lang *string) (*models.U
 	return s.GetUserByID(userID)
 }
 
-// DeleteUser 按主键删除用户。
+// DeleteUser 按主键删除用户，并同时注销其全部登录会话。
 func (s *Store) DeleteUser(userID string) (bool, error) {
-	result := s.db.Where("id = ?", userID).Delete(&models.User{})
-	return result.RowsAffected > 0, result.Error
+	var deleted bool
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("user_id = ?", userID).Delete(&models.AuthSession{}).Error; err != nil {
+			return err
+		}
+		result := tx.Where("id = ?", userID).Delete(&models.User{})
+		deleted = result.RowsAffected > 0
+		return result.Error
+	})
+	return deleted, err
 }
 
 // EmailExists 判断邮箱是否已注册。

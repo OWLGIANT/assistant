@@ -13,9 +13,9 @@ import (
 
 // 提问相关常量。
 const (
-	QuestionTTL          = 30 * time.Minute
-	MaxQuestionsPerRun   = 3
-	MaxToolTurns         = 4
+	QuestionTTL        = 30 * time.Minute
+	MaxQuestionsPerRun = 3
+	MaxToolTurns       = 4
 )
 
 // QuestionSelectionMode 问题选择模式。
@@ -36,17 +36,17 @@ type QuestionOption struct {
 
 // ChatQuestion 一次完整的结构化提问。
 type ChatQuestion struct {
-	QuestionID     string              `json:"question_id"`
-	Title          string              `json:"title"`
-	Description    string              `json:"description"`
-	SelectionMode  QuestionSelectionMode `json:"selection_mode"`
-	Options        []QuestionOption    `json:"options"`
-	AllowCustom    bool                `json:"allow_custom"`
-	AllowSkip      bool                `json:"allow_skip"`
-	MinSelections  int                 `json:"min_selections"`
-	MaxSelections  int                 `json:"max_selections"`
-	MaxCustomLength int                `json:"max_custom_length"`
-	ExpiresAt      time.Time           `json:"expires_at"`
+	QuestionID      string                `json:"question_id"`
+	Title           string                `json:"title"`
+	Description     string                `json:"description"`
+	SelectionMode   QuestionSelectionMode `json:"selection_mode"`
+	Options         []QuestionOption      `json:"options"`
+	AllowCustom     bool                  `json:"allow_custom"`
+	AllowSkip       bool                  `json:"allow_skip"`
+	MinSelections   int                   `json:"min_selections"`
+	MaxSelections   int                   `json:"max_selections"`
+	MaxCustomLength int                   `json:"max_custom_length"`
+	ExpiresAt       time.Time             `json:"expires_at"`
 }
 
 // QuestionAnswer 用户作答。
@@ -246,11 +246,11 @@ func AnswerToolPayload(answer *QuestionAnswer) string {
 // SerializeMessages 保留 assistant.tool_calls 和 tool_call_id，供答题后恢复。
 func SerializeMessages(messages []llm.Message) string {
 	type msgDTO struct {
-		Role       string          `json:"role"`
-		Content    string          `json:"content"`
-		Name       string          `json:"name,omitempty"`
-		ToolCallID string          `json:"tool_call_id,omitempty"`
-		ToolCalls  []llm.ToolCall  `json:"tool_calls,omitempty"`
+		Role       string         `json:"role"`
+		Content    string         `json:"content"`
+		Name       string         `json:"name,omitempty"`
+		ToolCallID string         `json:"tool_call_id,omitempty"`
+		ToolCalls  []llm.ToolCall `json:"tool_calls,omitempty"`
 	}
 	dtos := make([]msgDTO, 0, len(messages))
 	for _, m := range messages {

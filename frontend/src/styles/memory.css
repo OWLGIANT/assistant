@@ -1,0 +1,226 @@
+/* 长期记忆管理页:复用 trace 页的主题变量与头部样式。 */
+.memory-root {
+  min-height: 100vh;
+  background: var(--spark-bg);
+  color: var(--spark-text-primary);
+  display: flex;
+  flex-direction: column;
+}
+
+.memory-content {
+  flex: 1;
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.memory-panel {
+  background: var(--spark-panel-bg);
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.memory-panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  color: var(--spark-text-primary);
+}
+
+.memory-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.memory-composer-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.memory-composer-row .memory-select {
+  flex: 0 0 auto;
+}
+
+.memory-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--spark-bg);
+  border: 1px solid var(--spark-panel-border-strong);
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: var(--spark-text-primary);
+  font-size: 14px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.memory-input:focus {
+  outline: none;
+  border-color: var(--spark-accent, #4f8cff);
+}
+
+.memory-select {
+  background: var(--spark-panel-bg);
+  border: 1px solid var(--spark-panel-border-strong);
+  border-radius: 8px;
+  padding: 6px 10px;
+  color: var(--spark-text-primary);
+  font-size: 13px;
+}
+
+.memory-primary {
+  border: none;
+  background: var(--spark-accent, #4f8cff);
+  color: #fff;
+  border-radius: 8px;
+  padding: 8px 18px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.memory-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.memory-secondary {
+  border: 1px solid var(--spark-panel-border-strong);
+  background: var(--spark-panel-bg);
+  color: var(--spark-text-secondary);
+  border-radius: 8px;
+  padding: 6px 14px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.memory-secondary:hover {
+  color: var(--spark-text-primary);
+  background: var(--spark-panel-bg-hover);
+}
+
+.memory-danger:hover {
+  color: #e5484d;
+  border-color: #e5484d;
+}
+
+.memory-empty {
+  padding: 24px 0;
+  text-align: center;
+  color: var(--spark-text-secondary);
+  font-size: 13px;
+}
+
+.memory-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.memory-item {
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: var(--spark-bg);
+}
+
+.memory-item-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.memory-type {
+  font-size: 12px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--spark-panel-bg);
+  border: 1px solid var(--spark-panel-border-strong);
+  color: var(--spark-text-secondary);
+}
+
+.memory-status {
+  font-size: 12px;
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+
+.memory-status-active {
+  background: rgba(48, 164, 108, 0.15);
+  color: #30a46c;
+}
+
+.memory-status-tentative {
+  background: rgba(240, 168, 0, 0.15);
+  color: #f0a800;
+}
+
+.memory-status-retracted {
+  background: rgba(120, 120, 120, 0.15);
+  color: var(--spark-text-secondary);
+}
+
+.memory-item-content {
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.memory-item-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--spark-text-secondary);
+}
+
+.memory-item-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.memory-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.memory-page-info {
+  font-size: 13px;
+  color: var(--spark-text-secondary);
+}
+
+.models-form-row {
+  display: flex;
+  gap: 10px;
+}
+
+.memory-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--spark-text-secondary);
+}
+
+.memory-notice {
+  background: rgba(48, 164, 108, 0.12);
+  color: #30a46c;
+}
+
+.memory-model-name {
+  color: var(--spark-text-secondary);
+}

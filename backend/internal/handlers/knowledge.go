@@ -27,12 +27,11 @@ func NewKnowledgeHandler(st *store.Store, cfg *config.Settings) *KnowledgeHandle
 // @Description 获取用户可见的所有知识库
 // @Tags 知识库
 // @Produce json
-// @Param user_id query string false "用户ID"
 // @Success 200 {object} map[string]interface{} "items: 知识库列表"
 // @Failure 500 {object} map[string]string "服务器错误"
 // @Router /api/v1/knowledge/bases [get]
 func (h *KnowledgeHandler) ListBases(c *gin.Context) {
-	items, err := h.svc.ListBases(c.Query("user_id"))
+	items, err := h.svc.ListBases(CurrentUserID(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"detail": err.Error()})
 		return
@@ -49,7 +48,6 @@ func (h *KnowledgeHandler) ListBases(c *gin.Context) {
 // @Tags 知识库
 // @Accept json
 // @Produce json
-// @Param user_id query string false "用户ID"
 // @Param request body map[string]interface{} true "知识库信息"
 // @Success 201 {object} map[string]interface{} "创建的知识库信息"
 // @Failure 422 {object} map[string]string "参数错误"
@@ -60,7 +58,7 @@ func (h *KnowledgeHandler) CreateBase(c *gin.Context) {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"detail": err.Error()})
 		return
 	}
-	item, err := h.svc.CreateBase(c.Query("user_id"), body)
+	item, err := h.svc.CreateBase(CurrentUserID(c), body)
 	if err != nil {
 		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 		return
@@ -75,7 +73,6 @@ func (h *KnowledgeHandler) CreateBase(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param knowledge_base_id path int true "知识库ID"
-// @Param user_id query string false "用户ID"
 // @Param request body map[string]interface{} true "更新信息"
 // @Success 200 {object} map[string]interface{} "更新后的知识库信息"
 // @Failure 400 {object} map[string]string "知识库ID无效"
@@ -92,7 +89,7 @@ func (h *KnowledgeHandler) UpdateBase(c *gin.Context) {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"detail": err.Error()})
 		return
 	}
-	item, err := h.svc.UpdateBase(id, c.Query("user_id"), body)
+	item, err := h.svc.UpdateBase(id, CurrentUserID(c), body)
 	if err != nil {
 		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 		return
@@ -106,7 +103,6 @@ func (h *KnowledgeHandler) UpdateBase(c *gin.Context) {
 // @Tags 知识库
 // @Produce json
 // @Param knowledge_base_id path int true "知识库ID"
-// @Param user_id query string false "用户ID"
 // @Success 200 {object} map[string]string "message: 删除成功消息"
 // @Failure 400 {object} map[string]string "知识库ID无效"
 // @Failure 404 {object} map[string]string "知识库不存在"
@@ -117,7 +113,7 @@ func (h *KnowledgeHandler) DeleteBase(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"detail": "无效的知识库 ID"})
 		return
 	}
-	message, err := h.svc.DeleteBase(id, c.Query("user_id"))
+	message, err := h.svc.DeleteBase(id, CurrentUserID(c))
 	if err != nil {
 		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 		return
@@ -132,7 +128,6 @@ func (h *KnowledgeHandler) DeleteBase(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param session_id path string true "会话ID"
-// @Param user_id query string false "用户ID"
 // @Param request body map[string]interface{} true "knowledge_base_ids: 知识库ID列表"
 // @Success 200 {object} map[string]interface{} "knowledge_base_ids: 绑定的知识库ID列表"
 // @Failure 422 {object} map[string]string "参数错误"
@@ -142,7 +137,7 @@ func (h *KnowledgeHandler) BindSessionKBs(c *gin.Context) {
 	if err != nil {
 		return
 	}
-	result, err := h.svc.BindSessionKBs(c.Param("session_id"), c.Query("user_id"), ids)
+	result, err := h.svc.BindSessionKBs(c.Param("session_id"), CurrentUserID(c), ids)
 	if err != nil {
 		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 		return
@@ -156,11 +151,10 @@ func (h *KnowledgeHandler) BindSessionKBs(c *gin.Context) {
 // @Tags 知识库
 // @Produce json
 // @Param session_id path string true "会话ID"
-// @Param user_id query string false "用户ID"
 // @Success 200 {object} map[string]interface{} "knowledge_base_ids: 知识库ID列表"
 // @Router /api/v1/knowledge/sessions/{session_id}/knowledge-bases [get]
 func (h *KnowledgeHandler) GetSessionKBs(c *gin.Context) {
-	ids, err := h.svc.GetSessionKBs(c.Param("session_id"), c.Query("user_id"))
+	ids, err := h.svc.GetSessionKBs(c.Param("session_id"), CurrentUserID(c))
 	if err != nil {
 		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 		return
@@ -175,7 +169,6 @@ func (h *KnowledgeHandler) GetSessionKBs(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param agent_id path string true "Agent ID"
-// @Param user_id query string false "用户ID"
 // @Param request body map[string]interface{} true "knowledge_base_ids: 知识库ID列表"
 // @Success 200 {object} map[string]interface{} "knowledge_base_ids: 绑定的知识库ID列表"
 // @Failure 422 {object} map[string]string "参数错误"
@@ -185,7 +178,7 @@ func (h *KnowledgeHandler) BindAgentKBs(c *gin.Context) {
 	if err != nil {
 		return
 	}
-	result, err := h.svc.BindAgentKBs(c.Param("agent_id"), c.Query("user_id"), ids)
+	result, err := h.svc.BindAgentKBs(c.Param("agent_id"), CurrentUserID(c), ids)
 	if err != nil {
 		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 		return
@@ -199,11 +192,10 @@ func (h *KnowledgeHandler) BindAgentKBs(c *gin.Context) {
 // @Tags 知识库
 // @Produce json
 // @Param agent_id path string true "Agent ID"
-// @Param user_id query string false "用户ID"
 // @Success 200 {object} map[string]interface{} "knowledge_base_ids: 知识库ID列表"
 // @Router /api/v1/knowledge/agents/{agent_id}/knowledge-bases [get]
 func (h *KnowledgeHandler) GetAgentKBs(c *gin.Context) {
-	ids, err := h.svc.GetAgentKBs(c.Param("agent_id"), c.Query("user_id"))
+	ids, err := h.svc.GetAgentKBs(c.Param("agent_id"), CurrentUserID(c))
 	if err != nil {
 		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 		return
@@ -227,12 +219,11 @@ func (h *KnowledgeHandler) readBindingRequest(c *gin.Context) ([]int64, error) {
 // @Description 获取文档摄入的默认切分参数配置
 // @Tags 知识库
 // @Produce json
-// @Param user_id query string false "用户ID"
 // @Success 200 {object} map[string]interface{} "摄入默认参数"
 // @Failure 500 {object} map[string]string "服务器错误"
 // @Router /api/v1/knowledge/ingest-defaults [get]
 func (h *KnowledgeHandler) GetIngestDefaults(c *gin.Context) {
-	out, err := h.svc.GetIngestDefaults(c.Query("user_id"))
+	out, err := h.svc.GetIngestDefaults(CurrentUserID(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"detail": err.Error()})
 		return
@@ -246,7 +237,6 @@ func (h *KnowledgeHandler) GetIngestDefaults(c *gin.Context) {
 // @Tags 知识库
 // @Accept json
 // @Produce json
-// @Param user_id query string false "用户ID"
 // @Param request body map[string]interface{} true "摄入参数配置"
 // @Success 200 {object} map[string]interface{} "保存后的参数"
 // @Failure 422 {object} map[string]string "参数错误"
@@ -258,7 +248,7 @@ func (h *KnowledgeHandler) SaveIngestDefaults(c *gin.Context) {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"detail": err.Error()})
 		return
 	}
-	out, err := h.svc.SaveIngestDefaults(c.Query("user_id"), body)
+	out, err := h.svc.SaveIngestDefaults(CurrentUserID(c), body)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"detail": err.Error()})
 		return
@@ -271,12 +261,11 @@ func (h *KnowledgeHandler) SaveIngestDefaults(c *gin.Context) {
 // @Description 获取检索增强生成(RAG)的策略配置
 // @Tags 知识库
 // @Produce json
-// @Param user_id query string false "用户ID"
 // @Success 200 {object} map[string]interface{} "RAG策略配置"
 // @Failure 500 {object} map[string]string "服务器错误"
 // @Router /api/v1/knowledge/rag-settings [get]
 func (h *KnowledgeHandler) GetRAGSettings(c *gin.Context) {
-	out, err := h.svc.GetRAGSettings(c.Query("user_id"))
+	out, err := h.svc.GetRAGSettings(CurrentUserID(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"detail": err.Error()})
 		return
@@ -290,7 +279,6 @@ func (h *KnowledgeHandler) GetRAGSettings(c *gin.Context) {
 // @Tags 知识库
 // @Accept json
 // @Produce json
-// @Param user_id query string false "用户ID"
 // @Param request body map[string]interface{} true "RAG策略配置"
 // @Success 200 {object} map[string]interface{} "保存后的配置"
 // @Failure 422 {object} map[string]string "参数错误"
@@ -302,7 +290,7 @@ func (h *KnowledgeHandler) SaveRAGSettings(c *gin.Context) {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"detail": err.Error()})
 		return
 	}
-	out, err := h.svc.SaveRAGSettings(c.Query("user_id"), body)
+	out, err := h.svc.SaveRAGSettings(CurrentUserID(c), body)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"detail": err.Error()})
 		return
@@ -326,7 +314,6 @@ func (h *KnowledgeHandler) GetRuntimeInfo(c *gin.Context) {
 // @Description 获取知识库文档列表，支持按知识库ID筛选
 // @Tags 知识库
 // @Produce json
-// @Param user_id query string false "用户ID"
 // @Param knowledge_base_id query int false "知识库ID"
 // @Success 200 {object} map[string]interface{} "items: 文档列表, total: 总数, ready: 就绪数, failed: 失败数"
 // @Failure 500 {object} map[string]string "服务器错误"
@@ -339,7 +326,7 @@ func (h *KnowledgeHandler) ListDocuments(c *gin.Context) {
 			kbID = &id
 		}
 	}
-	items, ready, failed, err := h.svc.ListDocuments(c.Query("user_id"), kbID)
+	items, ready, failed, err := h.svc.ListDocuments(CurrentUserID(c), kbID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"detail": err.Error()})
 		return
@@ -353,7 +340,6 @@ func (h *KnowledgeHandler) ListDocuments(c *gin.Context) {
 // @Tags 知识库
 // @Accept multipart/form-data
 // @Produce json
-// @Param user_id query string false "用户ID"
 // @Param knowledge_base_id formData int true "知识库ID"
 // @Param files formData file true "文档文件（支持多个）"
 // @Success 200 {object} map[string]interface{} "uploaded: 上传成功数, failed: 失败数, documents: 文档列表"
@@ -371,15 +357,21 @@ func (h *KnowledgeHandler) UploadDocuments(c *gin.Context) {
 		return
 	}
 	var kbID int64
+	userID := CurrentUserID(c)
 	if v := c.PostForm("knowledge_base_id"); v != "" {
 		id, err := strconv.ParseInt(v, 10, 64)
 		if err != nil {
 			c.JSON(http.StatusUnprocessableEntity, gin.H{"detail": "无效的知识库 ID"})
 			return
 		}
+		// 只能向自己的知识库上传，不能借他人的知识库 ID 写入文档。
+		if err := h.svc.RequireKBOwner(id, userID); err != nil {
+			c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
+			return
+		}
 		kbID = id
 	} else {
-		id, err := h.svc.EnsureDefaultKB(c.PostForm("user_id"))
+		id, err := h.svc.EnsureDefaultKB(userID)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"detail": err.Error()})
 			return
@@ -435,7 +427,6 @@ func (h *KnowledgeHandler) ensureKB(userID string) (int64, error) {
 // @Tags 知识库
 // @Produce json
 // @Param document_id path int true "文档ID"
-// @Param user_id query string false "用户ID"
 // @Success 200 {object} map[string]interface{} "文档详细信息"
 // @Failure 400 {object} map[string]string "文档ID无效"
 // @Failure 404 {object} map[string]string "文档不存在"
@@ -446,7 +437,7 @@ func (h *KnowledgeHandler) GetDocument(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"detail": "无效的文档 ID"})
 		return
 	}
-	detail, err := h.svc.GetDocumentDetail(id, c.Query("user_id"))
+	detail, err := h.svc.GetDocumentDetail(id, CurrentUserID(c))
 	if err != nil {
 		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 		return
@@ -461,7 +452,6 @@ func (h *KnowledgeHandler) GetDocument(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param document_id path int true "文档ID"
-// @Param user_id query string false "用户ID"
 // @Param request body map[string]interface{} true "更新内容"
 // @Success 200 {object} map[string]interface{} "更新后的文档信息"
 // @Failure 400 {object} map[string]string "文档ID无效"
@@ -479,7 +469,7 @@ func (h *KnowledgeHandler) UpdateDocument(c *gin.Context) {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"detail": err.Error()})
 		return
 	}
-	item, err := h.svc.UpdateDocument(id, c.Query("user_id"), body)
+	item, err := h.svc.UpdateDocument(id, CurrentUserID(c), body)
 	if err != nil {
 		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 		return
@@ -499,7 +489,6 @@ func (h *KnowledgeHandler) UpdateDocument(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param document_id path int true "文档ID"
-// @Param user_id query string false "用户ID"
 // @Param request body map[string]interface{} true "元数据"
 // @Success 200 {object} map[string]interface{} "更新后的文档信息"
 // @Failure 400 {object} map[string]string "文档ID无效"
@@ -517,7 +506,7 @@ func (h *KnowledgeHandler) UpdateDocumentMetadata(c *gin.Context) {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"detail": err.Error()})
 		return
 	}
-	item, err := h.svc.UpdateDocumentMetadata(id, c.Query("user_id"), body)
+	item, err := h.svc.UpdateDocumentMetadata(id, CurrentUserID(c), body)
 	if err != nil {
 		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 		return
@@ -531,7 +520,6 @@ func (h *KnowledgeHandler) UpdateDocumentMetadata(c *gin.Context) {
 // @Tags 知识库
 // @Produce json
 // @Param document_id path int true "文档ID"
-// @Param user_id query string false "用户ID"
 // @Success 200 {object} map[string]interface{} "message: 提示消息, document: 文档信息"
 // @Failure 400 {object} map[string]string "文档ID无效"
 // @Failure 404 {object} map[string]string "文档不存在"
@@ -542,7 +530,7 @@ func (h *KnowledgeHandler) RetryDocument(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"detail": "无效的文档 ID"})
 		return
 	}
-	item, err := h.svc.RetryDocument(id, c.Query("user_id"))
+	item, err := h.svc.RetryDocument(id, CurrentUserID(c))
 	if err != nil {
 		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 		return
@@ -561,7 +549,6 @@ func (h *KnowledgeHandler) RetryDocument(c *gin.Context) {
 // @Tags 知识库
 // @Produce json
 // @Param document_id path int true "文档ID"
-// @Param user_id query string false "用户ID"
 // @Success 200 {object} map[string]string "message: 删除成功消息"
 // @Failure 400 {object} map[string]string "文档ID无效"
 // @Failure 404 {object} map[string]string "文档不存在"
@@ -572,7 +559,7 @@ func (h *KnowledgeHandler) DeleteDocument(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"detail": "无效的文档 ID"})
 		return
 	}
-	if err := h.svc.DeleteDocument(id, c.Query("user_id")); err != nil {
+	if err := h.svc.DeleteDocument(id, CurrentUserID(c)); err != nil {
 		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 		return
 	}
@@ -585,7 +572,6 @@ func (h *KnowledgeHandler) DeleteDocument(c *gin.Context) {
 // @Tags 知识库
 // @Produce json
 // @Param document_id path int true "文档ID"
-// @Param user_id query string false "用户ID"
 // @Success 200 {object} map[string]interface{} "message: 提示消息, document: 文档信息"
 // @Failure 400 {object} map[string]string "文档ID无效"
 // @Failure 404 {object} map[string]string "文档不存在或源文件不存在"
@@ -596,7 +582,7 @@ func (h *KnowledgeHandler) ReloadDocumentSource(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"detail": "无效的文档 ID"})
 		return
 	}
-	item, err := h.svc.ReloadDocumentSource(id, c.Query("user_id"))
+	item, err := h.svc.ReloadDocumentSource(id, CurrentUserID(c))
 	if err != nil {
 		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 		return
@@ -615,7 +601,6 @@ func (h *KnowledgeHandler) ReloadDocumentSource(c *gin.Context) {
 // @Tags 知识库
 // @Accept json
 // @Produce json
-// @Param user_id query string false "用户ID"
 // @Param request body map[string]interface{} true "检索测试参数"
 // @Success 200 {object} map[string]interface{} "检索结果"
 // @Failure 422 {object} map[string]string "参数错误"
@@ -626,7 +611,7 @@ func (h *KnowledgeHandler) TestRetrieval(c *gin.Context) {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"detail": err.Error()})
 		return
 	}
-	out, err := h.svc.TestRetrieval(c.Query("user_id"), body)
+	out, err := h.svc.TestRetrieval(CurrentUserID(c), body)
 	if err != nil {
 		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 		return
@@ -665,7 +650,6 @@ func (h *KnowledgeHandler) IngestPreview(c *gin.Context) {
 // @Description 获取知识库管理操作的审计日志
 // @Tags 知识库
 // @Produce json
-// @Param user_id query string false "用户ID"
 // @Param knowledge_base_id query int false "知识库ID"
 // @Param limit query int false "返回数量限制，默认50"
 // @Success 200 {object} map[string]interface{} "items: 日志列表"
@@ -685,7 +669,7 @@ func (h *KnowledgeHandler) ListAuditLogs(c *gin.Context) {
 			kbID = &id
 		}
 	}
-	items, err := h.svc.ListAuditLogs(limit, c.Query("user_id"), kbID)
+	items, err := h.svc.ListAuditLogs(limit, CurrentUserID(c), kbID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"detail": err.Error()})
 		return

@@ -1,11 +1,16 @@
 package handlers
 
 import (
+	"context"
+	"errors"
 	"net/http"
+	"time"
 
+	"github.com/OWLGIANT/assistant/internal/config"
 	"github.com/OWLGIANT/assistant/internal/models"
 	"github.com/OWLGIANT/assistant/internal/services"
 	"github.com/OWLGIANT/assistant/internal/store"
+	"github.com/OWLGIANT/assistant/pkg/emailcode"
 	"github.com/gin-gonic/gin"
 )
 
@@ -15,15 +20,16 @@ type UserHandler struct {
 }
 
 // NewUserHandler 创建用户处理器。
-func NewUserHandler(st *store.Store) *UserHandler {
-	return &UserHandler{svc: services.NewUserService(st)}
+func NewUserHandler(st *store.Store, cfg *config.Settings) *UserHandler {
+	return &UserHandler{svc: services.NewUserService(st, cfg)}
 }
 
 // RegisterRequest 注册请求
 type RegisterRequest struct {
-	Email    string `json:"email" binding:"required,email"`    // 邮箱地址
+	Email    string `json:"email" binding:"required,email"`           // 邮箱地址
 	Password string `json:"password" binding:"required,min=8,max=64"` // 密码（8-64位）
-	Lang     string `json:"lang"`                              // 语言偏好
+	Lang     string `json:"lang"`                                     // 语言偏好
+	Code     string `json:"code"`                                     // 邮箱验证码（邮件服务启用时必填）
 }
 
 // LoginRequest 登录请求
@@ -32,22 +38,100 @@ type LoginRequest struct {
 	Password string `json:"password" binding:"required"`    // 密码
 }
 
+// EmailCodeRequest 发送邮箱验证码请求
+type EmailCodeRequest struct {
+	Email string `json:"email" binding:"required,email"` // 邮箱地址
+}
+
 // UpdateUserRequest 更新用户请求
 type UpdateUserRequest struct {
 	Password *string `json:"password"` // 密码（可选）
 	Lang     *string `json:"lang"`     // 语言偏好（可选）
 }
 
+// UserConfig 用户侧公开配置，前端据此感知可选功能是否启用。
+// @Summary 用户侧配置
+// @Description 返回注册相关功能的启用状态
+// @Tags 用户
+// @Produce json
+// @Success 200 {object} map[string]bool "email_verification_enabled: 注册是否需要邮箱验证码"
+// @Router /api/v1/user/config [get]
+func (h *UserHandler) UserConfig(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{
+		"email_verification_enabled": h.svc.EmailVerificationEnabled(),
+	})
+}
+
+// SendEmailCode 发送注册邮箱验证码
+// @Summary 发送注册验证码
+// @Description 向邮箱发送 6 位数字验证码；同一邮箱 60 秒内限发一次，每小时最多 5 次
+// @Tags 用户
+// @Accept json
+// @Produce json
+// @Param request body EmailCodeRequest true "邮箱地址"
+// @Success 200 {object} map[string]interface{} "message: 发送提示, retry_after: 距下次可发送的秒数"
+// @Failure 400 {object} map[string]string "邮件服务未配置或发送失败"
+// @Failure 422 {object} map[string]string "参数错误"
+// @Failure 429 {object} map[string]string "发送过于频繁"
+// @Router /api/v1/user/email/code [post]
+func (h *UserHandler) SendEmailCode(c *gin.Context) {
+	var req EmailCodeRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"detail": err.Error()})
+		return
+	}
+	if !h.svc.EmailVerificationEnabled() {
+		c.JSON(http.StatusBadRequest, gin.H{"detail": "邮件服务未配置，注册暂不需要验证码"})
+		return
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
+	defer cancel()
+	retryAfter, err := h.svc.SendEmailCode(ctx, req.Email)
+	if err != nil {
+		status, detail := mapUserError(err)
+		if status == http.StatusTooManyRequests {
+			c.JSON(status, gin.H{"detail": detail, "retry_after": retryAfter})
+			return
+		}
+		c.JSON(status, gin.H{"detail": detail})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"message":     "验证码已发送，请查收邮件",
+		"retry_after": int(emailcode.ResendInterval.Seconds()),
+	})
+}
+
+// mapUserError 把 service 层错误映射为 HTTP 状态码与用户提示。
+func mapUserError(err error) (int, string) {
+	message := err.Error()
+	switch {
+	case errors.Is(err, services.ErrEmailExists):
+		return http.StatusConflict, message
+	case errors.Is(err, services.ErrCodeInvalid),
+		errors.Is(err, emailcode.ErrCodeExpired),
+		errors.Is(err, emailcode.ErrCodeMismatch),
+		errors.Is(err, emailcode.ErrCodeLocked):
+		return http.StatusUnprocessableEntity, message
+	case errors.Is(err, emailcode.ErrTooFrequent),
+		errors.Is(err, emailcode.ErrHourlyLimit):
+		return http.StatusTooManyRequests, message
+	default:
+		return http.StatusInternalServerError, message
+	}
+}
+
 // Register 用户注册
 // @Summary 用户注册
-// @Description 创建新用户账号
+// @Description 创建新用户账号；邮件服务启用时必须携带邮箱验证码
 // @Tags 用户
 // @Accept json
 // @Produce json
 // @Param request body RegisterRequest true "注册信息"
 // @Success 200 {object} map[string]interface{} "id: 用户ID, email: 邮箱, lang: 语言, created_at: 创建时间, updated_at: 更新时间"
 // @Failure 409 {object} map[string]string "邮箱已存在"
-// @Failure 422 {object} map[string]string "参数错误"
+// @Failure 422 {object} map[string]string "参数错误或验证码错误"
+// @Failure 500 {object} map[string]string "服务器内部错误"
 // @Router /api/v1/user/register [post]
 func (h *UserHandler) Register(c *gin.Context) {
 	var req RegisterRequest
@@ -55,22 +139,23 @@ func (h *UserHandler) Register(c *gin.Context) {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"detail": err.Error()})
 		return
 	}
-	user, err := h.svc.Register(req.Email, req.Password, req.Lang)
+	user, err := h.svc.Register(req.Email, req.Password, req.Lang, req.Code)
 	if err != nil {
-		c.JSON(http.StatusConflict, gin.H{"detail": err.Error()})
+		status, detail := mapUserError(err)
+		c.JSON(status, gin.H{"detail": detail})
 		return
 	}
 	c.JSON(http.StatusOK, userResponse(user))
 }
 
-// Login 用户登录
+// Login 用户登录，成功后签发登录令牌
 // @Summary 用户登录
-// @Description 使用邮箱和密码登录
+// @Description 使用邮箱和密码登录，返回用户信息与登录令牌
 // @Tags 用户
 // @Accept json
 // @Produce json
 // @Param request body LoginRequest true "登录信息"
-// @Success 200 {object} map[string]interface{} "user: 用户信息"
+// @Success 200 {object} map[string]interface{} "user: 用户信息, token: 登录令牌, expires_in_hours: 有效期（小时）"
 // @Failure 401 {object} map[string]string "认证失败"
 // @Failure 422 {object} map[string]string "参数错误"
 // @Router /api/v1/user/login [post]
@@ -80,25 +165,41 @@ func (h *UserHandler) Login(c *gin.Context) {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"detail": err.Error()})
 		return
 	}
-	user, err := h.svc.Login(req.Email, req.Password)
+	user, token, err := h.svc.Login(req.Email, req.Password)
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"detail": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"user": userResponse(user)})
+	c.JSON(http.StatusOK, gin.H{
+		"user":             userResponse(user),
+		"token":            token,
+		"expires_in_hours": int(h.svc.SessionTTL().Hours()),
+	})
 }
 
-// GetUser 查询用户
-// @Summary 获取用户信息
-// @Description 根据用户ID获取用户详细信息
+// Logout 退出登录，注销当前令牌
+// @Summary 退出登录
 // @Tags 用户
 // @Produce json
-// @Param user_id path string true "用户ID"
+// @Success 200 {object} map[string]string "message: 已退出登录"
+// @Router /api/v1/user/logout [post]
+func (h *UserHandler) Logout(c *gin.Context) {
+	if err := h.svc.Logout(CurrentTokenHash(c)); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"detail": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "已退出登录"})
+}
+
+// GetMe 查询当前登录用户
+// @Summary 获取当前用户信息
+// @Tags 用户
+// @Produce json
 // @Success 200 {object} map[string]interface{} "id: 用户ID, email: 邮箱, lang: 语言, created_at: 创建时间, updated_at: 更新时间"
-// @Failure 404 {object} map[string]string "用户不存在"
-// @Router /api/v1/user/{user_id} [get]
-func (h *UserHandler) GetUser(c *gin.Context) {
-	user, err := h.svc.Get(c.Param("user_id"))
+// @Failure 401 {object} map[string]string "未登录"
+// @Router /api/v1/user/me [get]
+func (h *UserHandler) GetMe(c *gin.Context) {
+	user, err := h.svc.Get(CurrentUserID(c))
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"detail": err.Error()})
 		return
@@ -106,25 +207,24 @@ func (h *UserHandler) GetUser(c *gin.Context) {
 	c.JSON(http.StatusOK, userResponse(user))
 }
 
-// UpdateUser 更新用户
-// @Summary 更新用户信息
-// @Description 更新用户的密码或语言偏好
+// UpdateMe 更新当前登录用户
+// @Summary 更新当前用户信息
+// @Description 更新当前用户的密码或语言偏好
 // @Tags 用户
 // @Accept json
 // @Produce json
-// @Param user_id path string true "用户ID"
 // @Param request body UpdateUserRequest true "更新信息"
 // @Success 200 {object} map[string]interface{} "id: 用户ID, email: 邮箱, lang: 语言, created_at: 创建时间, updated_at: 更新时间"
 // @Failure 404 {object} map[string]string "用户不存在"
 // @Failure 422 {object} map[string]string "参数错误"
-// @Router /api/v1/user/{user_id} [patch]
-func (h *UserHandler) UpdateUser(c *gin.Context) {
+// @Router /api/v1/user/me [patch]
+func (h *UserHandler) UpdateMe(c *gin.Context) {
 	var req UpdateUserRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"detail": err.Error()})
 		return
 	}
-	user, err := h.svc.Update(c.Param("user_id"), req.Password, req.Lang)
+	user, err := h.svc.Update(CurrentUserID(c), req.Password, req.Lang, CurrentTokenHash(c))
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"detail": err.Error()})
 		return
@@ -132,17 +232,16 @@ func (h *UserHandler) UpdateUser(c *gin.Context) {
 	c.JSON(http.StatusOK, userResponse(user))
 }
 
-// DeleteUser 注销用户
-// @Summary 删除用户
-// @Description 注销用户账号
+// DeleteMe 注销当前登录用户
+// @Summary 删除当前用户
+// @Description 注销当前登录的用户账号
 // @Tags 用户
 // @Produce json
-// @Param user_id path string true "用户ID"
 // @Success 200 {object} map[string]string "message: 用户已注销"
 // @Failure 404 {object} map[string]string "用户不存在"
-// @Router /api/v1/user/{user_id} [delete]
-func (h *UserHandler) DeleteUser(c *gin.Context) {
-	if err := h.svc.Delete(c.Param("user_id")); err != nil {
+// @Router /api/v1/user/me [delete]
+func (h *UserHandler) DeleteMe(c *gin.Context) {
+	if err := h.svc.Delete(CurrentUserID(c)); err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"detail": err.Error()})
 		return
 	}

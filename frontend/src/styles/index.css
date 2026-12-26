@@ -6,6 +6,7 @@
 @import './knowledge.css';
 @import './tools.css';
 @import './trace.css';
+@import './memory.css';
 
 *,
 *::before,

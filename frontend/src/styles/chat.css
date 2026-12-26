@@ -996,3 +996,30 @@
     margin-left: 0;
   }
 }
+
+/* 父子检索：按文档归组后的参考资料 */
+.as-citation-group { flex-wrap: wrap; align-items: baseline; }
+.as-citation-scope {
+  margin-left: 8px;
+  padding: 0 6px;
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--spark-text-tertiary);
+}
+.as-citation-sections {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--spark-text-tertiary);
+}
+
+.as-model-select {
+  border: 1px solid var(--spark-panel-border-strong);
+  background: var(--spark-panel-bg);
+  color: var(--spark-text-primary);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 13px;
+  max-width: 220px;
+}

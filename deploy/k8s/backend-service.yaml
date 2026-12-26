@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: assistant-backend
+  namespace: assistant
+  labels:
+    app: assistant-backend
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8000
+    targetPort: 8000
+    protocol: TCP
+    name: http
+  selector:
+    app: assistant-backend

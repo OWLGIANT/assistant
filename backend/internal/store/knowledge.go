@@ -19,28 +19,29 @@ const (
 
 // KnowledgeChunkRecord 带文档来源和相似度的知识片段。
 type KnowledgeChunkRecord struct {
-	Content          string   `json:"content"`
-	DocumentPath     string   `json:"document_path"`
-	Title            string   `json:"title"`
-	Section          string   `json:"section"`
-	ChunkIndex       int      `json:"chunk_index"`
-	Similarity       float64  `json:"similarity"`
-	ChunkID          int64    `json:"chunk_id"`
-	DocumentID       int64    `json:"document_id"`
-	KnowledgeBaseID  int64    `json:"knowledge_base_id"`
-	KnowledgeBaseName string  `json:"knowledge_base_name"`
-	DomainType       string   `json:"domain_type"`
-	GameVersion      string   `json:"game_version"`
-	GamePlatform     string   `json:"game_platform"`
-	PublishedAt      *string  `json:"published_at"`
-	MedicalSource    string   `json:"medical_source"`
-	MedicalReviewer  string   `json:"medical_reviewer"`
-	MedicalReviewedAt *string `json:"medical_reviewed_at"`
-	RRFScore         float64  `json:"rrf_score"`
-	RerankScore      *float64 `json:"rerank_score"`
-	MatchType        string   `json:"match_type"`
-	GraphScore       float64  `json:"graph_score"`
-	RecallChannels   []string `json:"recall_channels"`
+	Content           string   `json:"content"`
+	DocumentPath      string   `json:"document_path"`
+	Title             string   `json:"title"`
+	Section           string   `json:"section"`
+	ChunkIndex        int      `json:"chunk_index"`
+	Similarity        float64  `json:"similarity"`
+	ChunkID           int64    `json:"chunk_id"`
+	DocumentID        int64    `json:"document_id"`
+	KnowledgeBaseID   int64    `json:"knowledge_base_id"`
+	KnowledgeBaseName string   `json:"knowledge_base_name"`
+	DomainType        string   `json:"domain_type"`
+	GameVersion       string   `json:"game_version"`
+	GamePlatform      string   `json:"game_platform"`
+	PublishedAt       *string  `json:"published_at"`
+	MedicalSource     string   `json:"medical_source"`
+	MedicalReviewer   string   `json:"medical_reviewer"`
+	MedicalReviewedAt *string  `json:"medical_reviewed_at"`
+	RRFScore          float64  `json:"rrf_score"`
+	RerankScore       *float64 `json:"rerank_score"`
+	MatchType         string   `json:"match_type"`
+	GraphScore        float64  `json:"graph_score"`
+	CoverageScore     float64  `json:"coverage_score,omitempty"`
+	RecallChannels    []string `json:"recall_channels"`
 }
 
 // NewKnowledgeChunk 待写入的切分片段及其向量。
@@ -54,10 +55,10 @@ type NewKnowledgeChunk struct {
 
 // GraphRelation 待写入的图谱边。
 type GraphRelation struct {
-	ChunkIndex   int
-	Source       string
-	Target       string
-	Relation     string
+	ChunkIndex int
+	Source     string
+	Target     string
+	Relation   string
 }
 
 // GetKnowledgeDocumentByPath 按知识库内稳定路径读取文档版本。
@@ -117,15 +118,15 @@ func (s *Store) UpsertKnowledgeDocument(doc *models.KnowledgeDocument) (int64, e
 	}
 	// 更新现有文档为待索引状态。
 	updates := map[string]interface{}{
-		"title":          doc.Title,
-		"source_format":  doc.SourceFormat,
-		"status":         DocStatusQueued,
-		"content_hash":   doc.ContentHash,
+		"title":           doc.Title,
+		"source_format":   doc.SourceFormat,
+		"status":          DocStatusQueued,
+		"content_hash":    doc.ContentHash,
 		"embedding_model": doc.EmbeddingModel,
-		"raw_text":       doc.RawText,
-		"cleaned_text":   doc.CleanedText,
-		"error_message":  "",
-		"updated_at":     now(),
+		"raw_text":        doc.RawText,
+		"cleaned_text":    doc.CleanedText,
+		"error_message":   "",
+		"updated_at":      now(),
 	}
 	if doc.SourceContent != nil {
 		updates["source_content"] = doc.SourceContent
@@ -177,6 +178,35 @@ func (s *Store) ListKnowledgeChunks(documentID int64) ([]models.KnowledgeChunk, 
 	var rows []models.KnowledgeChunk
 	err := s.db.Where("document_id = ?", documentID).Order("chunk_index ASC").Find(&rows).Error
 	return rows, err
+}
+
+// KnowledgePiece 父子检索使用的文档内分块（不含向量）。
+type KnowledgePiece struct {
+	ChunkID    int64
+	ChunkIndex int
+	Section    string
+	Content    string
+}
+
+// ListKnowledgePiecesByDocuments 一次性取出多篇文档的全部分块，按文档内顺序返回。
+func (s *Store) ListKnowledgePiecesByDocuments(documentIDs []int64, embeddingModel string) (map[int64][]KnowledgePiece, error) {
+	out := make(map[int64][]KnowledgePiece, len(documentIDs))
+	if len(documentIDs) == 0 {
+		return out, nil
+	}
+	var rows []models.KnowledgeChunk
+	err := s.db.Select("id", "document_id", "chunk_index", "section", "content").
+		Where("document_id IN ? AND embedding_model = ?", documentIDs, embeddingModel).
+		Order("document_id ASC, chunk_index ASC").Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		out[row.DocumentID] = append(out[row.DocumentID], KnowledgePiece{
+			ChunkID: row.ID, ChunkIndex: row.ChunkIndex, Section: row.Section, Content: row.Content,
+		})
+	}
+	return out, nil
 }
 
 // ReplaceKnowledgeDocument 同事务替换文档全部片段、图谱边并标记就绪。
@@ -285,7 +315,7 @@ func (s *Store) BackfillKnowledgeSearchTokens() (int, error) {
 }
 
 // SearchKnowledgeChunks 向量检索指定可见、启用、绑定库的片段。
-func (s *Store) SearchKnowledgeChunks(queryEmbedding pgvector.Vector, embeddingModel, userID string, knowledgeBaseIDs []int64, topK, candidateK int, minSimilarity float64) ([]KnowledgeChunkRecord, error) {
+func (s *Store) SearchKnowledgeChunks(queryEmbedding pgvector.Vector, embeddingModel, userID string, knowledgeBaseIDs []int64, topK, candidateK int, minSimilarity float64, metadataFilter *MetadataFilter) ([]KnowledgeChunkRecord, error) {
 	knowledgeBaseIDs = s.resolveSearchScope(userID, knowledgeBaseIDs)
 	if len(knowledgeBaseIDs) == 0 || topK <= 0 || candidateK <= 0 {
 		return nil, nil
@@ -294,8 +324,6 @@ func (s *Store) SearchKnowledgeChunks(queryEmbedding pgvector.Vector, embeddingM
 	if candidateK > limit {
 		limit = candidateK
 	}
-	maxDistance := 1.0 - minSimilarity
-
 	type row struct {
 		models.KnowledgeChunk
 		DocumentPath      string
@@ -312,8 +340,7 @@ func (s *Store) SearchKnowledgeChunks(queryEmbedding pgvector.Vector, embeddingM
 	}
 
 	var rows []row
-	err := s.db.Raw(
-		`SELECT c.*, d.path AS document_path, d.title, kb.name AS knowledge_base_name,
+	baseSQL := `SELECT c.*, d.path AS document_path, d.title, kb.name AS knowledge_base_name,
 		        d.knowledge_base_id, kb.domain_type, d.game_version, d.game_platform, d.published_at,
 		        d.medical_source, d.medical_reviewer, d.medical_reviewed_at
 		 FROM knowledge_chunks c
@@ -323,11 +350,26 @@ func (s *Store) SearchKnowledgeChunks(queryEmbedding pgvector.Vector, embeddingM
 		   AND d.status = 'ready'
 		   AND kb.enabled = true
 		   AND d.knowledge_base_id IN ?
-		   AND (kb.owner_id = ? OR kb.visibility = 'public')
-		   AND (c.embedding <=> ?) <= ?
-		 ORDER BY (c.embedding <=> ?) ASC, c.id ASC LIMIT ?`,
-		embeddingModel, knowledgeBaseIDs, userID, queryEmbedding, maxDistance, queryEmbedding, limit,
-	).Scan(&rows).Error
+		   AND (kb.owner_id = ? OR kb.visibility = 'public')`
+	args := []interface{}{embeddingModel, knowledgeBaseIDs, userID}
+
+	// 应用元数据预过滤
+	if metadataFilter != nil {
+		filterSQL, filterArgs := buildMetadataFilterSQL(metadataFilter, "d")
+		if filterSQL != "" {
+			baseSQL += " AND " + filterSQL
+			args = append(args, filterArgs...)
+		}
+	}
+
+	if minSimilarity >= 0 {
+		// 召回前阈值只作为宽松 guard；最终精度应优先交给 rerank 分数和选择器。
+		args = append(args, queryEmbedding, 1.0-minSimilarity)
+		baseSQL += ` AND (c.embedding <=> ?) <= ?`
+	}
+	args = append(args, queryEmbedding, limit)
+	baseSQL += ` ORDER BY (c.embedding <=> ?) ASC, c.id ASC LIMIT ?`
+	err := s.db.Raw(baseSQL, args...).Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}

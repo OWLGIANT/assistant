@@ -200,16 +200,94 @@
 }
 
 .lg-error {
-  padding: 10px 12px;
-  margin-bottom: 8px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
   border: 1px solid var(--spark-red-border);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--spark-red-bg);
+  animation: shake 0.4s ease-in-out, fadeIn 0.2s ease-in;
 }
 
 .lg-error-text {
-  font-size: 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.5;
   color: var(--spark-red);
+  font-weight: 500;
+}
+
+.lg-error-text::before {
+  content: '⚠';
+  font-size: 16px;
+  flex-shrink: 0;
+  margin-top: -1px;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  10%, 30%, 50%, 70%, 90% { transform: translateX(-4px); }
+  20%, 40%, 60%, 80% { transform: translateX(4px); }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 验证码输入行:输入框 + 发送按钮同行 */
+.lg-code-row {
+  display: flex;
+  gap: 8px;
+}
+
+.lg-code-row .lg-input {
+  flex: 1;
+  min-width: 0;
+  letter-spacing: 2px;
+}
+
+.lg-code-btn {
+  flex-shrink: 0;
+  padding: 0 14px;
+  border: 1px solid var(--spark-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--spark-text);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.lg-code-btn:hover:not(:disabled) {
+  border-color: var(--spark-gold);
+  color: var(--spark-gold);
+}
+
+.lg-code-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 成功提示条:与 lg-error 同构,绿色系 */
+.lg-notice {
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border: 1px solid var(--spark-green-border, rgba(74, 222, 128, 0.35));
+  border-radius: 8px;
+  background: var(--spark-green-bg, rgba(74, 222, 128, 0.08));
+}
+
+.lg-notice-text {
+  font-size: 12px;
+  color: var(--spark-green, #4ade80);
 }
 
 .lg-submit {

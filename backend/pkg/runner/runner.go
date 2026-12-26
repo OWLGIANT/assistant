@@ -326,73 +326,16 @@ type modelTurn struct {
 }
 
 // runLLMTurn 执行一轮模型调用并处理回答/工具分支。
+// runLLMTurn 执行一轮模型调用并处理回答/工具分支。
 func (r *Runner) runLLMTurn(ctx context.Context, rc *RunContext, out chan<- StreamEvent, allowTools bool) error {
 	rc.PendingQuestion = nil
 	rc.LastHadToolCall = false
 
-	req := llm.Request{Messages: rc.Messages, Temperature: r.cfg.LLMTemperature}
-	if allowTools && rc.ToolPolicy != nil {
-		req.Tools = policyToLLMTools(rc.ToolPolicy)
+	turn, err := r.invokeModel(ctx, rc, out, allowTools)
+	if err != nil {
+		return err
 	}
-
-	turn := modelTurn{}
-	if rc.StreamOutput {
-		streamCh, err := r.llmClient.Stream(ctx, req)
-		if err != nil {
-			return err
-		}
-		var parts []string
-		for event := range streamCh {
-			if event.Text != "" {
-				parts = append(parts, event.Text)
-				out <- StreamEvent{Event: EventRunContent, Data: map[string]interface{}{"delta": event.Text}}
-			}
-			if len(event.ToolCalls) > 0 {
-				turn.toolCalls = event.ToolCalls
-			}
-			if event.Usage != nil {
-				turn.usage = *event.Usage
-			}
-			if event.Model != "" {
-				turn.model = event.Model
-			}
-		}
-		turn.text = strings.Join(parts, "")
-	} else {
-		resp, err := r.llmClient.Invoke(ctx, req)
-		if err != nil {
-			return err
-		}
-		turn = modelTurn{text: resp.Content, toolCalls: resp.ToolCalls, usage: resp.Usage, model: resp.Model}
-	}
-
-	// 回写状态。
-	rc.Usage.InputTokens += turn.usage.InputTokens
-	rc.Usage.OutputTokens += turn.usage.OutputTokens
-	rc.Usage.TotalTokens += turn.usage.TotalTokens
-	if turn.model != "" {
-		rc.Model = turn.model
-	} else if rc.Model == "" {
-		rc.Model = r.configuredModel()
-	}
-	rc.Turns++
-	rc.ToolTurns++
-	rc.FinalText = turn.text
-	rc.LastHadToolCall = len(turn.toolCalls) > 0
-
-	step := map[string]interface{}{
-		"turn": rc.Turns, "text": truncateRun(turn.text, 2000),
-		"tokens_in": turn.usage.InputTokens, "tokens_out": turn.usage.OutputTokens,
-		"tool_calls": []interface{}{},
-	}
-	if len(turn.toolCalls) > 0 {
-		var calls []map[string]interface{}
-		for _, call := range turn.toolCalls {
-			calls = append(calls, map[string]interface{}{"id": call.ID, "name": call.Function.Name, "arguments": call.Function.Arguments})
-		}
-		step["tool_calls"] = calls
-	}
-	rc.Steps = append(rc.Steps, step)
+	r.recordTurnState(rc, turn)
 
 	// 4a. 没有工具调用：最终回答，保存后结束。
 	if len(turn.toolCalls) == 0 {
@@ -433,6 +376,84 @@ func (r *Runner) runLLMTurn(ctx context.Context, rc *RunContext, out chan<- Stre
 	}
 
 	// 4c. 普通工具。
+	r.executeToolCalls(rc, out, &messages, turn)
+	rc.Messages = messages
+	r.PersistNewMessages(rc, messages[previousCount:], &turn.usage)
+	return nil
+}
+
+// invokeModel 执行一次模型调用（按运行配置走流式或非流式），汇总为 modelTurn。
+func (r *Runner) invokeModel(ctx context.Context, rc *RunContext, out chan<- StreamEvent, allowTools bool) (modelTurn, error) {
+	req := llm.Request{Messages: rc.Messages, Temperature: r.cfg.LLMTemperature}
+	if allowTools && rc.ToolPolicy != nil {
+		req.Tools = policyToLLMTools(rc.ToolPolicy)
+	}
+
+	turn := modelTurn{}
+	if rc.StreamOutput {
+		streamCh, err := r.llmClient.Stream(ctx, req)
+		if err != nil {
+			return turn, err
+		}
+		var parts []string
+		for event := range streamCh {
+			if event.Text != "" {
+				parts = append(parts, event.Text)
+				out <- StreamEvent{Event: EventRunContent, Data: map[string]interface{}{"delta": event.Text}}
+			}
+			if len(event.ToolCalls) > 0 {
+				turn.toolCalls = event.ToolCalls
+			}
+			if event.Usage != nil {
+				turn.usage = *event.Usage
+			}
+			if event.Model != "" {
+				turn.model = event.Model
+			}
+		}
+		turn.text = strings.Join(parts, "")
+		return turn, nil
+	}
+
+	resp, err := r.llmClient.Invoke(ctx, req)
+	if err != nil {
+		return turn, err
+	}
+	return modelTurn{text: resp.Content, toolCalls: resp.ToolCalls, usage: resp.Usage, model: resp.Model}, nil
+}
+
+// recordTurnState 把本轮结果回写运行状态（用量、模型、轮数）并记录 step。
+func (r *Runner) recordTurnState(rc *RunContext, turn modelTurn) {
+	rc.Usage.InputTokens += turn.usage.InputTokens
+	rc.Usage.OutputTokens += turn.usage.OutputTokens
+	rc.Usage.TotalTokens += turn.usage.TotalTokens
+	if turn.model != "" {
+		rc.Model = turn.model
+	} else if rc.Model == "" {
+		rc.Model = r.configuredModel()
+	}
+	rc.Turns++
+	rc.ToolTurns++
+	rc.FinalText = turn.text
+	rc.LastHadToolCall = len(turn.toolCalls) > 0
+
+	step := map[string]interface{}{
+		"turn": rc.Turns, "text": truncateRun(turn.text, 2000),
+		"tokens_in": turn.usage.InputTokens, "tokens_out": turn.usage.OutputTokens,
+		"tool_calls": []interface{}{},
+	}
+	if len(turn.toolCalls) > 0 {
+		var calls []map[string]interface{}
+		for _, call := range turn.toolCalls {
+			calls = append(calls, map[string]interface{}{"id": call.ID, "name": call.Function.Name, "arguments": call.Function.Arguments})
+		}
+		step["tool_calls"] = calls
+	}
+	rc.Steps = append(rc.Steps, step)
+}
+
+// executeToolCalls 执行全部普通工具调用，发出开始/完成事件并追加工具结果消息。
+func (r *Runner) executeToolCalls(rc *RunContext, out chan<- StreamEvent, messages *[]llm.Message, turn modelTurn) {
 	for _, call := range turn.toolCalls {
 		out <- StreamEvent{Event: EventToolCallStarted, Data: map[string]interface{}{
 			"tool_call_id": call.ID, "tool_name": call.Function.Name,
@@ -456,11 +477,8 @@ func (r *Runner) runLLMTurn(ctx context.Context, rc *RunContext, out chan<- Stre
 			"error": errorFlag, "error_message": truncateRun(errMsg, 1000),
 			"duration_ms": durationMs, "cached": cached,
 		}}
-		messages = append(messages, toolMessage(call, result))
+		*messages = append(*messages, toolMessage(call, result))
 	}
-	rc.Messages = messages
-	r.PersistNewMessages(rc, messages[previousCount:], &turn.usage)
-	return nil
 }
 
 func policyToLLMTools(p *tool.Policy) []llm.Tool {

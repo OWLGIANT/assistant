@@ -1,4 +1,18 @@
 import { env } from '@/config/env'
+import { useAuthStore } from '@/store/authStore'
+
+/** 登录令牌对应的请求头；未登录时为空对象 */
+export function authHeaders(): Record<string, string> {
+  const token = useAuthStore.getState().token
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
+/** 收到 401 说明令牌已失效，清空本地登录态后由路由守卫跳转到登录页 */
+export function handleUnauthorized(status: number): void {
+  if (status === 401 && useAuthStore.getState().token) {
+    useAuthStore.getState().clear()
+  }
+}
 
 export class ApiError extends Error {
   readonly status: number
@@ -85,6 +99,9 @@ export async function request<T>(
 
   const requestHeaders = new Headers(headers)
   requestHeaders.set('Accept', 'application/json')
+  for (const [name, value] of Object.entries(authHeaders())) {
+    requestHeaders.set(name, value)
+  }
 
   if (body !== undefined && !isFormData) {
     requestHeaders.set('Content-Type', 'application/json')
@@ -112,6 +129,8 @@ export async function request<T>(
         : contentType.includes('application/json')
           ? await response.json()
           : await response.text()
+
+    handleUnauthorized(response.status)
 
     if (!response.ok) {
       const code =

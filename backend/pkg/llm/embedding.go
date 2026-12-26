@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"strings"
@@ -127,7 +128,7 @@ func (c *EmbeddingClient) EmbedBatch(ctx context.Context, texts []string) ([][]f
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("API error: status %d", resp.StatusCode)
+		return nil, fmt.Errorf("embedding API error: %s", readHTTPErrorBody(resp))
 	}
 
 	var apiResp embeddingResponse
@@ -183,27 +184,45 @@ type RerankClient struct {
 
 // NewRerankClient 创建 Rerank 客户端
 func NewRerankClient(cfg *config.Settings) *RerankClient {
-	baseURL := cfg.RerankBaseURL
-	if baseURL == "" {
-		baseURL = cfg.EmbeddingBaseURL
+	if cfg == nil {
+		return NewRerankClientWithSettings(nil, "", "", 20)
 	}
+	return NewRerankClientWithSettings(cfg, cfg.RerankBaseURL, cfg.RerankModel, cfg.RerankTimeout)
+}
 
-	apiKey := cfg.RerankAPIKey
-	if apiKey == "" {
-		apiKey = cfg.EmbeddingAPIKey
+// NewRerankClientWithSettings 允许检索设置中的用户级 base URL/model 覆盖环境配置。
+func NewRerankClientWithSettings(cfg *config.Settings, baseURL, model string, timeoutSeconds float64) *RerankClient {
+	resolvedBaseURL := strings.TrimSpace(baseURL)
+	apiKey := ""
+	if cfg != nil {
+		if resolvedBaseURL == "" {
+			resolvedBaseURL = cfg.RerankBaseURL
+		}
+		if resolvedBaseURL == "" {
+			resolvedBaseURL = cfg.EmbeddingBaseURL
+		}
+		if strings.TrimSpace(model) == "" {
+			model = cfg.RerankModel
+		}
+		apiKey = cfg.RerankAPIKey
+		if apiKey == "" {
+			apiKey = cfg.EmbeddingAPIKey
+		}
 		if apiKey == "" {
 			apiKey = cfg.LLMAPIKey
 		}
 	}
+	if timeoutSeconds <= 0 {
+		timeoutSeconds = 20
+	}
+	timeout := time.Duration(timeoutSeconds * float64(time.Second))
 
 	return &RerankClient{
-		baseURL: baseURL,
+		baseURL: strings.TrimRight(resolvedBaseURL, "/"),
 		apiKey:  apiKey,
-		model:   cfg.RerankModel,
-		timeout: time.Duration(cfg.RerankTimeout * float64(time.Second)),
-		client: &http.Client{
-			Timeout: time.Duration(cfg.RerankTimeout * float64(time.Second)),
-		},
+		model:   strings.TrimSpace(model),
+		timeout: timeout,
+		client:  &http.Client{Timeout: timeout},
 	}
 }
 
@@ -262,7 +281,7 @@ func (c *RerankClient) Rerank(ctx context.Context, query string, documents []str
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("API error: status %d", resp.StatusCode)
+		return nil, fmt.Errorf("rerank API error: %s", readHTTPErrorBody(resp))
 	}
 
 	var apiResp rerankResponse
@@ -285,4 +304,23 @@ func (c *RerankClient) Rerank(ctx context.Context, query string, documents []str
 func (c *RerankClient) Close() error {
 	c.client.CloseIdleConnections()
 	return nil
+}
+
+func readHTTPErrorBody(resp *http.Response) string {
+	if resp == nil {
+		return "empty response"
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	if err != nil {
+		return fmt.Sprintf("status %d; read response body failed: %v", resp.StatusCode, err)
+	}
+	message := strings.TrimSpace(string(body))
+	if message == "" {
+		return fmt.Sprintf("status %d", resp.StatusCode)
+	}
+	runes := []rune(message)
+	if len(runes) > 800 {
+		message = string(runes[:800]) + "…"
+	}
+	return fmt.Sprintf("status %d: %s", resp.StatusCode, message)
 }

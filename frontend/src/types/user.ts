@@ -12,6 +12,20 @@ export interface RegisterPayload {
   email: string
   password: string
   lang?: string
+  /** 邮箱验证码：邮件服务启用时必填（见 /v1/user/config 的 email_verification_enabled） */
+  code?: string
+}
+
+/** 发送验证码结果 */
+export interface EmailCodeResult {
+  message: string
+  /** 距下次可发送的秒数 */
+  retry_after: number
+}
+
+/** 用户侧公开配置：感知可选功能是否启用 */
+export interface UserConfig {
+  email_verification_enabled: boolean
 }
 
 export interface LoginPayload {
@@ -21,6 +35,10 @@ export interface LoginPayload {
 
 export interface LoginResult {
   user: User
+  /** 登录令牌，后续请求通过 Authorization: Bearer <token> 携带 */
+  token: string
+  /** 令牌有效期（小时） */
+  expires_in_hours?: number
 }
 
 export interface UpdateUserPayload {

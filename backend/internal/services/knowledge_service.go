@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -56,12 +55,12 @@ func (s *KnowledgeService) documentSummary(d *models.KnowledgeDocument) map[stri
 		"revision": d.Revision, "chunk_count": d.ChunkCount,
 		"error_message": d.ErrorMessage, "created_at": d.CreatedAt,
 		"updated_at": d.UpdatedAt, "indexed_at": d.IndexedAt,
-		"chunk_size": orDefault(d.ChunkSize, s.cfg.KnowledgeChunkSize, 700),
-		"chunk_overlap": orDefault(d.ChunkOverlap, s.cfg.KnowledgeChunkOverlap, 100),
+		"chunk_size":      orDefault(d.ChunkSize, s.cfg.KnowledgeChunkSize, 700),
+		"chunk_overlap":   orDefault(d.ChunkOverlap, s.cfg.KnowledgeChunkOverlap, 100),
 		"min_chunk_chars": orDefault(d.MinChunkChars, s.cfg.KnowledgeMinChunkChars, 80),
-		"heading_level": orDefault(d.HeadingLevel, 6, 6),
-		"faq_mode": d.FAQMode, "contextual_enrichment": d.ContextualEnrichment,
-		"has_source": len(d.SourceContent) > 0,
+		"heading_level":   orDefault(d.HeadingLevel, 6, 6),
+		"faq_mode":        d.FAQMode, "contextual_enrichment": d.ContextualEnrichment,
+		"has_source":   len(d.SourceContent) > 0,
 		"game_version": d.GameVersion, "game_platform": d.GamePlatform,
 		"published_at": d.PublishedAt, "medical_source": d.MedicalSource,
 		"medical_reviewer": d.MedicalReviewer, "medical_reviewed_at": d.MedicalReviewedAt,
@@ -149,7 +148,7 @@ func (s *KnowledgeService) DeleteBase(kbID int64, userID string) (string, error)
 
 // BindSessionKBs 整体替换会话绑定。
 func (s *KnowledgeService) BindSessionKBs(sessionID, userID string, kbIDs []int64) ([]int64, error) {
-	valid, err := s.validateBindingIDs(ActorUserID(userID), kbIDs)
+	valid, err := validateKnowledgeBindingIDs(s.store, ActorUserID(userID), kbIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -170,7 +169,7 @@ func (s *KnowledgeService) GetSessionKBs(sessionID, userID string) ([]int64, err
 
 // BindAgentKBs 设置 Agent 默认绑定。
 func (s *KnowledgeService) BindAgentKBs(agentID, userID string, kbIDs []int64) ([]int64, error) {
-	valid, err := s.validateBindingIDs(ActorUserID(userID), kbIDs)
+	valid, err := validateKnowledgeBindingIDs(s.store, ActorUserID(userID), kbIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -185,8 +184,10 @@ func (s *KnowledgeService) GetAgentKBs(agentID, userID string) ([]int64, error) 
 	return s.store.ListAgentKnowledgeBaseIDs(ActorUserID(userID), agentID)
 }
 
-func (s *KnowledgeService) validateBindingIDs(userID string, ids []int64) ([]int64, error) {
-	bases, err := s.store.ListVisibleKnowledgeBases(userID)
+// validateKnowledgeBindingIDs 校验知识库绑定：必须对用户可见，且结果去重。
+// KnowledgeService 与 ChatService 共用，避免逻辑重复。
+func validateKnowledgeBindingIDs(st *store.Store, userID string, ids []int64) ([]int64, error) {
+	bases, err := st.ListVisibleKnowledgeBases(userID)
 	if err != nil {
 		return nil, err
 	}
@@ -245,94 +246,21 @@ func (s *KnowledgeService) SaveIngestDefaults(userID string, values map[string]i
 }
 
 // GetRAGSettings 读取召回、融合、rerank、图谱和上传策略。
+// GetRAGSettings 生成对外（API）的检索设置快照：环境默认值打底、用户已保存值覆盖。
 func (s *KnowledgeService) GetRAGSettings(userID string) (map[string]interface{}, error) {
 	row, err := s.store.GetUserIngestDefaults(ActorUserID(userID))
 	if err != nil {
 		return nil, err
 	}
-	env := retrieve.EnvRAGSettings(s.cfg)
-	out := map[string]interface{}{
-		"knowledge_enabled": env.KnowledgeEnabled, "top_k": env.TopK,
-		"candidate_k": env.CandidateK, "hybrid_enabled": env.HybridEnabled,
-		"keyword_candidate_k": env.KeywordCandidateK, "keyword_min_coverage": env.KeywordMinCoverage,
-		"graph_enabled": env.GraphEnabled, "graph_candidate_k": env.GraphCandidateK,
-		"graph_min_coverage": env.GraphMinCoverage, "graph_llm_enabled": env.GraphLLMEnabled,
-		"graph_batch_chars": env.GraphBatchChars, "rrf_k": env.RRFK,
-		"rerank_enabled": env.RerankEnabled, "rerank_candidate_k": env.RerankCandidateK,
-		"rerank_base_url": env.RerankBaseURL, "rerank_model": env.RerankModel,
-		"rerank_timeout": env.RerankTimeout, "min_similarity": env.MinSimilarity,
-		"max_upload_mb": env.MaxUploadMB,
-	}
-	pick := func(key string, ptr interface{}) {}
-	_ = pick
-	if row.KnowledgeEnabled != nil {
-		out["knowledge_enabled"] = *row.KnowledgeEnabled
-	}
-	if row.TopK != nil {
-		out["top_k"] = *row.TopK
-	}
-	if row.CandidateK != nil {
-		out["candidate_k"] = *row.CandidateK
-	}
-	if row.HybridEnabled != nil {
-		out["hybrid_enabled"] = *row.HybridEnabled
-	}
-	if row.KeywordCandidateK != nil {
-		out["keyword_candidate_k"] = *row.KeywordCandidateK
-	}
-	if row.KeywordMinCoverage != nil {
-		out["keyword_min_coverage"] = *row.KeywordMinCoverage
-	}
-	if row.GraphEnabled != nil {
-		out["graph_enabled"] = *row.GraphEnabled
-	}
-	if row.GraphCandidateK != nil {
-		out["graph_candidate_k"] = *row.GraphCandidateK
-	}
-	if row.GraphMinCoverage != nil {
-		out["graph_min_coverage"] = *row.GraphMinCoverage
-	}
-	if row.GraphLLMEnabled != nil {
-		out["graph_llm_enabled"] = *row.GraphLLMEnabled
-	}
-	if row.GraphBatchChars != nil {
-		out["graph_batch_chars"] = *row.GraphBatchChars
-	}
-	if row.RRFK != nil {
-		out["rrf_k"] = *row.RRFK
-	}
-	if row.RerankEnabled != nil {
-		out["rerank_enabled"] = *row.RerankEnabled
-	}
-	if row.RerankCandidateK != nil {
-		out["rerank_candidate_k"] = *row.RerankCandidateK
-	}
-	if row.RerankBaseURL != nil {
-		out["rerank_base_url"] = *row.RerankBaseURL
-	}
-	if row.RerankModel != nil {
-		out["rerank_model"] = *row.RerankModel
-	}
-	if row.RerankTimeout != nil {
-		out["rerank_timeout"] = *row.RerankTimeout
-	}
-	if row.MinSimilarity != nil {
-		out["min_similarity"] = *row.MinSimilarity
-	}
-	if row.MaxUploadMB != nil {
-		out["max_upload_mb"] = *row.MaxUploadMB
-	}
-	return out, nil
+	return retrieve.SettingsSnapshot(retrieve.EnvRAGSettings(s.cfg), row), nil
 }
 
 // SaveRAGSettings 保存 RAG 策略。
 func (s *KnowledgeService) SaveRAGSettings(userID string, values map[string]interface{}) (map[string]interface{}, error) {
-	allowed := map[string]bool{"knowledge_enabled": true, "top_k": true, "candidate_k": true,
-		"hybrid_enabled": true, "keyword_candidate_k": true, "keyword_min_coverage": true,
-		"graph_enabled": true, "graph_candidate_k": true, "graph_min_coverage": true,
-		"graph_llm_enabled": true, "graph_batch_chars": true, "rrf_k": true,
-		"rerank_enabled": true, "rerank_candidate_k": true, "rerank_base_url": true,
-		"rerank_model": true, "rerank_timeout": true, "min_similarity": true, "max_upload_mb": true}
+	allowed := map[string]bool{}
+	for _, key := range retrieve.SettingKeys() {
+		allowed[key] = true
+	}
 	filtered := map[string]interface{}{}
 	for k, v := range values {
 		if allowed[k] {
@@ -389,6 +317,15 @@ func (s *KnowledgeService) GetDocumentDetail(docID int64, userID string) (map[st
 	detail["cleaned_text"] = doc.CleanedText
 	detail["chunks"] = chunkItems
 	return detail, nil
+}
+
+// RequireKBOwner 校验用户是知识库的所有者；不是所有者时按「不存在」处理。
+func (s *KnowledgeService) RequireKBOwner(kbID int64, userID string) error {
+	kb, err := s.store.GetKnowledgeBase(kbID, ActorUserID(userID))
+	if err != nil || !kb.IsOwner {
+		return errNotFound("知识库不存在")
+	}
+	return nil
 }
 
 func (s *KnowledgeService) visibleDocument(docID int64, userID string, ownedOnly bool) (*models.KnowledgeDocument, error) {
@@ -677,7 +614,7 @@ func (s *KnowledgeService) invokeLLMSimple(ctx context.Context, prompt string) (
 		return "", err
 	}
 	resp, err := client.Invoke(ctx, llm.Request{
-		Messages: []llm.Message{{Role: llm.RoleUser, Content: prompt}},
+		Messages:    []llm.Message{{Role: llm.RoleUser, Content: prompt}},
 		Temperature: 0.0,
 	})
 	if err != nil {
@@ -691,76 +628,7 @@ func (s *KnowledgeService) GetKnowledgeSourceContent(docID int64) ([]byte, error
 	return s.store.GetKnowledgeSourceContent(docID)
 }
 
-// ---------- 检索测试与切分试跑 ----------
-
-// TestRetrieval 在指定或全部可见知识库中测试召回。
-func (s *KnowledgeService) TestRetrieval(userID string, req map[string]interface{}) (map[string]interface{}, error) {
-	query, _ := req["query"].(string)
-	if query == "" {
-		return nil, errUnprocessable("query 不能为空")
-	}
-	actor := ActorUserID(userID)
-	var kbIDs []int64
-	if v, ok := req["knowledge_base_id"].(float64); ok {
-		kbIDs = []int64{int64(v)}
-	}
-	var knowledgeBaseIDs []int64
-	if kbIDs != nil {
-		knowledgeBaseIDs = kbIDs
-	}
-	// min_similarity 覆盖本次测试阈值；与 Python 端 retrieve-test 契约一致。
-	if v, ok := req["min_similarity"].(float64); ok {
-		saved, _ := s.store.SaveUserIngestDefaults(ActorUserID(userID), map[string]interface{}{"min_similarity": v})
-		_ = saved
-	}
-	retrieval := s.retriever.RetrieveKnowledge(context.Background(), query, actor, knowledgeBaseIDs)
-	topK := s.cfg.KnowledgeTopK
-	if v, ok := req["top_k"].(float64); ok {
-		topK = int(v)
-	}
-	chunks := retrieval.Chunks
-	if len(chunks) > topK {
-		chunks = chunks[:topK]
-	}
-	minSim := s.cfg.KnowledgeMinSimilarity
-	if v, ok := req["min_similarity"].(float64); ok {
-		minSim = v
-	}
-	chunkItems := make([]map[string]interface{}, 0, len(chunks))
-	for _, chunk := range chunks {
-		chunkItems = append(chunkItems, map[string]interface{}{
-			"content": chunk.Content, "score": chunk.Score, "source": chunk.Source,
-			"document_path": chunk.DocumentPath, "section": chunk.Section,
-			"chunk_index": chunk.ChunkIndex, "document_id": chunk.DocumentID,
-			"document_title": chunk.DocumentTitle, "knowledge_base_id": chunk.KnowledgeBaseID,
-			"knowledge_base_name": chunk.KnowledgeBaseName, "domain_type": chunk.DomainType,
-			"game_version": chunk.GameVersion, "game_platform": chunk.GamePlatform,
-			"published_at": chunk.PublishedAt, "medical_source": chunk.MedicalSource,
-			"medical_reviewer": chunk.MedicalReviewer, "medical_reviewed_at": chunk.MedicalReviewedAt,
-			"rrf_score": chunk.RRFScore, "rerank_score": chunk.RerankScore,
-			"match_type": chunk.MatchType, "graph_score": chunk.GraphScore,
-			"recall_channels": chunk.RecallChannels,
-		})
-	}
-	return map[string]interface{}{
-		"status":                string(retrieval.Status),
-		"query_embedding_model": s.cfg.EmbeddingModel,
-		"min_similarity":        minSim,
-		"top_k":                 topK,
-		"chunks":                chunkItems,
-		"pipeline": map[string]interface{}{
-			"vector_candidates":  retrieval.Pipeline.VectorCandidates,
-			"keyword_candidates": retrieval.Pipeline.KeywordCandidates,
-			"graph_candidates":   retrieval.Pipeline.GraphCandidates,
-			"fused_candidates":   retrieval.Pipeline.FusedCandidates,
-			"rerank_candidates":  retrieval.Pipeline.RerankCandidates,
-			"rerank_enabled":     retrieval.Pipeline.RerankEnabled,
-			"rerank_applied":     retrieval.Pipeline.RerankApplied,
-			"rerank_model":       retrieval.Pipeline.RerankModel,
-			"rerank_error":       retrieval.Pipeline.RerankError,
-		},
-	}, nil
-}
+// ---------- 切分试跑 ----------
 
 // IngestPreview 对粘贴文本试跑切分，不写库、不消耗 Embedding。
 func (s *KnowledgeService) IngestPreview(text string, params map[string]interface{}) (map[string]interface{}, error) {
@@ -834,12 +702,3 @@ func (s *KnowledgeService) ListAuditLogs(limit int, userID string, kbID *int64) 
 	}
 	return items, nil
 }
-
-func intFromParams(params map[string]interface{}, key string, def int) int {
-	if v, ok := params[key].(float64); ok {
-		return int(v)
-	}
-	return def
-}
-
-var _ = json.Marshal
