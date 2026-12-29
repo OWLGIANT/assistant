@@ -70,6 +70,7 @@ cd "$PROJECT_ROOT/deploy/k8s"
 kubectl apply -f namespace.yaml
 kubectl apply -f configmap.yaml
 kubectl apply -f secret.yaml
+kubectl apply -f backend-task-runner-rbac.yaml
 kubectl apply -f $BACKEND_DEPLOYMENT
 kubectl apply -f backend-service.yaml
 kubectl apply -f $FRONTEND_DEPLOYMENT

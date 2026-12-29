@@ -1,5 +1,24 @@
 # Sandbox 扩展方案
 
+## 推荐任务生命周期（当前应用）
+
+短任务与周期任务应共用代码草稿和执行记录，但分开执行语义：
+
+1. 对话/表单把自然语言需求交给模型，得到可编辑的 Python 代码草稿。
+2. 对草稿执行 sandbox 预检，保留退出码、stdout、stderr；代码变更后预检作废。
+3. 预检通过且用户确认后进入持久化任务队列。
+4. worker 对短任务运行一次性容器；Cron 父任务由 worker 按计划创建新的执行记录。
+5. UI 展示草稿、验证结果、每次运行状态与日志，允许取消、重试、停用周期计划。
+
+OpenHands 把 agent / event stream / runtime 分层，Docker 与 Kubernetes runtime 执行命令并返回 observation；E2B 的 sandbox SDK也把环境创建、命令执行、状态/暂停恢复作为不同生命周期操作。这个项目可以沿用“agent 生成计划与代码、执行器负责隔离运行、任务库记录状态”的边界，不需要把 K3s Job 当成常驻 agent。
+
+当前 K3s 执行器仍有生产化缺口：它把 API 进程的宿主机目录作为 `HostPath` 挂载，Pod 若被调度到其他节点就不能可靠访问同一份任务代码；K3s 的网络默认策略也与 Docker 的 `--network none` 不一致。长期行情播报如果要请求行情 API，需要明确的出站网络策略和凭证代理；不要把凭证放进模型生成的脚本或宽权限 Pod。周期播报可先用 Cron 触发一次性 Pod，每次运行拉取数据、生成摘要并写入可观察的输出；需要持续 WebSocket/常驻策略时应另建 Deployment / Job controller，不要复用一次性 Job。
+
+参考：
+- OpenHands runtime 概念与 SDK：<https://github.com/All-Hands-AI/OpenHands>
+- E2B sandbox 生命周期与持久化：<https://github.com/e2b-dev/E2B>
+- Daytona sandbox / process / filesystem SDK（其旧仓库已归档，评估时注意维护状态）：<https://github.com/daytonaio/daytona>
+
 ## 当前实现
 
 - 同步执行：HTTP 请求直接启动 Docker 容器

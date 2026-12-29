@@ -1,9 +1,11 @@
 /** 长期记忆管理 API。 */
 
 import { request } from '@/services/http'
-import type { MemoryItem, MemoryList } from '@/types/memory'
+import type { MemoryItem, MemoryList, MemoryStats, UserProfile } from '@/types/memory'
 
 const BASE = '/v1/memories'
+const PROFILE_BASE = '/v1/profile'
+const STATS_BASE = '/v1/memories/stats'
 
 /** 分页查询记忆列表。 */
 export async function listMemories(options?: {
@@ -40,4 +42,23 @@ export async function updateMemory(id: number, content: string, memoryType: stri
 /** 删除记忆（后端软删除为 retracted）。 */
 export async function deleteMemory(id: number): Promise<void> {
   await request(`${BASE}/${id}`, { method: 'DELETE' })
+}
+
+/** 获取用户画像。 */
+export async function getUserProfile(): Promise<UserProfile> {
+  return request<UserProfile>(PROFILE_BASE)
+}
+
+/** 更新用户画像。 */
+export async function updateUserProfile(profile: UserProfile): Promise<UserProfile> {
+  return request<UserProfile>(PROFILE_BASE, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(profile),
+  })
+}
+
+/** 获取记忆统计数据。 */
+export async function getMemoryStats(): Promise<MemoryStats> {
+  return request<MemoryStats>(STATS_BASE)
 }

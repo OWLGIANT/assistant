@@ -1,9 +1,12 @@
-/** 长期记忆管理页:查看、新增、编辑与删除。 */
+/** 长期记忆管理页：查看、新增、编辑与删除，包含用户画像和统计。 */
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { createMemory, deleteMemory, listMemories, updateMemory } from '@/services/memory'
 import type { MemoryItem } from '@/types/memory'
+import { MemoryCard } from './MemoryCard'
+import { UserProfileTab } from './UserProfileTab'
+import { MemoryStatsTab } from './MemoryStatsTab'
 
 const PAGE_SIZE = 20
 
@@ -14,25 +17,13 @@ const TYPE_LABELS: Record<string, string> = {
   project: '项目',
 }
 
-const STATUS_LABELS: Record<string, { text: string; className: string }> = {
-  active: { text: '生效中', className: 'memory-status-active' },
-  tentative: { text: '待确认', className: 'memory-status-tentative' },
-  retracted: { text: '已删除', className: 'memory-status-retracted' },
-  superseded: { text: '已更新', className: 'memory-status-retracted' },
-}
-
-function formatTime(value: string): string {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
-}
-
-function statusBadge(status: string) {
-  const meta = STATUS_LABELS[status] ?? { text: status, className: 'memory-status-tentative' }
-  return <span className={`memory-status ${meta.className}`}>{meta.text}</span>
-}
+type TabType = 'memories' | 'profile' | 'stats'
 
 export function MemoryPage() {
   const navigate = useNavigate()
+  const [activeTab, setActiveTab] = useState<TabType>('memories')
+
+  // 记忆列表相关状态
   const [items, setItems] = useState<MemoryItem[]>([])
   const [total, setTotal] = useState(0)
   const [offset, setOffset] = useState(0)
@@ -61,9 +52,11 @@ export function MemoryPage() {
   }, [offset, statusFilter])
 
   useEffect(() => {
-    void refresh(offset, statusFilter)
+    if (activeTab === 'memories') {
+      void refresh(offset, statusFilter)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [offset, statusFilter])
+  }, [offset, statusFilter, activeTab])
 
   async function handleCreate() {
     const content = draft.trim()
@@ -88,7 +81,12 @@ export function MemoryPage() {
     setEditType(item.memory_type)
   }
 
-  async function handleSaveEdit() {
+  function cancelEdit() {
+    setEditing(null)
+    setEditDraft('')
+  }
+
+  async function handleEdit() {
     if (!editing || submitting) return
     const content = editDraft.trim()
     if (!content) return
@@ -99,152 +97,221 @@ export function MemoryPage() {
       setEditing(null)
       await refresh(offset, statusFilter)
     } catch (err) {
-      setError(err instanceof Error ? err.message : '保存失败')
+      setError(err instanceof Error ? err.message : '更新失败')
     } finally {
       setSubmitting(false)
     }
   }
 
-  async function handleDelete(item: MemoryItem) {
-    if (!window.confirm(`确定删除这条记忆吗？\n${item.content.slice(0, 60)}`)) return
+  async function handleDelete(id: number) {
+    if (submitting) return
+    setSubmitting(true)
     setError('')
     try {
-      await deleteMemory(item.id)
+      await deleteMemory(id)
       await refresh(offset, statusFilter)
     } catch (err) {
       setError(err instanceof Error ? err.message : '删除失败')
+    } finally {
+      setSubmitting(false)
     }
   }
 
   return (
-    <div className="memory-root">
-      <div className="trace-header">
-        <button className="trace-back" onClick={() => navigate('/hub')}>←</button>
-        <span className="trace-title">长期记忆</span>
-        <button className="trace-refresh" onClick={() => void refresh()}>↻ 刷新</button>
-      </div>
+    <div className="memory-page">
+      <div className="memory-container">
+        {/* 页面头部 */}
+        <header className="memory-header">
+          <button type="button" className="memory-back" onClick={() => navigate(-1)}>
+            ← 长期记忆
+          </button>
+          <button type="button" className="memory-refresh" onClick={() => refresh()}>
+            ↻ 刷新
+          </button>
+        </header>
 
-      <div className="memory-content">
-        {error && <div className="trace-error">{error}</div>}
+        {/* 标签页导航 */}
+        <nav className="memory-tabs">
+          <button
+            type="button"
+            className={`memory-tab ${activeTab === 'memories' ? 'active' : ''}`}
+            onClick={() => setActiveTab('memories')}
+          >
+            📝 长期记忆
+          </button>
+          <button
+            type="button"
+            className={`memory-tab ${activeTab === 'profile' ? 'active' : ''}`}
+            onClick={() => setActiveTab('profile')}
+          >
+            👤 用户画像
+          </button>
+          <button
+            type="button"
+            className={`memory-tab ${activeTab === 'stats' ? 'active' : ''}`}
+            onClick={() => setActiveTab('stats')}
+          >
+            📊 统计
+          </button>
+        </nav>
 
-        <section className="memory-panel">
-          <div className="memory-panel-title">
-            <span>新增记忆</span>
-          </div>
-          <div className="memory-composer">
-            <textarea
-              className="memory-input"
-              placeholder="记一条长期记忆，例如：回复尽量简洁"
-              value={draft}
-              rows={2}
-              onChange={(e) => setDraft(e.target.value)}
-            />
-            <div className="memory-composer-row">
-              <select className="memory-select" value={draftType} onChange={(e) => setDraftType(e.target.value)}>
-                {Object.entries(TYPE_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>{label}</option>
-                ))}
-              </select>
-              <button
-                className="memory-primary"
-                disabled={submitting || draft.trim() === ''}
-                onClick={() => void handleCreate()}
-              >
-                添加
-              </button>
-            </div>
-          </div>
-        </section>
+        {/* 标签页内容 */}
+        <div className="memory-tab-content">
+          {/* 长期记忆标签页 */}
+          {activeTab === 'memories' && (
+            <div className="memory-list-tab">
+              {error && <div className="memory-error">{error}</div>}
 
-        <section className="memory-panel">
-          <div className="memory-panel-title">
-            <span>记忆列表{total > 0 ? `（共 ${total} 条）` : ''}</span>
-            <select
-              className="memory-select"
-              value={statusFilter}
-              onChange={(e) => { setOffset(0); setStatusFilter(e.target.value) }}
-            >
-              <option value="">生效中 + 待确认</option>
-              <option value="active">生效中</option>
-              <option value="tentative">待确认</option>
-              <option value="retracted">已删除</option>
-              <option value="superseded">已更新</option>
-            </select>
-          </div>
-
-          {loading ? (
-            <div className="memory-empty">加载中…</div>
-          ) : items.length === 0 ? (
-            <div className="memory-empty">暂无记忆。对话中表达的长期事实会自动沉淀，也可以在上方手动添加。</div>
-          ) : (
-            <div className="memory-list">
-              {items.map((item) => (
-                <div key={item.id} className="memory-item">
-                  {editing?.id === item.id ? (
-                    <div className="memory-edit">
-                      <textarea
-                        className="memory-input"
-                        value={editDraft}
-                        rows={2}
-                        onChange={(e) => setEditDraft(e.target.value)}
-                      />
-                      <div className="memory-composer-row">
-                        <select className="memory-select" value={editType} onChange={(e) => setEditType(e.target.value)}>
-                          {Object.entries(TYPE_LABELS).map(([value, label]) => (
-                            <option key={value} value={value}>{label}</option>
-                          ))}
-                        </select>
-                        <button className="memory-primary" disabled={submitting} onClick={() => void handleSaveEdit()}>
-                          保存
-                        </button>
-                        <button className="memory-secondary" onClick={() => setEditing(null)}>取消</button>
-                      </div>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="memory-item-top">
-                        <span className={`memory-type memory-type-${item.memory_type}`}>
-                          {TYPE_LABELS[item.memory_type] ?? item.memory_type}
-                        </span>
-                        {statusBadge(item.status)}
-                      </div>
-                      <div className="memory-item-content">{item.content}</div>
-                      <div className="memory-item-meta">
-                        <span>{formatTime(item.updated_at)}</span>
-                        <span className="memory-item-actions">
-                          {item.status !== 'retracted' && item.status !== 'superseded' && (
-                            <>
-                              <button className="memory-secondary" onClick={() => startEdit(item)}>编辑</button>
-                              <button className="memory-secondary memory-danger" onClick={() => void handleDelete(item)}>删除</button>
-                            </>
-                          )}
-                        </span>
-                      </div>
-                    </>
-                  )}
+              {/* 新增记忆表单 */}
+              <section className="memory-section">
+                <h2 className="memory-section-title">新增记忆</h2>
+                <div className="memory-form">
+                  <textarea
+                    className="memory-textarea"
+                    placeholder="记一条长期记忆，例如：回复尽量简洁"
+                    rows={3}
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                        void handleCreate()
+                      }
+                    }}
+                  />
+                  <div className="memory-form-actions">
+                    <select className="memory-select" value={draftType} onChange={(e) => setDraftType(e.target.value)}>
+                      {Object.entries(TYPE_LABELS).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="memory-primary"
+                      onClick={handleCreate}
+                      disabled={!draft.trim() || submitting}
+                    >
+                      添加
+                    </button>
+                  </div>
                 </div>
-              ))}
+              </section>
+
+              {/* 记忆列表 */}
+              <section className="memory-section">
+                <div className="memory-list-header">
+                  <h2 className="memory-section-title">记忆列表</h2>
+                  <select
+                    className="memory-filter-select"
+                    value={statusFilter}
+                    onChange={(e) => {
+                      setStatusFilter(e.target.value)
+                      setOffset(0)
+                    }}
+                  >
+                    <option value="">全部状态</option>
+                    <option value="active">生效中</option>
+                    <option value="tentative">待确认</option>
+                    <option value="retracted">已删除</option>
+                  </select>
+                </div>
+
+                {loading && <div className="memory-loading">加载中...</div>}
+
+                {!loading && items.length === 0 && (
+                  <div className="memory-empty">
+                    <p>暂无记忆，对话中表达的长期需求会自动沉淀，也可以线上手动添加。</p>
+                  </div>
+                )}
+
+                {!loading && items.length > 0 && (
+                  <div className="memory-list">
+                    {items.map((item) => (
+                      <div key={item.id}>
+                        {editing?.id === item.id ? (
+                          /* 编辑模式 */
+                          <div className="memory-edit-card">
+                            <textarea
+                              className="memory-edit-textarea"
+                              value={editDraft}
+                              onChange={(e) => setEditDraft(e.target.value)}
+                              rows={4}
+                            />
+                            <div className="memory-edit-actions">
+                              <select
+                                className="memory-select"
+                                value={editType}
+                                onChange={(e) => setEditType(e.target.value)}
+                              >
+                                {Object.entries(TYPE_LABELS).map(([value, label]) => (
+                                  <option key={value} value={value}>
+                                    {label}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                className="memory-secondary"
+                                onClick={cancelEdit}
+                              >
+                                取消
+                              </button>
+                              <button
+                                type="button"
+                                className="memory-primary"
+                                onClick={handleEdit}
+                                disabled={!editDraft.trim() || submitting}
+                              >
+                                保存
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          /* 展示模式 - 使用新的 MemoryCard 组件 */
+                          <MemoryCard
+                            memory={item}
+                            onEdit={startEdit}
+                            onDelete={handleDelete}
+                          />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* 分页 */}
+                {total > PAGE_SIZE && (
+                  <div className="memory-pager">
+                    <button
+                      className="memory-secondary"
+                      disabled={offset === 0}
+                      onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+                    >
+                      上一页
+                    </button>
+                    <span className="memory-page-info">
+                      {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} / {total}
+                    </span>
+                    <button
+                      className="memory-secondary"
+                      disabled={offset + PAGE_SIZE >= total}
+                      onClick={() => setOffset(offset + PAGE_SIZE)}
+                    >
+                      下一页
+                    </button>
+                  </div>
+                )}
+              </section>
             </div>
           )}
 
-          {total > PAGE_SIZE && (
-            <div className="memory-pager">
-              <button className="memory-secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
-                上一页
-              </button>
-              <span className="memory-page-info">
-                {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} / {total}
-              </span>
-              <button
-                className="memory-secondary"
-                disabled={offset + PAGE_SIZE >= total}
-                onClick={() => setOffset(offset + PAGE_SIZE)}
-              >
-                下一页
-              </button>
-            </div>
-          )}
-        </section>
+          {/* 用户画像标签页 */}
+          {activeTab === 'profile' && <UserProfileTab />}
+
+          {/* 统计标签页 */}
+          {activeTab === 'stats' && <MemoryStatsTab />}
+        </div>
       </div>
     </div>
   )

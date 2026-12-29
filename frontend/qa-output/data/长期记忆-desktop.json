@@ -1,0 +1,26 @@
+{
+  "name": "长期记忆",
+  "path": "/memory",
+  "url": "http://43.131.226.176:8000/memory",
+  "timestamp": "2026-12-27T06:07:32.610Z",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "errors": [],
+  "warnings": [],
+  "metrics": {
+    "hasScrollbar": false,
+    "bodyOverflow": "visible",
+    "documentHeight": 720,
+    "viewportHeight": 720,
+    "elements": {
+      "buttons": 3,
+      "inputs": 0,
+      "links": 0
+    },
+    "overflowElements": []
+  },
+  "consoleMessages": [],
+  "failedRequests": []
+}

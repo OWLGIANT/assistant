@@ -45,7 +45,8 @@ LDFLAGS    := -X github.com/OWLGIANT/assistant/internal/version.GitCommit=$(GIT_
 .PHONY: help setup backend frontend dev dev-local dev-remote build build-frontend \
         test test-coverage fmt lint clean deploy deploy-backend deploy-frontend \
         deploy-logs deploy-logs-backend deploy-logs-frontend deploy-status \
-        env-info env-check env-local env-remote
+        env-info env-check env-local env-remote \
+        eval eval-compare eval-sample eval-help
 
 help:
 	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
@@ -83,7 +84,10 @@ help:
 	@echo ""
 	@echo "🧪 测试 & 工具"
 	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-	@echo "  make test           运行测试"
+	@echo "  make test           运行单元测试"
+	@echo "  make eval           运行知识库检索测评"
+	@echo "  make eval-compare   对比模式测评（查看进步/退步）"
+	@echo "  make eval-help      查看测评系统帮助"
 	@echo "  make clean          清理构建产物"
 	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
@@ -205,6 +209,46 @@ test-coverage:
 	go tool cover -html=coverage.out -o coverage.html
 	@echo "✅ 覆盖率报告: coverage.html"
 
+# ---------- 知识库测评 ----------
+
+eval:
+	@echo "🧪 运行知识库检索测评"
+	@./scripts/quick-eval.sh docs/knowledge_eval.jsonl
+
+eval-compare:
+	@echo "🧪 运行知识库检索测评（对比模式）"
+	@./scripts/quick-eval.sh docs/knowledge_eval.jsonl --compare
+
+eval-sample:
+	@echo "🧪 运行示例测评（20条样本）"
+	@./scripts/quick-eval.sh docs/knowledge_eval_sample.jsonl
+
+eval-help:
+	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+	@echo "📚 知识库检索测评系统"
+	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+	@echo ""
+	@echo "快速开始："
+	@echo "  make eval          运行完整测评（84条样本）"
+	@echo "  make eval-compare  对比上次测评结果"
+	@echo "  make eval-sample   运行示例测评（20条样本）"
+	@echo ""
+	@echo "自定义阈值："
+	@echo "  THRESHOLD_RECALL=0.80 make eval"
+	@echo "  THRESHOLD_NDCG=0.75 make eval"
+	@echo ""
+	@echo "详细文档："
+	@echo "  📖 docs/README-EVAL.md"
+	@echo ""
+	@echo "测评文件："
+	@echo "  📄 docs/knowledge_eval.jsonl        (84条完整测试集)"
+	@echo "  📄 docs/knowledge_eval_sample.jsonl (20条示例)"
+	@echo ""
+	@echo "输出目录："
+	@echo "  📁 eval_results/                    (历史报告)"
+	@echo "  📄 eval_results/latest.json         (最新报告)"
+	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
 fmt:
 	go fmt ./...
 
@@ -227,6 +271,23 @@ clean:
 # 流程:rsync 同步 backend-go 到服务器 /root/assistant/backend-go → docker compose up -d --build backend
 # 环境配置直接使用本地 ../backend/.env,发布时上传合并(服务器侧保留 POSTGRES_PASSWORD),
 # 并写入 GIT_COMMIT/GIT_TAG/BUILD_TIME 供镜像构建注入版本信息(前端左上角展示)
+
+
+
+# 查看线上日志: make deploy-logs(全部) / deploy-logs-backend / deploy-logs-frontend
+deploy-logs:
+	ssh $(DEPLOY_HOST) "cd $(DEPLOY_DIR) && docker compose logs -f --tail=100"
+
+deploy-logs-backend:
+	ssh $(DEPLOY_HOST) "cd $(DEPLOY_DIR) && docker compose logs -f --tail=100 backend"
+
+deploy-logs-frontend:
+	ssh $(DEPLOY_HOST) "cd $(DEPLOY_DIR) && docker compose logs -f --tail=100 frontend"
+
+deploy-status:
+	ssh $(DEPLOY_HOST) "cd $(DEPLOY_DIR) && docker compose ps"
+
+
 deploy: deploy-backend deploy-frontend
 
 deploy-backend:
@@ -259,17 +320,3 @@ deploy-frontend:
 		Dockerfile nginx.conf index.html vite.config.ts tsconfig*.json package.json \
 		.env.production public src $(DEPLOY_HOST):$(DEPLOY_DIR)/frontend/
 	ssh $(DEPLOY_HOST) "cd $(DEPLOY_DIR) && docker compose up -d --build frontend"
-
-
-# 查看线上日志: make deploy-logs(全部) / deploy-logs-backend / deploy-logs-frontend
-deploy-logs:
-	ssh $(DEPLOY_HOST) "cd $(DEPLOY_DIR) && docker compose logs -f --tail=100"
-
-deploy-logs-backend:
-	ssh $(DEPLOY_HOST) "cd $(DEPLOY_DIR) && docker compose logs -f --tail=100 backend"
-
-deploy-logs-frontend:
-	ssh $(DEPLOY_HOST) "cd $(DEPLOY_DIR) && docker compose logs -f --tail=100 frontend"
-
-deploy-status:
-	ssh $(DEPLOY_HOST) "cd $(DEPLOY_DIR) && docker compose ps"

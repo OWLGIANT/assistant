@@ -49,6 +49,12 @@ type Settings struct {
 	MemoryRecallMinSimilarity float64
 	MemoryDedupeSimilarity    float64
 
+	// 记忆重要性评分配置
+	MemoryImportanceThreshold int  // 持久化阈值 (0-100)，低于此分数的记忆不保存
+	EnableRuleBasedFiltering  bool // 启用规则快速筛选，过滤明显不重要的内容
+	MinMemoryCandidateLength  int  // 候选记忆的最小长度（字符数）
+	MaxMemoriesPerSession     int  // 每次会话最多保存的记忆数量
+
 	// 用量与配额
 	UsageDailyTokenLimit int // 每用户每日 token 上限，0 表示不限
 
@@ -147,6 +153,12 @@ func LoadSettings() *Settings {
 		MemoryTopK:                getEnvInt("MEMORY_TOP_K", 5),
 		MemoryRecallMinSimilarity: getEnvFloat("MEMORY_RECALL_MIN_SIMILARITY", 0.58),
 		MemoryDedupeSimilarity:    getEnvFloat("MEMORY_DEDUPE_SIMILARITY", 0.92),
+
+		// 记忆重要性评分配置
+		MemoryImportanceThreshold: getEnvInt("MEMORY_IMPORTANCE_THRESHOLD", 60),
+		EnableRuleBasedFiltering:  getEnvBool("ENABLE_RULE_BASED_FILTERING", true),
+		MinMemoryCandidateLength:  getEnvInt("MIN_MEMORY_CANDIDATE_LENGTH", 10),
+		MaxMemoriesPerSession:     getEnvInt("MAX_MEMORIES_PER_SESSION", 5),
 
 		// 知识库 RAG 配置
 		UsageDailyTokenLimit:        getEnvInt("USAGE_DAILY_TOKEN_LIMIT", 0),

@@ -8,6 +8,12 @@ data:
   APP_NAME: "Assistant API"
   API_V1_PREFIX: "/api/v1"
   PORT: "8000"
+  K3S_ENABLED: "true"
+  K3S_NAMESPACE: "assistant"
+  K3S_JOB_IMAGE: "python:3.13-slim"
+  K3S_MAX_MEMORY_GB: "4"
+  K3S_MAX_CPU_CORES: "2"
+  K3S_MAX_TIMEOUT_MINUTES: "120"
   CORS_ORIGINS: "http://113.44.70.194:8000,http://113.44.70.194:30080,http://localhost:5173"
 
   # LLM 配置

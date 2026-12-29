@@ -18,21 +18,21 @@ import (
 
 // 操作员固定策略（模型不可见、不可修改；环境变量仅限操作员在 .env 配置）。
 var (
-	sandboxImage         = envDefault("SANDBOX_DOCKER_IMAGE", "python:3.13-slim")
-	containerWorkMount   = "/work"
-	maxMemoryGB          = envFloat("SANDBOX_MAX_MEMORY_GB", 4)
-	maxCPUCores          = envFloat("SANDBOX_MAX_CPU_CORES", 2)
-	maxTimeoutMinutes    = int(envFloat("SANDBOX_MAX_TIMEOUT_MINUTES", 120))
-	defaultMemoryGB      = 1.0
-	defaultCPUCores      = 1.0
-	defaultTimeoutMin    = 30
-	pidsLimit            = "64"
-	tmpfsSpec            = "/tmp:rw,noexec,nosuid,size=64m"
-	maxOutputBytes       = 128 * 1024
-	maxOutputTailChars   = 8000
-	maxCommandItems      = 12
-	maxCommandItemChars  = 256
-	historyLimit         = 20
+	sandboxImage        = envDefault("SANDBOX_DOCKER_IMAGE", "python:3.13-slim")
+	containerWorkMount  = "/work"
+	maxMemoryGB         = envFloat("SANDBOX_MAX_MEMORY_GB", 4)
+	maxCPUCores         = envFloat("SANDBOX_MAX_CPU_CORES", 2)
+	maxTimeoutMinutes   = int(envFloat("SANDBOX_MAX_TIMEOUT_MINUTES", 120))
+	defaultMemoryGB     = 1.0
+	defaultCPUCores     = 1.0
+	defaultTimeoutMin   = 30
+	pidsLimit           = "64"
+	tmpfsSpec           = "/tmp:rw,noexec,nosuid,size=64m"
+	maxOutputBytes      = 128 * 1024
+	maxOutputTailChars  = 8000
+	maxCommandItems     = 12
+	maxCommandItemChars = 256
+	historyLimit        = 20
 )
 
 func envDefault(key, def string) string {
@@ -54,17 +54,17 @@ func envFloat(key string, def float64) float64 {
 
 // SandboxRunStatus 一次沙箱任务的执行结果。
 type SandboxRunStatus struct {
-	RunID           string  `json:"run_id"`
-	Status          string  `json:"status"`
-	ExitCode        *int    `json:"exit_code"`
-	TimedOut        bool    `json:"timed_out"`
-	OutputTruncated bool    `json:"output_truncated"`
-	DurationMs      *int    `json:"duration_ms"`
-	Image           string  `json:"image"`
-	WorkDir         string  `json:"work_dir"`
-	StdoutTail      string  `json:"stdout_tail"`
-	StderrTail      string  `json:"stderr_tail"`
-	Detail          string  `json:"detail"`
+	RunID           string `json:"run_id"`
+	Status          string `json:"status"`
+	ExitCode        *int   `json:"exit_code"`
+	TimedOut        bool   `json:"timed_out"`
+	OutputTruncated bool   `json:"output_truncated"`
+	DurationMs      *int   `json:"duration_ms"`
+	Image           string `json:"image"`
+	WorkDir         string `json:"work_dir"`
+	StdoutTail      string `json:"stdout_tail"`
+	StderrTail      string `json:"stderr_tail"`
+	Detail          string `json:"detail"`
 }
 
 // SandboxEnvStatus Docker 环境与镜像就绪状态。
@@ -78,6 +78,7 @@ type SandboxEnvStatus struct {
 type runArguments struct {
 	WorkDir        string
 	Command        []string
+	Image          string // 覆盖默认沙箱镜像（模板指定），为空则用全局默认
 	MemoryGB       float64
 	CPU            float64
 	TimeoutMinutes int
@@ -110,9 +111,20 @@ func (a *runArguments) validatePolicy(projectRoot string) string {
 	if st, err := os.Stat(work); err != nil || !st.IsDir() {
 		return fmt.Sprintf("work_dir 不存在或不是目录: %s", a.WorkDir)
 	}
-	root, _ := filepath.Abs(projectRoot)
+	work, err = filepath.EvalSymlinks(work)
+	if err != nil {
+		return fmt.Sprintf("work_dir 无法解析: %s", a.WorkDir)
+	}
+	root, err := filepath.Abs(projectRoot)
+	if err != nil {
+		return fmt.Sprintf("project root 无法解析: %s", projectRoot)
+	}
+	root, err = filepath.EvalSymlinks(root)
+	if err != nil {
+		return fmt.Sprintf("project root 无法解析: %s", projectRoot)
+	}
 	rel, err := filepath.Rel(root, work)
-	if err != nil || strings.HasPrefix(rel, "..") {
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return fmt.Sprintf("work_dir 必须位于项目目录内: %s", root)
 	}
 	a.WorkDir = work
@@ -177,6 +189,10 @@ func buildDockerCommand(a *runArguments) []string {
 	if cpu > maxCPUCores {
 		cpu = maxCPUCores
 	}
+	image := a.Image
+	if image == "" {
+		image = sandboxImage
+	}
 	name := fmt.Sprintf("assistant-sandbox-%d", time.Now().UnixNano()%1e10)
 	return []string{
 		"docker", "run",
@@ -194,7 +210,7 @@ func buildDockerCommand(a *runArguments) []string {
 		"--security-opt", "no-new-privileges",
 		"-v", fmt.Sprintf("%s:%s:rw", a.WorkDir, containerWorkMount),
 		"-w", containerWorkMount,
-		sandboxImage,
+		image,
 	}
 }
 
@@ -217,6 +233,25 @@ func imagePresent() bool {
 	return exec.CommandContext(ctx, "docker", "image", "inspect", sandboxImage).Run() == nil
 }
 
+// imageNamed 检查指定镜像是否已拉取。
+func imageNamed(image string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	return exec.CommandContext(ctx, "docker", "image", "inspect", image).Run() == nil
+}
+
+// DockerSandboxReady 检查 Docker 服务和指定镜像是否可用。
+func DockerSandboxReady(image string) bool {
+	available, _ := dockerAvailable()
+	if !available {
+		return false
+	}
+	if image == "" {
+		image = sandboxImage
+	}
+	return imageNamed(image)
+}
+
 func removeContainer(name string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
@@ -232,8 +267,12 @@ func truncateGo(s string, n int) string {
 }
 
 func runInSandbox(ctx context.Context, a *runArguments) SandboxRunStatus {
+	targetImage := a.Image
+	if targetImage == "" {
+		targetImage = sandboxImage
+	}
 	runID := fmt.Sprintf("sbx-%s-%06d", time.Now().UTC().Format("20060102150405"), time.Now().UnixNano()%1e6)
-	result := SandboxRunStatus{RunID: runID, Status: "failed", WorkDir: a.WorkDir, Image: sandboxImage}
+	result := SandboxRunStatus{RunID: runID, Status: "failed", WorkDir: a.WorkDir, Image: targetImage}
 
 	if reason := a.validatePolicy(projectRootForSandbox()); reason != "" {
 		result.Detail = "参数被安全策略拒绝: " + reason
@@ -245,9 +284,9 @@ func runInSandbox(ctx context.Context, a *runArguments) SandboxRunStatus {
 		result.Detail = detail
 		return result
 	}
-	if !imagePresent() {
+	if !imageNamed(targetImage) {
 		result.Status = "docker_unavailable"
-		result.Detail = fmt.Sprintf("镜像不存在,请先由操作员执行: docker pull %s", sandboxImage)
+		result.Detail = fmt.Sprintf("镜像不存在,请先由操作员执行: docker pull %s", targetImage)
 		return result
 	}
 

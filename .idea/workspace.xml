@@ -5,74 +5,91 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="0cc9d88e-c0ec-4591-89ee-a9834f96216c" name="更改" comment="">
+      <change afterPath="$PROJECT_DIR$/backend/pkg/llm/llm.go" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.claude/k8s-ports-guide.md" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/.claude/rules/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/.claude/rules/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.claude/rules/go-comments.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.claude/rules/go-concurrency.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.claude/rules/go-error-handling.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.claude/rules/go-router-quick.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.claude/rules/go-style-core.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.claude/rules/go-swagger-quick.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.claude/rules/go-testing.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.claude/rules/prompt-management.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.claude/rules/store.md" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/.env.example" beforeDir="false" afterPath="$PROJECT_DIR$/backend/.env.example" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.screenshots/img.png" beforeDir="false" afterPath="$PROJECT_DIR$/.screenshots/img.png" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.screenshots/img_1.png" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.screenshots/img_2.png" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.trae/documents/chat_persistence_plan.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.trae/specs/conversation-memory-upgrade/review.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.trae/specs/conversation-memory-upgrade/spec.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.trae/specs/conversation-memory-upgrade/tasks.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.trae/specs/knowledge-domain-profiles/spec.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.trae/specs/knowledge-domain-profiles/tasks.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.workbuddy/memory/2026-12-24.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.workbuddy/memory/2026-12-25.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.workbuddy/memory/2026-12-26.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.workbuddy/memory/MEMORY.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/BUGFIX_SUMMARY.md" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/Makefile" beforeDir="false" afterPath="$PROJECT_DIR$/backend/Makefile" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/cmd/server/main.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/cmd/server/main.go" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/docs/K3S_INTEGRATION.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/docs/METADATA_FILTERING.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/docs/METADATA_FILTERING_COMPLETE.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/docs/METADATA_FILTERING_SUMMARY.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/docs/PROMPT_MIGRATION_TODO.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/docs/PROMPT_REFACTOR_COMPLETE.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/docs/QUERY_ENHANCEMENT.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/docs/SUMMARY_RECALL_DESIGN.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/docs/SWAGGER.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/docs/SWAGGER_SUMMARY.md" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/go.mod" beforeDir="false" afterPath="$PROJECT_DIR$/backend/go.mod" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/go.sum" beforeDir="false" afterPath="$PROJECT_DIR$/backend/go.sum" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/internal/config/config.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/config/config.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/internal/handlers/chat.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/handlers/chat.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/internal/handlers/knowledge.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/handlers/knowledge.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/internal/handlers/tool.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/handlers/tool.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/internal/handlers/trace.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/handlers/trace.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/internal/handlers/user.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/handlers/user.go" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/internal/handlers/memory.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/handlers/memory.go" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/internal/models/models.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/models/models.go" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/internal/router/memory.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/router/memory.go" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/internal/router/router.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/router/router.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/internal/router/user.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/router/user.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/internal/services/analyzer.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/services/analyzer.go" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/internal/services/chat_run.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/services/chat_run.go" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/internal/services/chat_service.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/services/chat_service.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/internal/services/knowledge_service.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/services/knowledge_service.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/internal/services/question/question.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/services/question/question.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/internal/services/toolconfig.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/services/toolconfig.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/internal/services/user.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/services/user.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/internal/store/knowledge.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/store/knowledge.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/internal/store/knowledge_search.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/store/knowledge_search.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/internal/store/other.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/store/other.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/internal/store/user.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/store/user.go" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/internal/store/store.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/store/store.go" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/internal/store/user_memory.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/store/user_memory.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/pkg/knowledge/bm25.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/knowledge/bm25.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/pkg/knowledge/compound.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/knowledge/compound.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/pkg/knowledge/coverage.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/knowledge/coverage.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/pkg/knowledge/ingest/chunk_tokens.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/knowledge/ingest/chunk_tokens.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/pkg/knowledge/ingest/parse.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/knowledge/ingest/parse.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/pkg/knowledge/ingest/persist.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/knowledge/ingest/persist.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/pkg/knowledge/ingest/split_markdown.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/knowledge/ingest/split_markdown.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/pkg/knowledge/knowledge.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/knowledge/knowledge.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/pkg/knowledge/retrieve/context.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/knowledge/retrieve/context.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/pkg/knowledge/retrieve/retriever.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/knowledge/retrieve/retriever.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/pkg/knowledge/retrieve/settings.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/knowledge/retrieve/settings.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/pkg/knowledge/retrieve/types.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/knowledge/retrieve/types.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/pkg/knowledge/rrf.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/knowledge/rrf.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/pkg/knowledge/tokenize.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/knowledge/tokenize.go" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/pkg/llm/client.go" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/pkg/llm/embedding.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/llm/embedding.go" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/pkg/memory/builder.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/memory/builder.go" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/pkg/runner/runner.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/runner/runner.go" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/pkg/tool/SCALING.md" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/tool/SCALING.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/pkg/tool/k3s.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/tool/k3s.go" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/pkg/tool/k3s_util.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/tool/k3s_util.go" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/pkg/tool/sandbox.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/tool/sandbox.go" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/pkg/tool/websearch.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pkg/tool/websearch.go" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/server" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/test_api.sh" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/test_traces_api.sh" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/check-env.sh" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/cleanup_containers.sh" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/deploy/docker-compose.yml" beforeDir="false" afterPath="$PROJECT_DIR$/deploy/docker-compose.yml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/nginx.conf" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/nginx.conf" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/package-lock.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/package.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/deploy/k8s/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/deploy/k8s/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/deploy/k8s/backend-deployment-multinode.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/deploy/k8s/backend-deployment-multinode.yaml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/deploy/k8s/backend-deployment.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/deploy/k8s/backend-deployment.yaml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/deploy/k8s/configmap.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/deploy/k8s/configmap.yaml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/deploy/k8s/deploy-auto.sh" beforeDir="false" afterPath="$PROJECT_DIR$/deploy/k8s/deploy-auto.sh" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/deploy/k8s/deploy.sh" beforeDir="false" afterPath="$PROJECT_DIR$/deploy/k8s/deploy.sh" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/index.html" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/index.html" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/src/app/router.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/app/router.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/pages/account/AccountPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/account/AccountPage.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/pages/chat/AssistantPage.test.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/chat/AssistantPage.test.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/components/Logo.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/components/Logo.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/src/pages/chat/AssistantPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/chat/AssistantPage.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/pages/chat/CitationList.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/chat/CitationList.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/src/pages/hub/HubPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/hub/HubPage.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/src/pages/knowledge/KnowledgePage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/knowledge/KnowledgePage.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/pages/login/LoginPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/login/LoginPage.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/services/auth.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/services/auth.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/services/chat.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/services/chat.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/services/http.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/services/http.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/services/knowledge.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/services/knowledge.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/store/authStore.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/store/authStore.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/styles/auth.css" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/styles/auth.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/memory/MemoryPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/memory/MemoryPage.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/services/memory.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/services/memory.ts" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/src/styles/chat.css" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/styles/chat.css" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/styles/index.css" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/styles/index.css" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/styles/knowledge.css" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/styles/knowledge.css" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/types/chat.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/types/chat.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/types/knowledge.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/types/knowledge.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/types/user.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/types/user.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/styles/memory.css" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/styles/memory.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/types/memory.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/types/memory.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/install-headlamp.sh" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ssh-tunnel.sh" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/switch-env.sh" beforeDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -114,6 +131,7 @@
     &quot;Makefile 目标.backend.executor&quot;: &quot;Run&quot;,
     &quot;Makefile 目标.deploy (1).executor&quot;: &quot;Run&quot;,
     &quot;Makefile 目标.deploy (2).executor&quot;: &quot;Run&quot;,
+    &quot;Makefile 目标.deploy-frontend.executor&quot;: &quot;Run&quot;,
     &quot;Makefile 目标.deploy-logs-backend.executor&quot;: &quot;Run&quot;,
     &quot;Makefile 目标.deploy.executor&quot;: &quot;Run&quot;,
     &quot;Makefile 目标.frontend.executor&quot;: &quot;Run&quot;,
@@ -162,8 +180,8 @@
       </makefile>
       <method v="2" />
     </configuration>
-    <configuration name="deploy (1)" type="MAKEFILE_TARGET_RUN_CONFIGURATION" factoryName="Makefile" temporary="true">
-      <makefile filename="$PROJECT_DIR$/backend-go/Makefile" target="deploy" workingDirectory="" arguments="">
+    <configuration name="deploy-frontend" type="MAKEFILE_TARGET_RUN_CONFIGURATION" factoryName="Makefile" temporary="true">
+      <makefile filename="$PROJECT_DIR$/backend/Makefile" target="deploy-frontend" workingDirectory="" arguments="">
         <envs />
       </makefile>
       <method v="2" />
@@ -189,10 +207,10 @@
     <recent_temporary>
       <list>
         <item itemvalue="Makefile 目标.deploy" />
+        <item itemvalue="Makefile 目标.deploy-frontend" />
         <item itemvalue="Makefile 目标.frontend" />
         <item itemvalue="Makefile 目标.backend" />
         <item itemvalue="Makefile 目标.k8s-deploy" />
-        <item itemvalue="Makefile 目标.deploy (1)" />
       </list>
     </recent_temporary>
   </component>

@@ -51,7 +51,6 @@ import {
   Moon,
   Globe,
   Book,
-  Sparkles,
   MoreVertical,
 } from 'lucide-react'
 export function AssistantPage() {
@@ -948,10 +947,10 @@ export function AssistantPage() {
                     key={m.id}
                     className={`as-msg${m.role === 'user' ? ' as-msg-user' : ''}`}
                   >
-                    {/* assistant 左侧机器人头像;user 不显示 */}
+                    {/* assistant 左侧猫头鹰头像;user 不显示 */}
                     {m.role === 'assistant' && (
-                      <div className="as-bot-avatar" aria-label="AI 助手">
-                        <Sparkles size={16} />
+                      <div className="as-bot-avatar" aria-label="Wise">
+                        <img src="/favicon.svg" alt="Wise" style={{ width: '20px', height: '20px' }} />
                       </div>
                     )}
                     <div className="as-msg-body">

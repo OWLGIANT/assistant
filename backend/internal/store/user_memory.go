@@ -3,6 +3,7 @@ package store
 import (
 	"math"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/OWLGIANT/assistant/internal/models"
@@ -177,6 +178,14 @@ func (s *Store) SearchUserMemories(userID string, queryEmbedding pgvector.Vector
 	if s.IsPostgres() && len(out) > topK {
 		out = out[:topK]
 	}
+
+	// 记录召回访问：访问计数是统计信息，更新失败不影响检索结果的正确性
+	ids := make([]int64, 0, len(out))
+	for _, m := range out {
+		ids = append(ids, m.ID)
+	}
+	_ = s.TouchMemoriesAccess(ids)
+
 	return out, nil
 }
 
@@ -235,6 +244,94 @@ func sanitizeUTF8(s string) string {
 	// 这样可以保留大部分内容，只替换损坏部分
 	return strings.ToValidUTF8(s, "�")
 }
+
+// ---------- 用户画像 ----------
+
+// GetUserProfile 读取用户画像；不存在时返回 nil（不视为错误）。
+func (s *Store) GetUserProfile(userID string) (*models.UserProfile, error) {
+	var row models.UserProfile
+	err := s.db.Where("user_id = ?", userID).First(&row).Error
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &row, nil
+}
+
+// UpsertUserProfile 按 user_id 幂等保存用户画像。
+func (s *Store) UpsertUserProfile(profile *models.UserProfile) error {
+	profile.UpdatedAt = now()
+	return s.db.Save(profile).Error
+}
+
+// ---------- 记忆统计 ----------
+
+// GetMemoryStats 统计用户的记忆分布。
+// total/active/this_week/by_type/by_source 均只统计未失效记忆（active + tentative）。
+func (s *Store) GetMemoryStats(userID string, weekStart time.Time) (map[string]interface{}, error) {
+	type countRow struct {
+		Key   string
+		Count int64
+	}
+
+	var total, active, thisWeek int64
+	// 每个统计独立构建查询：Count 是 finisher，复用同一条链会累积条件
+	base := func() *gorm.DB {
+		return s.db.Model(&models.UserMemory{}).
+			Where("user_id = ? AND status IN ?", userID, []string{"active", "tentative"})
+	}
+	if err := base().Count(&total).Error; err != nil {
+		return nil, err
+	}
+	if err := base().Where("status = ?", "active").Count(&active).Error; err != nil {
+		return nil, err
+	}
+	if err := base().Where("created_at >= ?", weekStart).Count(&thisWeek).Error; err != nil {
+		return nil, err
+	}
+
+	byType := make(map[string]int64)
+	bySource := make(map[string]int64)
+
+	var typeRows []countRow
+	if err := base().Select("memory_type as key, COUNT(*) as count").Group("memory_type").Scan(&typeRows).Error; err != nil {
+		return nil, err
+	}
+	for _, r := range typeRows {
+		byType[r.Key] = r.Count
+	}
+
+	var sourceRows []countRow
+	if err := base().Select("source_kind as key, COUNT(*) as count").Group("source_kind").Scan(&sourceRows).Error; err != nil {
+		return nil, err
+	}
+	for _, r := range sourceRows {
+		bySource[r.Key] = r.Count
+	}
+
+	return map[string]interface{}{
+		"total":     total,
+		"active":    active,
+		"this_week": thisWeek,
+		"by_type":   byType,
+		"by_source": bySource,
+	}, nil
+}
+
+// TouchMemoriesAccess 批量更新记忆的召回计数与最近访问时间。
+func (s *Store) TouchMemoriesAccess(ids []int64) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	return s.db.Model(&models.UserMemory{}).Where("id IN ?", ids).Updates(map[string]interface{}{
+		"access_count":     gorm.Expr("access_count + 1"),
+		"last_accessed_at": now(),
+	}).Error
+}
+
+// ---------- 排序与分页 ----------
 
 // memorySortColumns 排序字段白名单（列名 → SQL）。
 var memorySortColumns = map[string]string{

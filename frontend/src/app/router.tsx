@@ -11,6 +11,8 @@ import { TracePage } from '@/pages/trace/TracePage'
 import { MemoryPage } from '@/pages/memory/MemoryPage'
 import { ModelsPage } from '@/pages/models/ModelsPage'
 import { UsagePage } from '@/pages/usage/UsagePage'
+import { ExecutionPage } from '@/pages/execution/ExecutionPage'
+import TasksPage from '@/pages/tasks/TasksPage'
 
 /** 除登录页外，所有页面都要求已登录（见 RequireAuth）。 */
 function protectedPage(page: ReactNode) {
@@ -28,4 +30,6 @@ export const router = createBrowserRouter([
   { path: '/memory', element: protectedPage(<MemoryPage />) },
   { path: '/models', element: protectedPage(<ModelsPage />) },
   { path: '/usage', element: protectedPage(<UsagePage />) },
+  { path: '/executions', element: protectedPage(<ExecutionPage />) },
+  { path: '/tasks', element: protectedPage(<TasksPage />) },
 ])

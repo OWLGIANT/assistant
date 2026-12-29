@@ -1,0 +1,144 @@
+{
+  "name": "使用统计",
+  "path": "/usage",
+  "url": "http://43.131.226.176:8000/usage",
+  "timestamp": "2026-12-27T06:07:59.172Z",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "errors": [],
+  "warnings": [],
+  "metrics": {
+    "hasScrollbar": true,
+    "bodyOverflow": "visible",
+    "documentHeight": 2224,
+    "viewportHeight": 720,
+    "elements": {
+      "buttons": 2,
+      "inputs": 3,
+      "links": 0
+    },
+    "overflowElements": [
+      {
+        "tag": "HTML",
+        "class": "",
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "overflow": "visible",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 2223.625
+        }
+      },
+      {
+        "tag": "SPAN",
+        "class": "ant-btn-icon",
+        "scrollWidth": 14,
+        "clientWidth": 14,
+        "overflow": "visible",
+        "position": {
+          "x": 40,
+          "y": 25,
+          "width": 14,
+          "height": 14
+        }
+      },
+      {
+        "tag": "SPAN",
+        "class": "anticon anticon-arrow-left",
+        "scrollWidth": 14,
+        "clientWidth": 14,
+        "overflow": "visible",
+        "position": {
+          "x": 40,
+          "y": 25,
+          "width": 14,
+          "height": 14
+        }
+      },
+      {
+        "tag": "SPAN",
+        "class": "ant-btn-icon",
+        "scrollWidth": 14,
+        "clientWidth": 14,
+        "overflow": "visible",
+        "position": {
+          "x": 1190,
+          "y": 25,
+          "width": 14,
+          "height": 14
+        }
+      },
+      {
+        "tag": "SPAN",
+        "class": "anticon anticon-reload",
+        "scrollWidth": 14,
+        "clientWidth": 14,
+        "overflow": "visible",
+        "position": {
+          "x": 1190,
+          "y": 25,
+          "width": 14,
+          "height": 14
+        }
+      },
+      {
+        "tag": "DIV",
+        "class": "ant-spin css-ewzz7c css-var-root",
+        "scrollWidth": 1160,
+        "clientWidth": 1152,
+        "overflow": "visible",
+        "position": {
+          "x": 64,
+          "y": 89,
+          "width": 1152,
+          "height": 2086.625
+        }
+      },
+      {
+        "tag": "DIV",
+        "class": "ant-spin-container",
+        "scrollWidth": 1160,
+        "clientWidth": 1152,
+        "overflow": "visible",
+        "position": {
+          "x": 64,
+          "y": 89,
+          "width": 1152,
+          "height": 2086.625
+        }
+      },
+      {
+        "tag": "DIV",
+        "class": "",
+        "scrollWidth": 1102,
+        "clientWidth": 0,
+        "overflow": "visible",
+        "position": {
+          "x": 89,
+          "y": 421.28125,
+          "width": 0,
+          "height": 280
+        }
+      },
+      {
+        "tag": "text",
+        "class": {},
+        "scrollWidth": 52,
+        "clientWidth": 52,
+        "overflow": "visible",
+        "position": {
+          "x": 133.265625,
+          "y": 423.541259765625,
+          "width": 7.734375,
+          "height": 15
+        }
+      }
+    ]
+  },
+  "consoleMessages": [],
+  "failedRequests": []
+}

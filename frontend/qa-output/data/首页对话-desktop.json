@@ -1,0 +1,26 @@
+{
+  "name": "首页对话",
+  "path": "/",
+  "url": "http://43.131.226.176:8000/",
+  "timestamp": "2026-12-27T06:07:28.271Z",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "errors": [],
+  "warnings": [],
+  "metrics": {
+    "hasScrollbar": false,
+    "bodyOverflow": "visible",
+    "documentHeight": 720,
+    "viewportHeight": 720,
+    "elements": {
+      "buttons": 15,
+      "inputs": 1,
+      "links": 0
+    },
+    "overflowElements": []
+  },
+  "consoleMessages": [],
+  "failedRequests": []
+}

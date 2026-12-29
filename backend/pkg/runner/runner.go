@@ -6,10 +6,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
 	"github.com/OWLGIANT/assistant/internal/config"
+	"github.com/OWLGIANT/assistant/internal/models"
 	"github.com/OWLGIANT/assistant/internal/services/question"
 	"github.com/OWLGIANT/assistant/internal/store"
 	"github.com/OWLGIANT/assistant/pkg/llm"
@@ -227,6 +229,55 @@ func (r *Runner) PersistRun(ctx *RunContext, recordUsage bool) {
 			RunID: ctx.RunID, UserID: ctx.UserID, Question: ctx.Question, Model: model,
 			TokensIn: ctx.Usage.InputTokens, TokensOut: ctx.Usage.OutputTokens, Steps: ctx.Turns,
 		})
+		// 同步写入统一执行记录（幂等 upsert，execution_id 即 run_id）
+		r.recordExecution(ctx, model)
+	}
+}
+
+// recordExecution 将一次 LLM 运行写入统一执行记录表。
+// 写失败仅记录日志，不影响主流程。
+func (r *Runner) recordExecution(ctx *RunContext, model string) {
+	status := models.ExecutionStatusCompleted
+	errorMsg := ""
+	if ctx.Status == "error" {
+		status = models.ExecutionStatusFailed
+		errorMsg = ctx.ErrorMessage
+	}
+
+	questionJSON, _ := json.Marshal(map[string]string{"question": ctx.Question})
+	answer := ctx.FinalText
+	if len(answer) > 8000 {
+		answer = answer[:8000]
+	}
+	answerJSON, _ := json.Marshal(map[string]string{"answer": answer})
+
+	sessionID := ctx.SessionID
+	now := time.Now()
+	durationMs := r.durationMs(ctx)
+
+	exec := &models.ExecutionRecord{
+		ExecutionID:  ctx.RunID,
+		UserID:       ctx.UserID,
+		Type:         models.ExecutionTypeLLMCall,
+		SessionID:    &sessionID,
+		RunID:        &ctx.RunID,
+		Status:       status,
+		Progress:     100,
+		Input:        datatypes.JSON(questionJSON),
+		Output:       datatypes.JSON(answerJSON),
+		InputTokens:  ctx.Usage.InputTokens,
+		OutputTokens: ctx.Usage.OutputTokens,
+		DurationMs:   &durationMs,
+		Model:        model,
+		Agent:        "assistant",
+		Steps:        ctx.Turns,
+		Error:        errorMsg,
+		CreatedAt:    ctx.StartedAt,
+		StartedAt:    &ctx.StartedAt,
+		CompletedAt:  &now,
+	}
+	if err := r.store.UpsertExecution(context.Background(), exec); err != nil {
+		log.Printf("写入执行记录失败 run_id=%s: %v", ctx.RunID, err)
 	}
 }
 

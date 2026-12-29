@@ -268,12 +268,27 @@ type UserMemory struct {
 	SourceKind      string           `gorm:"type:varchar(32);default:'user_asserted'" json:"source_kind"`
 	SourceSessionID string           `gorm:"type:varchar(36);default:''" json:"source_session_id"`
 	SourceMessageID *int64           `gorm:"type:bigint" json:"source_message_id"`
+	ImportanceScore float64          `gorm:"default:50" json:"importance_score"`        // 重要性评分 0-100
+	AccessCount     int              `gorm:"default:0" json:"access_count"`             // 被召回次数
+	LastAccessedAt  *time.Time       `gorm:"" json:"last_accessed_at"`                  // 最近一次被召回时间
 	Embedding       *pgvector.Vector `gorm:"type:vector" json:"-"`
 	CreatedAt       time.Time        `gorm:"not null" json:"created_at"`
 	UpdatedAt       time.Time        `gorm:"not null" json:"updated_at"`
 }
 
 func (UserMemory) TableName() string { return "user_memories" }
+
+// UserProfile 用户画像，表名 user_profiles。一个用户一行。
+type UserProfile struct {
+	UserID      string         `gorm:"type:varchar(64);primaryKey" json:"user_id"`
+	Role        string         `gorm:"type:text" json:"role"`
+	Skills      datatypes.JSON `gorm:"type:jsonb" json:"skills"`
+	Preferences datatypes.JSON `gorm:"type:jsonb" json:"preferences"`
+	Background  string         `gorm:"type:text" json:"background"`
+	UpdatedAt   time.Time      `gorm:"not null" json:"updated_at"`
+}
+
+func (UserProfile) TableName() string { return "user_profiles" }
 
 // ---------- 工具 / 轨迹 / 用量 / 问答 ----------
 

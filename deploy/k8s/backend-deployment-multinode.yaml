@@ -15,6 +15,7 @@ spec:
       labels:
         app: assistant-backend
     spec:
+      serviceAccountName: assistant-backend
       # 多节点版本：去除节点选择器，让 K8s 自动调度
       # nodeSelector:
       #   node-role.kubernetes.io/control-plane: "true"

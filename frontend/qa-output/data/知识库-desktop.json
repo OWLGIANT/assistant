@@ -1,0 +1,53 @@
+{
+  "name": "知识库",
+  "path": "/knowledge",
+  "url": "http://43.131.226.176:8000/knowledge",
+  "timestamp": "2026-12-27T06:07:37.012Z",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "errors": [],
+  "warnings": [],
+  "metrics": {
+    "hasScrollbar": true,
+    "bodyOverflow": "visible",
+    "documentHeight": 1986,
+    "viewportHeight": 720,
+    "elements": {
+      "buttons": 6,
+      "inputs": 36,
+      "links": 0
+    },
+    "overflowElements": [
+      {
+        "tag": "HTML",
+        "class": "",
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "overflow": "visible",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 1985.859375
+        }
+      },
+      {
+        "tag": "SECTION",
+        "class": "kb-panel kb-search",
+        "scrollWidth": 1266,
+        "clientWidth": 1230,
+        "overflow": "hidden",
+        "position": {
+          "x": 24,
+          "y": 1675.984375,
+          "width": 1232,
+          "height": 285.875
+        }
+      }
+    ]
+  },
+  "consoleMessages": [],
+  "failedRequests": []
+}

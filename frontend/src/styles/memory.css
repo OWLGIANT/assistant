@@ -224,3 +224,875 @@
 .memory-model-name {
   color: var(--spark-text-secondary);
 }
+
+/* ==================== 新增样式：标签页布局 ==================== */
+
+/* 页面容器 */
+.memory-page {
+  min-height: 100vh;
+  background: var(--spark-bg);
+  color: var(--spark-text-primary);
+}
+
+.memory-container {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+/* 页面头部 */
+.memory-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.memory-back {
+  background: none;
+  border: none;
+  color: var(--spark-text-primary);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 8px 0;
+}
+
+.memory-back:hover {
+  color: var(--spark-accent, #4f8cff);
+}
+
+.memory-refresh {
+  background: var(--spark-panel-bg);
+  border: 1px solid var(--spark-panel-border-strong);
+  border-radius: 8px;
+  color: var(--spark-text-secondary);
+  font-size: 14px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.memory-refresh:hover {
+  color: var(--spark-text-primary);
+  background: var(--spark-panel-bg-hover);
+}
+
+/* 标签页导航 */
+.memory-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--spark-panel-border);
+  margin-bottom: 24px;
+}
+
+.memory-tab {
+  background: none;
+  border: none;
+  color: var(--spark-text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 10px 16px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+}
+
+.memory-tab:hover {
+  color: var(--spark-text-primary);
+}
+
+.memory-tab.active {
+  color: var(--spark-accent, #4f8cff);
+  border-bottom-color: var(--spark-accent, #4f8cff);
+}
+
+.memory-tab-content {
+  animation: fadeIn 0.2s ease-in;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* 记忆列表标签页 */
+.memory-list-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.memory-section {
+  background: var(--spark-panel-bg);
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.memory-section-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 0 16px 0;
+  color: var(--spark-text-primary);
+}
+
+.memory-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.memory-filter-select {
+  background: var(--spark-bg);
+  border: 1px solid var(--spark-panel-border-strong);
+  border-radius: 8px;
+  padding: 6px 10px;
+  color: var(--spark-text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.memory-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.memory-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--spark-bg);
+  border: 1px solid var(--spark-panel-border-strong);
+  border-radius: 8px;
+  padding: 12px;
+  color: var(--spark-text-primary);
+  font-size: 14px;
+  font-family: inherit;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.memory-textarea:focus {
+  outline: none;
+  border-color: var(--spark-accent, #4f8cff);
+}
+
+.memory-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+.memory-loading {
+  padding: 40px 0;
+  text-align: center;
+  color: var(--spark-text-secondary);
+  font-size: 14px;
+}
+
+.memory-error {
+  background: rgba(229, 72, 77, 0.1);
+  color: #e5484d;
+  border: 1px solid rgba(229, 72, 77, 0.2);
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 14px;
+  margin-bottom: 16px;
+}
+
+/* ==================== 增强的记忆卡片 ==================== */
+
+.memory-card {
+  background: var(--spark-bg);
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 10px;
+  padding: 14px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.memory-card:hover {
+  border-color: var(--spark-panel-border-strong);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.memory-card-header {
+  margin-bottom: 12px;
+}
+
+.memory-card-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 重要性评分 */
+.memory-score {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.score-excellent {
+  background: rgba(48, 164, 108, 0.15);
+  color: #30a46c;
+}
+
+.score-good {
+  background: rgba(79, 140, 255, 0.15);
+  color: #4f8cff;
+}
+
+.score-medium {
+  background: rgba(240, 168, 0, 0.15);
+  color: #f0a800;
+}
+
+.score-low {
+  background: rgba(249, 115, 22, 0.15);
+  color: #f97316;
+}
+
+.score-verylow {
+  background: rgba(120, 120, 120, 0.15);
+  color: var(--spark-text-secondary);
+}
+
+/* 类型标签 */
+.memory-type-badge {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: var(--spark-panel-bg);
+  border: 1px solid var(--spark-panel-border-strong);
+  color: var(--spark-text-secondary);
+}
+
+/* 状态标签 */
+.memory-status-badge {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 6px;
+}
+
+/* 衰减状态 */
+.memory-decay-badge {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 6px;
+}
+
+.decay-status-active {
+  background: rgba(48, 164, 108, 0.15);
+  color: #30a46c;
+}
+
+.decay-status-decaying {
+  background: rgba(240, 168, 0, 0.15);
+  color: #f0a800;
+}
+
+.decay-status-expired {
+  background: rgba(229, 72, 77, 0.15);
+  color: #e5484d;
+}
+
+/* 来源标签 */
+.memory-source-badge {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 6px;
+}
+
+.source-auto {
+  background: rgba(79, 140, 255, 0.1);
+  color: #4f8cff;
+}
+
+.source-manual {
+  background: rgba(142, 78, 198, 0.1);
+  color: #8e4ec6;
+}
+
+/* 卡片内容 */
+.memory-card-content {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--spark-text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin-bottom: 12px;
+}
+
+/* 卡片底部 */
+.memory-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.memory-card-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--spark-text-secondary);
+}
+
+.memory-meta-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.memory-meta-secondary {
+  opacity: 0.7;
+}
+
+.memory-card-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.memory-action-btn {
+  background: none;
+  border: 1px solid var(--spark-panel-border-strong);
+  color: var(--spark-text-secondary);
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.memory-action-btn:hover {
+  color: var(--spark-text-primary);
+  background: var(--spark-panel-bg-hover);
+}
+
+.memory-action-delete:hover {
+  color: #e5484d;
+  border-color: #e5484d;
+}
+
+.memory-action-delete.confirm {
+  background: rgba(229, 72, 77, 0.1);
+  color: #e5484d;
+  border-color: #e5484d;
+}
+
+/* 编辑模式 */
+.memory-edit-card {
+  background: var(--spark-bg);
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 10px;
+  padding: 14px;
+}
+
+.memory-edit-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--spark-panel-bg);
+  border: 1px solid var(--spark-panel-border-strong);
+  border-radius: 8px;
+  padding: 12px;
+  color: var(--spark-text-primary);
+  font-size: 14px;
+  font-family: inherit;
+  line-height: 1.6;
+  resize: vertical;
+  margin-bottom: 12px;
+}
+
+.memory-edit-textarea:focus {
+  outline: none;
+  border-color: var(--spark-accent, #4f8cff);
+}
+
+.memory-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+/* ==================== 用户画像标签页 ==================== */
+
+.user-profile-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.profile-loading,
+.stats-loading {
+  padding: 60px 20px;
+  text-align: center;
+  color: var(--spark-text-secondary);
+}
+
+.loading-spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--spark-panel-border);
+  border-top-color: var(--spark-accent, #4f8cff);
+  border-radius: 50%;
+  margin: 0 auto 12px;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.profile-message {
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  margin-bottom: 20px;
+}
+
+.message-success {
+  background: rgba(48, 164, 108, 0.1);
+  color: #30a46c;
+  border: 1px solid rgba(48, 164, 108, 0.2);
+}
+
+.message-error {
+  background: rgba(229, 72, 77, 0.1);
+  color: #e5484d;
+  border: 1px solid rgba(229, 72, 77, 0.2);
+}
+
+.profile-section {
+  background: var(--spark-panel-bg);
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.profile-section-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 0 16px 0;
+  color: var(--spark-text-primary);
+}
+
+.profile-field {
+  margin-bottom: 16px;
+}
+
+.profile-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--spark-text-primary);
+  margin-bottom: 8px;
+}
+
+.profile-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--spark-bg);
+  border: 1px solid var(--spark-panel-border-strong);
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: var(--spark-text-primary);
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.profile-input:focus {
+  outline: none;
+  border-color: var(--spark-accent, #4f8cff);
+}
+
+.profile-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--spark-bg);
+  border: 1px solid var(--spark-panel-border-strong);
+  border-radius: 8px;
+  padding: 12px;
+  color: var(--spark-text-primary);
+  font-size: 14px;
+  font-family: inherit;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.profile-textarea:focus {
+  outline: none;
+  border-color: var(--spark-accent, #4f8cff);
+}
+
+.profile-hint {
+  margin: 8px 0 0 0;
+  font-size: 12px;
+  color: var(--spark-text-secondary);
+  line-height: 1.5;
+}
+
+/* 技能标签 */
+.profile-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+  min-height: 32px;
+}
+
+.profile-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--spark-accent, #4f8cff);
+  color: white;
+  font-size: 13px;
+  padding: 5px 12px;
+  border-radius: 6px;
+}
+
+.tag-remove {
+  background: none;
+  border: none;
+  color: white;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.8;
+  padding: 0;
+  margin-left: 2px;
+}
+
+.tag-remove:hover {
+  opacity: 1;
+}
+
+/* 偏好列表 */
+.profile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  min-height: 40px;
+}
+
+.profile-list-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--spark-bg);
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 8px;
+}
+
+.list-item-bullet {
+  color: var(--spark-text-secondary);
+  font-size: 16px;
+}
+
+.list-item-text {
+  flex: 1;
+  font-size: 14px;
+  color: var(--spark-text-primary);
+}
+
+.list-item-remove {
+  background: none;
+  border: none;
+  color: var(--spark-text-secondary);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.6;
+  padding: 0 4px;
+}
+
+.list-item-remove:hover {
+  opacity: 1;
+  color: #e5484d;
+}
+
+/* 添加行 */
+.profile-add-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.profile-input-inline {
+  flex: 1;
+  background: var(--spark-bg);
+  border: 1px solid var(--spark-panel-border-strong);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: var(--spark-text-primary);
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.profile-input-inline:focus {
+  outline: none;
+  border-color: var(--spark-accent, #4f8cff);
+}
+
+.profile-btn-add {
+  background: var(--spark-panel-bg);
+  border: 1px solid var(--spark-panel-border-strong);
+  color: var(--spark-text-secondary);
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.profile-btn-add:hover {
+  color: var(--spark-text-primary);
+  background: var(--spark-panel-bg-hover);
+}
+
+.profile-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+
+.profile-btn-save {
+  background: var(--spark-accent, #4f8cff);
+  border: none;
+  color: white;
+  border-radius: 8px;
+  padding: 10px 24px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.profile-btn-save:hover {
+  opacity: 0.9;
+}
+
+.profile-btn-save:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ==================== 统计仪表板标签页 ==================== */
+
+.memory-stats-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.stats-section {
+  background: var(--spark-panel-bg);
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.stats-section-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 0 16px 0;
+  color: var(--spark-text-primary);
+}
+
+.stats-empty {
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--spark-text-secondary);
+}
+
+/* 概览卡片 */
+.stats-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 16px;
+}
+
+.stat-card {
+  background: var(--spark-bg);
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 10px;
+  padding: 16px;
+  text-align: center;
+}
+
+.stat-value {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--spark-text-primary);
+  margin-bottom: 4px;
+}
+
+.stat-value-active {
+  color: #30a46c;
+}
+
+.stat-value-new {
+  color: #4f8cff;
+}
+
+.stat-value-rate {
+  color: #f0a800;
+}
+
+.stat-label {
+  font-size: 12px;
+  color: var(--spark-text-secondary);
+  font-weight: 500;
+}
+
+/* 分布图 */
+.stats-distribution {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.distribution-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.distribution-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.distribution-label {
+  color: var(--spark-text-primary);
+  font-weight: 500;
+}
+
+.distribution-count {
+  color: var(--spark-text-secondary);
+}
+
+.distribution-bar {
+  height: 8px;
+  background: var(--spark-panel-border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.distribution-fill {
+  height: 100%;
+  transition: width 0.3s ease;
+}
+
+.distribution-fill-fact {
+  background: #4f8cff;
+}
+
+.distribution-fill-preference {
+  background: #30a46c;
+}
+
+.distribution-fill-rule {
+  background: #f0a800;
+}
+
+.distribution-fill-project {
+  background: #8e4ec6;
+}
+
+.distribution-fill-source-auto {
+  background: #4f8cff;
+}
+
+.distribution-fill-source-manual {
+  background: #8e4ec6;
+}
+
+/* 活跃度 */
+.stats-activity {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.activity-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--spark-bg);
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.activity-label {
+  color: var(--spark-text-secondary);
+  font-weight: 500;
+}
+
+.activity-value {
+  color: var(--spark-text-primary);
+  font-weight: 600;
+}
+
+/* 健康指标 */
+.stats-health {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.health-item {
+  padding: 14px;
+  background: var(--spark-bg);
+  border: 1px solid var(--spark-panel-border);
+  border-radius: 8px;
+}
+
+.health-indicator {
+  margin-bottom: 8px;
+}
+
+.health-status {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 6px;
+}
+
+.health-good {
+  background: rgba(48, 164, 108, 0.15);
+  color: #30a46c;
+}
+
+.health-medium {
+  background: rgba(240, 168, 0, 0.15);
+  color: #f0a800;
+}
+
+.health-poor {
+  background: rgba(229, 72, 77, 0.15);
+  color: #e5484d;
+}
+
+.health-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--spark-text-secondary);
+  line-height: 1.6;
+}

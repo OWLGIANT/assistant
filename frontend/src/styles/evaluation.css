@@ -1,0 +1,397 @@
+/** 知识库测评模块样式 - 复用knowledge.css的基础类 */
+
+.kb-evaluation {
+  margin-top: 2rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--border-color);
+}
+
+/* 测评集管理 */
+.kb-eval-datasets {
+  margin-bottom: 2rem;
+}
+
+.kb-eval-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.kb-eval-upload-form {
+  background: var(--surface-secondary);
+  padding: 1.5rem;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.kb-eval-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.kb-eval-dataset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.kb-eval-dataset-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.kb-eval-dataset-item:hover {
+  border-color: var(--primary-color);
+  background: var(--surface-secondary);
+}
+
+.kb-eval-dataset-item.kb-eval-active {
+  border-color: var(--primary-color);
+  background: var(--primary-bg);
+}
+
+.kb-eval-dataset-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.kb-eval-dataset-main strong {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--text-primary);
+}
+
+.kb-eval-dataset-main p {
+  margin: 0.25rem 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.kb-eval-dataset-meta {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+}
+
+.kb-eval-dataset-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: 1rem;
+}
+
+/* 测评任务创建 */
+.kb-eval-create-run {
+  margin-bottom: 2rem;
+  padding: 1.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--surface-secondary);
+}
+
+.kb-eval-create-info {
+  margin-bottom: 1rem;
+}
+
+.kb-eval-create-info p {
+  margin: 0.5rem 0;
+}
+
+/* 测评任务列表 */
+.kb-eval-runs {
+  margin-bottom: 2rem;
+}
+
+.kb-eval-run-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.kb-eval-run-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  transition: all 0.2s;
+}
+
+.kb-eval-run-item.kb-eval-active {
+  border-color: var(--primary-color);
+  background: var(--primary-bg);
+}
+
+.kb-eval-run-main {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.kb-eval-run-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.kb-eval-run-head strong {
+  color: var(--text-primary);
+}
+
+.kb-eval-progress {
+  position: relative;
+  height: 20px;
+  background: var(--surface-tertiary);
+  border-radius: 10px;
+  margin: 0.5rem 0;
+  overflow: hidden;
+}
+
+.kb-eval-progress-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  background: var(--primary-color);
+  transition: width 0.3s;
+}
+
+.kb-eval-progress span {
+  position: relative;
+  display: block;
+  text-align: center;
+  line-height: 20px;
+  font-size: 0.75rem;
+  color: var(--text-primary);
+  z-index: 1;
+}
+
+.kb-eval-run-metrics {
+  display: flex;
+  gap: 1.5rem;
+  margin: 0.5rem 0;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.kb-eval-run-error {
+  margin-top: 0.5rem;
+  padding: 0.5rem;
+  background: var(--error-bg);
+  color: var(--error-color);
+  border-radius: 4px;
+  font-size: 0.875rem;
+}
+
+.kb-eval-run-meta {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+}
+
+.kb-eval-run-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: 1rem;
+}
+
+/* 测评报告 */
+.kb-eval-report {
+  margin-top: 2rem;
+  padding: 1.5rem;
+  border: 2px solid var(--primary-color);
+  border-radius: 8px;
+  background: var(--surface-primary);
+}
+
+.kb-eval-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.kb-eval-metric-card {
+  padding: 1.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--surface-secondary);
+  text-align: center;
+}
+
+.kb-eval-metric-label {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.5rem;
+}
+
+.kb-eval-metric-value {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--primary-color);
+  margin-bottom: 0.25rem;
+}
+
+.kb-eval-metric-hint {
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+}
+
+.kb-eval-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 2rem;
+  padding: 1rem;
+  background: var(--surface-secondary);
+  border-radius: 6px;
+  font-size: 0.875rem;
+}
+
+.kb-eval-stats strong {
+  color: var(--text-primary);
+  margin-right: 0.5rem;
+}
+
+.kb-eval-failed {
+  margin-bottom: 1.5rem;
+}
+
+.kb-eval-results {
+  margin-top: 1.5rem;
+}
+
+.kb-eval-result-item {
+  padding: 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  margin-bottom: 0.5rem;
+  background: var(--surface-secondary);
+}
+
+.kb-eval-result-item.kb-eval-result-failed {
+  border-color: var(--error-color);
+  background: var(--error-bg);
+}
+
+.kb-eval-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.kb-eval-result-head strong {
+  flex: 1;
+  color: var(--text-primary);
+}
+
+.kb-eval-result-metrics {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.kb-eval-result-error {
+  padding: 0.5rem;
+  background: var(--error-bg);
+  color: var(--error-color);
+  border-radius: 4px;
+  font-size: 0.875rem;
+  margin-top: 0.5rem;
+}
+
+.kb-eval-result-chunks {
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+  font-family: 'Courier New', monospace;
+}
+
+/* 状态样式 */
+.kb-status {
+  padding: 0.25rem 0.75rem;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.kb-status-ready {
+  background: var(--success-bg);
+  color: var(--success-color);
+}
+
+.kb-status-processing {
+  background: var(--warning-bg);
+  color: var(--warning-color);
+}
+
+.kb-status-failed {
+  background: var(--error-bg);
+  color: var(--error-color);
+}
+
+/* 辅助类 */
+.kb-green {
+  color: var(--success-color);
+}
+
+.kb-text-button {
+  background: none;
+  border: none;
+  color: var(--primary-color);
+  cursor: pointer;
+  font-size: 0.875rem;
+  padding: 0.25rem 0.5rem;
+  text-decoration: none;
+}
+
+.kb-text-button:hover {
+  text-decoration: underline;
+}
+
+.kb-button-danger-text {
+  color: var(--error-color);
+}
+
+/* 响应式 */
+@media (max-width: 768px) {
+  .kb-eval-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .kb-eval-dataset-item,
+  .kb-eval-run-item {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .kb-eval-dataset-actions,
+  .kb-eval-run-actions {
+    margin-left: 0;
+    margin-top: 1rem;
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

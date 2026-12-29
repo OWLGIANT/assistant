@@ -32,6 +32,9 @@ type Store struct {
 	UsageStoreMixin
 	QuestionRunStoreMixin
 	KnowledgeAuditStoreMixin
+	ExecutionStoreMixin
+	BudgetStoreMixin
+	EvaluationStoreMixin
 }
 
 // IsPostgres 判断当前是否为 PostgreSQL（向量检索走 <=> 运算符）。
@@ -118,12 +121,17 @@ func (s *Store) InitDB() error {
 		&models.KnowledgeGraphEdge{},
 		&models.KnowledgeAuditLog{},
 		&models.UserMemory{},
+		&models.UserProfile{},
 		&models.UserToolConfig{},
 		&models.AgentTrace{},
 		&models.UsageRow{},
 		&models.QuestionRun{},
 		&models.AuthSession{},
 		&models.UserLLMKey{},
+		&models.ExecutionRecord{},
+		&models.BudgetReservation{},
+		&models.ExecutionAttempt{},
+		&models.BackgroundTask{},
 	}
 	var failures []string
 	for _, target := range targets {

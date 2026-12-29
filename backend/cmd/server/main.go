@@ -1,9 +1,11 @@
 package main
 
 import (
+	"context"
 	"log"
 	"os"
 	"os/signal"
+	"runtime"
 	"syscall"
 
 	"github.com/OWLGIANT/assistant/internal/config"
@@ -11,6 +13,7 @@ import (
 	"github.com/OWLGIANT/assistant/internal/store"
 	"github.com/OWLGIANT/assistant/internal/version"
 	"github.com/OWLGIANT/assistant/pkg/tool"
+	"github.com/OWLGIANT/assistant/pkg/worker"
 	"github.com/gin-gonic/gin"
 )
 
@@ -71,6 +74,33 @@ func main() {
 
 	r := router.Setup(cfg, db)
 
+	// 启动 Worker Pool
+	numWorkers := runtime.NumCPU()
+	if numWorkers < 1 {
+		numWorkers = 1
+	}
+	log.Printf("Starting %d workers...", numWorkers)
+
+	workerPool := worker.NewWorkerPool(db, numWorkers)
+
+	// 统一代码任务执行器：按任务 Runtime 路由到 Docker 沙箱或 K8s Job
+	workerPool.SetDefaultExecutor(worker.NewCodeTaskExecutor(db))
+
+	log.Println("Workers registered successfully")
+
+	// 恢复上次进程退出时滞留在 running 状态的任务
+	workerPool.RecoverStaleTasks()
+
+	// 启动 Worker Pool（后台运行）
+	workerCtx, workerCancel := context.WithCancel(context.Background())
+	defer workerCancel()
+
+	go func() {
+		if err := workerPool.Start(workerCtx); err != nil && err != context.Canceled {
+			log.Printf("Worker pool error: %v", err)
+		}
+	}()
+
 	addr := ":" + cfg.Port
 	log.Printf("Server listening on %s", addr)
 
@@ -84,6 +114,11 @@ func main() {
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
 	log.Println("Shutting down server...")
+
+	// 停止 Worker Pool
+	log.Println("Stopping workers...")
+	workerCancel()
+	log.Println("Workers stopped")
 }
 
 func projectRoot() string {

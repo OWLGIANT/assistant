@@ -50,6 +50,7 @@ kubectl apply -f namespace.yaml
 # 应用 ConfigMap 和 Secret
 kubectl apply -f configmap.yaml
 kubectl apply -f secret.yaml
+kubectl apply -f backend-task-runner-rbac.yaml
 
 # 部署后端
 kubectl apply -f backend-deployment.yaml

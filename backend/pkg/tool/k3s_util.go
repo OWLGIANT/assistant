@@ -1,8 +1,10 @@
 package tool
 
 import (
-	"k8s.io/apimachinery/pkg/api/resource"
+	"fmt"
+
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 )
 
 // mustParseQuantity 解析 K8s 资源量（内部用，参数已校验）
@@ -24,8 +26,8 @@ func mustParseQuantityPtr(s string) *resource.Quantity {
 // resourceListFromLimits 从 GB/核数构造 ResourceList
 func resourceListFromLimits(memGB, cpu float64) corev1.ResourceList {
 	return corev1.ResourceList{
-		corev1.ResourceMemory: mustParseQuantity(formatMemory(memGB)),
-		corev1.ResourceCPU:    mustParseQuantity(formatCPU(cpu)),
+		corev1.ResourceMemory: mustParseQuantity(fmt.Sprintf("%gGi", memGB)),
+		corev1.ResourceCPU:    mustParseQuantity(fmt.Sprintf("%dm", int(cpu*1000))),
 	}
 }
 

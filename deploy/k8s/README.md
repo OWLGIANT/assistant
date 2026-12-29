@@ -10,6 +10,7 @@ deploy/k8s/
 ├── configmap.yaml             # 配置（非敏感）
 ├── secret.yaml                # 密钥（敏感信息）
 ├── backend-deployment.yaml    # 后端部署
+├── backend-task-runner-rbac.yaml # 后端任务运行器的最小权限 RBAC
 ├── backend-service.yaml       # 后端服务
 ├── frontend-deployment.yaml   # 前端部署
 ├── frontend-service.yaml      # 前端服务（NodePort 30080）
@@ -59,6 +60,10 @@ make k8s-status
 ---
 
 ## ⚙️ 配置说明
+
+部署脚本会先应用任务运行器 RBAC。后端使用 `assistant-backend` ServiceAccount，在 `assistant` 命名空间创建和管理代码 ConfigMap、一次性 Job、持续服务 Deployment、Pod 日志和 NetworkPolicy。请勿移除对应的 Role/RoleBinding，否则任务预检、运行、停止和日志读取会失败。
+
+任务容器的 NetworkPolicy 需要集群 CNI 支持并启用网络策略执行。一次性 Job 默认禁止所有出站连接；持续服务目前只允许 DNS 与公网 HTTP/HTTPS。该规则不支持域名白名单或凭据注入，因此需要认证的行情源暂不能直接安全接入。后端配置启用 `K3S_ENABLED=true`，持续 Python 服务才会被创建为 K3s Deployment。
 
 ### 1. 修改 Secret（必需）
 

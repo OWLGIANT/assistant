@@ -1,0 +1,26 @@
+{
+  "name": "账户",
+  "path": "/account",
+  "url": "http://43.131.226.176:8000/account",
+  "timestamp": "2026-12-27T06:08:03.552Z",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "errors": [],
+  "warnings": [],
+  "metrics": {
+    "hasScrollbar": false,
+    "bodyOverflow": "visible",
+    "documentHeight": 720,
+    "viewportHeight": 720,
+    "elements": {
+      "buttons": 4,
+      "inputs": 1,
+      "links": 0
+    },
+    "overflowElements": []
+  },
+  "consoleMessages": [],
+  "failedRequests": []
+}

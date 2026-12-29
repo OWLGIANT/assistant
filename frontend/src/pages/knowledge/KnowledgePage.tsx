@@ -46,6 +46,8 @@ import type {
   KnowledgeDomainType,
   KnowledgeDocumentMetadata,
 } from '@/types/knowledge'
+import { EvaluationSection } from './EvaluationSection'
+import '@/styles/evaluation.css'
 
 const STATUS_LABELS: Record<KnowledgeDocumentStatus, string> = {
   queued: '等待索引',
@@ -420,6 +422,7 @@ function QueryPlanPanel({ plan }: { plan: KnowledgeQueryPlan }) {
 export function KnowledgePage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const user = useAuthStore((state) => state.user)
   const userId = useAuthStore((state) => state.user?.id ?? '')
   const fileInputRef = useRef<HTMLInputElement>(null)
   const folderInputRef = useRef<HTMLInputElement>(null)
@@ -1743,6 +1746,15 @@ export function KnowledgePage() {
             )}
           </section>
         </div>
+
+        {/* 测评模块 */}
+        {selectedKbId && (
+          <EvaluationSection
+            userId={user?.id ?? 'local'}
+            knowledgeBaseId={selectedKbId}
+            knowledgeBaseName={selectedKb?.name ?? ''}
+          />
+        )}
       </main>
     </div>
   )

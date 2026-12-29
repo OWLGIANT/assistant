@@ -579,8 +579,9 @@
   flex-shrink: 0;
   border-radius: 9px;
   border: 1px solid var(--spark-panel-border);
-  background: linear-gradient(135deg, #FFD700 0%, #FFA500 50%, #FF6B35 100%);
-  color: white;
+  background: #f8f9fa;
+  color: #6c757d;
+  font-size: 20px;
 }
 
 .as-msg-body {
@@ -925,17 +926,18 @@
   padding: 12px 20px;
   border: none;
   border-radius: 12px;
-  background: linear-gradient(135deg, #FFD700 0%, #FFA500 50%, #FF6B35 100%);
-  color: white;
+  background: #e2e8f0;
+  color: #475569;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
-  box-shadow: 0 2px 8px rgba(255, 165, 0, 0.3);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
 .as-composer-send:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(255, 165, 0, 0.4);
+  background: #cbd5e1;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
 }
 
 .as-composer-send:disabled {

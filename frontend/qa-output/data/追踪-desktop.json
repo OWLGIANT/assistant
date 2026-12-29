@@ -1,0 +1,40 @@
+{
+  "name": "追踪",
+  "path": "/trace",
+  "url": "http://43.131.226.176:8000/trace",
+  "timestamp": "2026-12-27T06:07:41.610Z",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "errors": [],
+  "warnings": [],
+  "metrics": {
+    "hasScrollbar": false,
+    "bodyOverflow": "visible",
+    "documentHeight": 720,
+    "viewportHeight": 720,
+    "elements": {
+      "buttons": 12,
+      "inputs": 0,
+      "links": 0
+    },
+    "overflowElements": [
+      {
+        "tag": "DIV",
+        "class": "trace-list",
+        "scrollWidth": 338,
+        "clientWidth": 338,
+        "overflow": "auto",
+        "position": {
+          "x": 61,
+          "y": 123,
+          "width": 338,
+          "height": 504
+        }
+      }
+    ]
+  },
+  "consoleMessages": [],
+  "failedRequests": []
+}

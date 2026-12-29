@@ -1,0 +1,66 @@
+{
+  "name": "任务",
+  "path": "/tasks",
+  "url": "http://43.131.226.176:8000/tasks",
+  "timestamp": "2026-12-27T06:07:45.919Z",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "errors": [],
+  "warnings": [],
+  "metrics": {
+    "hasScrollbar": false,
+    "bodyOverflow": "visible",
+    "documentHeight": 720,
+    "viewportHeight": 720,
+    "elements": {
+      "buttons": 0,
+      "inputs": 0,
+      "links": 0
+    },
+    "overflowElements": [
+      {
+        "tag": "BODY",
+        "class": "",
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "overflow": "visible",
+        "position": {
+          "x": 0,
+          "y": 19.90625,
+          "width": 1280,
+          "height": 148.625
+        }
+      },
+      {
+        "tag": "DIV",
+        "class": "",
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "overflow": "visible",
+        "position": {
+          "x": 0,
+          "y": 19.90625,
+          "width": 1280,
+          "height": 148.625
+        }
+      },
+      {
+        "tag": "P",
+        "class": "",
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "overflow": "visible",
+        "position": {
+          "x": 0,
+          "y": 150.53125,
+          "width": 1280,
+          "height": 18
+        }
+      }
+    ]
+  },
+  "consoleMessages": [],
+  "failedRequests": []
+}

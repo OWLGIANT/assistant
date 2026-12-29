@@ -510,6 +510,11 @@ func (s *ChatService) initialMessages(ctx context.Context, sessionID string, pre
 	history := toLLMHistory(prepared.historyRows, prepared.currentMessageID, normalizations)
 
 	var systemParts []string
+	// 模型无内建时钟;搜索结果里的相对日期(今天/昨天/发布时间)必须据此解读。
+	weekdays := []string{"日", "一", "二", "三", "四", "五", "六"}
+	now := time.Now()
+	systemParts = append(systemParts, "【当前日期时间】"+now.Format("2006年01月02日 15:04")+" 星期"+weekdays[int(now.Weekday())])
+
 	if state != nil {
 		if state.Summary != "" {
 			systemParts = append(systemParts, "【此前对话摘要】\n"+state.Summary)

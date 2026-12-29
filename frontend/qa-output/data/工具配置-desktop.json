@@ -1,0 +1,118 @@
+{
+  "name": "工具配置",
+  "path": "/tools",
+  "url": "http://43.131.226.176:8000/tools",
+  "timestamp": "2026-12-27T06:07:50.184Z",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "errors": [],
+  "warnings": [],
+  "metrics": {
+    "hasScrollbar": true,
+    "bodyOverflow": "visible",
+    "documentHeight": 1311,
+    "viewportHeight": 720,
+    "elements": {
+      "buttons": 28,
+      "inputs": 1,
+      "links": 0
+    },
+    "overflowElements": [
+      {
+        "tag": "HTML",
+        "class": "",
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "overflow": "visible",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 1310.859375
+        }
+      },
+      {
+        "tag": "SPAN",
+        "class": "",
+        "scrollWidth": 28,
+        "clientWidth": 28,
+        "overflow": "visible",
+        "position": {
+          "x": 1102.015625,
+          "y": 147.75,
+          "width": 27.96875,
+          "height": 30
+        }
+      },
+      {
+        "tag": "STRONG",
+        "class": "",
+        "scrollWidth": 18,
+        "clientWidth": 18,
+        "overflow": "visible",
+        "position": {
+          "x": 313.484375,
+          "y": 275.5,
+          "width": 17.515625,
+          "height": 28
+        }
+      },
+      {
+        "tag": "STRONG",
+        "class": "",
+        "scrollWidth": 18,
+        "clientWidth": 18,
+        "overflow": "visible",
+        "position": {
+          "x": 597.484375,
+          "y": 275.5,
+          "width": 17.515625,
+          "height": 28
+        }
+      },
+      {
+        "tag": "STRONG",
+        "class": "",
+        "scrollWidth": 18,
+        "clientWidth": 18,
+        "overflow": "visible",
+        "position": {
+          "x": 881.484375,
+          "y": 275.5,
+          "width": 17.515625,
+          "height": 28
+        }
+      },
+      {
+        "tag": "STRONG",
+        "class": "",
+        "scrollWidth": 18,
+        "clientWidth": 18,
+        "overflow": "visible",
+        "position": {
+          "x": 1165.484375,
+          "y": 275.5,
+          "width": 17.515625,
+          "height": 28
+        }
+      },
+      {
+        "tag": "SPAN",
+        "class": "",
+        "scrollWidth": 11,
+        "clientWidth": 11,
+        "overflow": "visible",
+        "position": {
+          "x": 91,
+          "y": 410,
+          "width": 11.453125,
+          "height": 19
+        }
+      }
+    ]
+  },
+  "consoleMessages": [],
+  "failedRequests": []
+}

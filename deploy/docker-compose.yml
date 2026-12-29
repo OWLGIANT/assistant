@@ -100,4 +100,4 @@ services:
 networks:
   postgres-net:
     external: true
-    name: postgres_default
+    name: spark-kratos_default
