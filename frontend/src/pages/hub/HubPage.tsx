@@ -22,8 +22,7 @@ const GRID: HubCell[] = [
   { title: '工具与 MCP', desc: '细粒度启停与参数', icon: '🎛️', path: '/tools' },
   { title: '模型端点', desc: '自带模型服务接入', icon: '🔌', path: '/models' },
   { title: '评估', desc: '评测运行记录', icon: '🎯', path: null },
-  { title: '指标', desc: '用量与调用记录', icon: '📊', path: '/usage' },
-  { title: '执行记录', desc: 'LLM 调用与任务执行明细', icon: '🧾', path: '/executions' },
+  { title: '用量与执行', desc: '统计趋势与执行明细', icon: '📊', path: '/usage' },
   { title: '追踪', desc: '执行链路', icon: '📈', path: '/trace' },
   { title: '任务', desc: '后台与定时任务', icon: '📋', path: '/tasks' },
 ]

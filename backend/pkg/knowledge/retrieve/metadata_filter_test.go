@@ -66,8 +66,8 @@ func TestToStoreMetadataFilter(t *testing.T) {
 		{
 			name: "完整过滤器",
 			filter: &MetadataFilter{
-				GameVersion:  &StringFilter{Operator: "eq", Value: "1.5.0"},
-				GamePlatform: &StringFilter{Operator: "contains", Value: "PC"},
+				GameVersion:    &StringFilter{Operator: "eq", Value: "1.5.0"},
+				GamePlatform:   &StringFilter{Operator: "contains", Value: "PC"},
 				PublishedAfter: ptrString("2024-01-01"),
 			},
 			want: &store.MetadataFilter{
@@ -79,19 +79,19 @@ func TestToStoreMetadataFilter(t *testing.T) {
 		{
 			name: "只有字符串过滤",
 			filter: &MetadataFilter{
-				DomainType: &StringFilter{Operator: "ne", Value: "general"},
+				MedicalSource: &StringFilter{Operator: "ne", Value: "general"},
 			},
 			want: &store.MetadataFilter{
-				DomainType: &store.StringFilter{Operator: "ne", Value: "general"},
+				MedicalSource: &store.StringFilter{Operator: "ne", Value: "general"},
 			},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := toStoreMetadataFilter(tt.filter)
+			got := StoreFilter(tt.filter)
 			if (got == nil) != (tt.want == nil) {
-				t.Errorf("toStoreMetadataFilter() = %v, want %v", got, tt.want)
+				t.Errorf("StoreFilter() = %v, want %v", got, tt.want)
 				return
 			}
 			if got == nil {

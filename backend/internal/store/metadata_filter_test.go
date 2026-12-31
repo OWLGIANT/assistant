@@ -61,10 +61,10 @@ func TestBuildMetadataFilterSQL(t *testing.T) {
 		{
 			name: "contains操作符",
 			filter: &MetadataFilter{
-				DomainType: &StringFilter{Operator: "contains", Value: "medical"},
+				MedicalSource: &StringFilter{Operator: "contains", Value: "medical"},
 			},
 			alias:    "d",
-			wantSQL:  "(d.domain_type LIKE ?)",
+			wantSQL:  "(d.medical_source LIKE ?)",
 			wantArgs: 1,
 		},
 	}

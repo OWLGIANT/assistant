@@ -1,6 +1,7 @@
 package retrieve
 
 import (
+	"github.com/OWLGIANT/assistant/pkg/llm"
 	"math"
 	"sort"
 	"strings"
@@ -146,12 +147,30 @@ func SelectFinalChunks(candidates []store.KnowledgeChunkRecord, opts SelectionOp
 		}
 	}
 
-	// 再按精排/融合顺序填满剩余预算。
-	for idx := range deduplicated {
-		if len(selected) >= maxChunks {
+	// MMR 以原始排名为相关性先验，惩罚与已选证据过于相近的候选。
+	redundancy := make([]float64, len(deduplicated))
+	processed := 0
+	for len(selected) < maxChunks {
+		best := -1
+		score := math.Inf(-1)
+		for i, row := range deduplicated {
+			if _, ok := selectedIndex[i]; ok || !addAllowed(row) {
+				continue
+			}
+			for _, other := range selected[processed:] {
+				if len(row.Vector) > 0 && len(row.Vector) == len(other.Vector) {
+					redundancy[i] = max(redundancy[i], llm.CosineSimilarity(row.Vector, other.Vector))
+				}
+			}
+			v := 0.75/(1+float64(i)*0.1) - 0.25*redundancy[i]
+			if v > score {
+				best, score = i, v
+			}
+		}
+		processed = len(selected)
+		if best < 0 || !add(best) {
 			break
 		}
-		add(idx)
 	}
 
 	rows := make([]store.KnowledgeChunkRecord, 0, len(selected))

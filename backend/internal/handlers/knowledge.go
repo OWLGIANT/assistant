@@ -378,7 +378,7 @@ func (h *KnowledgeHandler) UploadDocuments(c *gin.Context) {
 		}
 		kbID = id
 	}
-	overrides := map[string]interface{}{}
+	overrides := map[string]interface{}{"vision": c.PostForm("vision") == "true"}
 	for _, key := range []string{"chunk_size", "chunk_overlap", "min_chunk_chars", "heading_level"} {
 		if v := c.PostForm(key); v != "" {
 			if f, err := strconv.ParseFloat(v, 64); err == nil {
@@ -398,17 +398,15 @@ func (h *KnowledgeHandler) UploadDocuments(c *gin.Context) {
 		return
 	}
 
-	// 异步建立索引（对齐 BackgroundTasks 行为）。
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
-		defer cancel()
 		for _, item := range items {
 			if id, ok := item["id"].(int64); ok {
+				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 				_ = h.svc.IndexDocument(ctx, id)
+				cancel()
 			}
 		}
 	}()
-
 	c.JSON(http.StatusAccepted, gin.H{"items": items, "rejected": rejected, "accepted": accepted})
 }
 

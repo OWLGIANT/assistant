@@ -7,6 +7,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -22,33 +23,69 @@ type EmbeddingClient struct {
 	timeout    time.Duration
 	client     *http.Client
 	configured bool
+	batchSize  int
 }
 
 // NewEmbeddingClient 创建 Embedding 客户端
 func NewEmbeddingClient(cfg *config.Settings) *EmbeddingClient {
-	baseURL := cfg.EmbeddingBaseURL
+	baseURL := strings.TrimSpace(cfg.EmbeddingBaseURL)
 	apiKey := cfg.EmbeddingAPIKey
-
-	// 如果未配置，使用 LLM 配置
-	if baseURL == "" {
-		baseURL = cfg.LLMBaseURL
+	provider := strings.ToLower(strings.TrimSpace(cfg.EmbeddingProvider))
+	if provider == "" {
+		provider = "openai_compatible"
 	}
-	if apiKey == "" {
-		apiKey = cfg.LLMAPIKey
+	batchSize := cfg.EmbeddingBatchSize
+	timeout := cfg.EmbeddingTimeout
+	if provider == "ollama" {
+		if baseURL == "" {
+			baseURL = "http://127.0.0.1:11434/v1"
+		}
+		if parsed, err := url.Parse(baseURL); err == nil {
+			switch strings.TrimRight(parsed.Path, "/") {
+			case "", "/api":
+				parsed.Path = "/v1"
+			}
+			baseURL = parsed.String()
+		}
+		// Ollama 自托管接口使用占位值，绝不借用云端 LLM 密钥。
+		if apiKey == "" {
+			apiKey = "ollama"
+		}
+		if batchSize <= 0 {
+			batchSize = 8
+		}
+		if timeout <= 0 {
+			timeout = 120
+		}
+	} else {
+		if baseURL == "" {
+			baseURL = cfg.LLMBaseURL
+		}
+		if apiKey == "" {
+			apiKey = cfg.LLMAPIKey
+		}
+		if batchSize <= 0 {
+			batchSize = 32
+		}
+		if timeout <= 0 {
+			timeout = 20
+		}
 	}
-
-	configured := baseURL != "" && apiKey != "" && cfg.EmbeddingModel != ""
+	parsed, parseErr := url.Parse(baseURL)
+	validURL := parseErr == nil && parsed.Host != "" && (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.User == nil
+	configured := validURL && apiKey != "" && cfg.EmbeddingModel != "" && (provider == "ollama" || provider == "openai_compatible")
 
 	return &EmbeddingClient{
 		baseURL:    baseURL,
 		apiKey:     apiKey,
 		model:      cfg.EmbeddingModel,
 		dimensions: cfg.EmbeddingDimensions,
-		timeout:    time.Duration(cfg.EmbeddingTimeout * float64(time.Second)),
+		timeout:    time.Duration(timeout * float64(time.Second)),
 		client: &http.Client{
-			Timeout: time.Duration(cfg.EmbeddingTimeout * float64(time.Second)),
+			Timeout: time.Duration(timeout * float64(time.Second)),
 		},
 		configured: configured,
+		batchSize:  batchSize,
 	}
 }
 
@@ -92,16 +129,63 @@ func (c *EmbeddingClient) Embed(ctx context.Context, text string) ([]float32, er
 	return vectors[0], nil
 }
 
-// EmbedBatch 批量生成向量
+// MaxInputRunes 为已知 BERT 模型提供保守的输入预算，预留特殊 Token 空间。
+// 未知模型不推测其上下文窗口，继续使用调用方的切分设置。
+func (c *EmbeddingClient) MaxInputRunes() int {
+	switch c.model {
+	case "BAAI/bge-large-zh-v1.5", "BAAI/bge-large-en-v1.5":
+		return 480
+	case "bge-m3", "bge-m3:latest", "BAAI/bge-m3", "Pro/BAAI/bge-m3":
+		return 2000
+	default:
+		return 0
+	}
+}
+
+// EmbedBatch 分批生成向量，批内排序后按原输入顺序合并。
 func (c *EmbeddingClient) EmbedBatch(ctx context.Context, texts []string) ([][]float32, error) {
 	if !c.configured {
 		return nil, fmt.Errorf("embedding client not configured")
 	}
-
-	if len(texts) == 0 {
-		return [][]float32{}, nil
+	batchSize := c.batchSize
+	if batchSize <= 0 {
+		batchSize = 32
 	}
+	const batchDelay = 1 * time.Second // 批次之间延迟 1 秒，避免触发 RPM 限制
+	result := make([][]float32, 0, len(texts))
+	for start := 0; start < len(texts); start += batchSize {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		end := start + batchSize
+		if end > len(texts) {
+			end = len(texts)
+		}
+		for i := start; i < end; i++ {
+			if strings.TrimSpace(texts[i]) == "" {
+				return nil, fmt.Errorf("embedding input %d is empty", i+1)
+			}
+		}
+		vectors, err := c.embedBatch(ctx, texts[start:end])
+		if err != nil {
+			return nil, fmt.Errorf("embedding inputs %d-%d: %w", start+1, end, err)
+		}
+		result = append(result, vectors...)
 
+		// 在批次之间添加延迟（除了最后一批）
+		if end < len(texts) {
+			select {
+			case <-time.After(batchDelay):
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+	}
+	return result, nil
+}
+
+// embedBatch 发送单批并校验返回数量、索引与维度。
+func (c *EmbeddingClient) embedBatch(ctx context.Context, texts []string) ([][]float32, error) {
 	req := embeddingRequest{
 		Input: texts,
 		Model: c.model,
@@ -136,12 +220,19 @@ func (c *EmbeddingClient) EmbedBatch(ctx context.Context, texts []string) ([][]f
 		return nil, fmt.Errorf("decode response: %w", err)
 	}
 
+	if len(apiResp.Data) != len(texts) {
+		return nil, fmt.Errorf("embedding count mismatch: got %d, want %d", len(apiResp.Data), len(texts))
+	}
 	// 按 index 排序结果
 	result := make([][]float32, len(texts))
 	for _, data := range apiResp.Data {
-		if data.Index < len(result) {
-			result[data.Index] = data.Embedding
+		if data.Index < 0 || data.Index >= len(result) || result[data.Index] != nil || len(data.Embedding) == 0 {
+			return nil, fmt.Errorf("invalid embedding at index %d", data.Index)
 		}
+		if c.dimensions > 0 && len(data.Embedding) != c.dimensions {
+			return nil, fmt.Errorf("embedding dimension mismatch: got %d, want %d", len(data.Embedding), c.dimensions)
+		}
+		result[data.Index] = data.Embedding
 	}
 
 	return result, nil

@@ -85,7 +85,7 @@ func newTestRetriever(t *testing.T) (*Retriever, *store.Store, int64) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 
-	kb, err := db.CreateKnowledgeBase("user-1", "测试知识库", "", "private", true, "general")
+	kb, err := db.CreateKnowledgeBase("user-1", "测试知识库", "", "private", true)
 	if err != nil {
 		t.Fatalf("创建知识库失败: %v", err)
 	}
@@ -170,4 +170,69 @@ func chunkContents(chunks []RetrievedChunk) []string {
 		out = append(out, c.Content)
 	}
 	return out
+}
+
+func TestAutomaticHybridScope(t *testing.T) {
+	r, _, id := newTestRetriever(t)
+	opts := RetrievalOverrides{QueryVector: []float32{1, 0, 0, 0}, IncludeTrace: true}
+	got := r.RetrieveKnowledgeWithOverrides(context.Background(), "Go 语言", "user-1", nil, opts)
+	if len(got.Chunks) == 0 || got.Chunks[0].KnowledgeBaseID != id || got.Pipeline.VectorCandidates == 0 || got.Pipeline.KeywordCandidates == 0 {
+		t.Fatalf("自动混合检索失败: %+v", got)
+	}
+	other := r.RetrieveKnowledgeWithOverrides(context.Background(), "Go 语言", "user-2", nil, opts)
+	if other.Status != StatusEmpty {
+		t.Fatalf("私有库越权: %+v", other)
+	}
+}
+
+func TestMetadataAcrossLanes(t *testing.T) {
+	r, db, id := newTestRetriever(t)
+	doc, err := db.GetKnowledgeDocumentByPath("docs/go.md", &id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.UpdateKnowledgeDocumentMetadata(doc.ID, map[string]any{"attributes": `{"部门":"研发_1"}`, "valid_from": "2024-01-01", "valid_until": "2025-01-01"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		date, department string
+		hits             bool
+	}{{"2024-06-01", "研发_1", true}, {"2024-06-01", "研发%", false}, {"2026-01-01", "研发_1", false}} {
+		filter := &MetadataFilter{Attributes: map[string]string{"部门": tc.department}, AsOf: tc.date}
+		result := r.RetrieveKnowledgeWithOverrides(context.Background(), "Go 语言", "user-1", nil, RetrievalOverrides{MetadataFilter: filter, QueryVector: []float32{1, 0, 0, 0}})
+		if (len(result.Chunks) > 0) != tc.hits {
+			t.Fatalf("%v: %+v", tc, result)
+		}
+		for _, user := range []string{"user-1", "user-2"} {
+			overview, count, e := db.ResearchDocuments(context.Background(), user, nil, StoreFilter(filter), "overview", "Python", 1)
+			if e != nil || int(count) != len(overview) || len(overview) > 0 && !strings.Contains(overview[0].CleanedText, "Python") {
+				t.Fatalf("概览 %v %v %d", overview, e, count)
+			}
+			list, total, err := db.ResearchDocuments(context.Background(), user, nil, StoreFilter(filter), "catalog", "go", 1)
+			if err != nil || (len(list) > 0) != (tc.hits && user == "user-1") || int(total) != len(list) {
+				t.Fatalf("%s %v %v %d", user, tc, err, total)
+			}
+		}
+	}
+}
+
+func TestHopReplayStopsAtMissingEvidence(t *testing.T) {
+	cases, err := LoadEvaluationCasesJSONL(strings.NewReader(`{"query":"负责人是谁","hops":[{"query":"部门","keys":["1:0"]},{"query":"上级","keys":["2:0"]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, missing := range []bool{false, true} {
+		calls := 0
+		got := RunRetrievalEvaluation(context.Background(), cases, func(ctx context.Context, q string) (*KnowledgeRetrieval, error) {
+			calls++
+			if missing {
+				return &KnowledgeRetrieval{Status: StatusNoMatch}, nil
+			}
+			return &KnowledgeRetrieval{Status: StatusHits, Chunks: []RetrievedChunk{{DocumentID: int64(calls)}}}, nil
+		})
+		if (missing && calls != 1) || (!missing && calls != 2) || got.Results[0].HopHits[1] == missing {
+			t.Fatal(got)
+		}
+	}
 }

@@ -14,7 +14,6 @@ import type {
   KnowledgeUploadResult,
   KnowledgeRAGSettings,
   KnowledgeRuntimeInfo,
-  KnowledgeDomainType,
   KnowledgeDocumentMetadata,
 } from '@/types/knowledge'
 
@@ -40,7 +39,6 @@ export async function createKnowledgeBase(
     name: string
     description?: string
     visibility: 'private' | 'public'
-    domain_type?: KnowledgeDomainType
   },
 ): Promise<KnowledgeBase> {
   return request<KnowledgeBase>(withUser(`${BASE}/bases`, userId), {
@@ -52,7 +50,7 @@ export async function createKnowledgeBase(
 export async function updateKnowledgeBase(
   userId: string,
   knowledgeBaseId: number,
-  body: Partial<Pick<KnowledgeBase, 'name' | 'description' | 'visibility' | 'enabled' | 'domain_type'>>,
+  body: Partial<Pick<KnowledgeBase, 'name' | 'description' | 'visibility' | 'enabled' | 'graph_mode'>>,
 ): Promise<KnowledgeBase> {
   return request<KnowledgeBase>(
     withUser(`${BASE}/bases/${knowledgeBaseId}`, userId),
@@ -159,7 +157,7 @@ export async function getKnowledgeRuntimeInfo(): Promise<KnowledgeRuntimeInfo> {
 
 export async function uploadKnowledgeDocuments(
   files: File[],
-  parameters?: IngestParameters,
+  parameters?: IngestParameters & { vision?: boolean },
   userId = '',
   knowledgeBaseId?: number,
 ): Promise<KnowledgeUploadResult> {
@@ -186,7 +184,7 @@ export async function reloadKnowledgeSource(
 ): Promise<KnowledgeDocument> {
   const result = await request<{ message: string; document: KnowledgeDocument }>(
     withUser(`${BASE}/documents/${documentId}/reload-source`, userId),
-    { method: 'POST' },
+    { method: 'POST', timeoutMs: 120_000 },
   )
   return result.document
 }

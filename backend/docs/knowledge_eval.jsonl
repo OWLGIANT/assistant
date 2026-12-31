@@ -82,3 +82,44 @@
 {"query": "公司食堂今天吃什么", "expected": [], "challenge": "知识库外细节"}
 {"query": "新冠阳了吃什么药", "expected": [], "challenge": "特定疾病：知识库未覆盖"}
 {"query": "Python怎么连接数据库", "expected": [], "challenge": "技术问题：完全不在领域内"}
+{"query": "三大会员套餐对比", "expected": ["subscription-vip-plan"], "challenge": "表格召回：需要准确返回会员对比表格"}
+{"query": "X200参数", "expected": ["x200-lite-manual"], "challenge": "表格数据提取：规格参数表"}
+{"query": "各职业属性加成", "expected": ["starfall-classes"], "challenge": "表格行筛选：从职业属性表中提取"}
+{"query": "配件价格表", "expected": ["accessories-price"], "challenge": "表格完整性：价格表需完整返回"}
+{"query": "公会等级和福利对照", "expected": ["starfall-guild-system"], "challenge": "表格跨列对比：等级-权益映射表"}
+{"query": "智能手表续航", "expected": ["x100-pro-manual", "x200-lite-manual"], "challenge": "同义词召回：'续航'='电池使用时间'"}
+{"query": "VIP特权", "expected": ["subscription-vip-plan"], "challenge": "缩写识别：VIP=会员"}
+{"query": "Ranger技能", "expected": ["starfall-classes"], "challenge": "英文别名：Ranger=游侠"}
+{"query": "蓝牙音响怎么配对", "expected": ["x300-ultra-manual"], "challenge": "近义词：蓝牙音响=智能音箱"}
+{"query": "发热怎么办", "expected": ["common-cold-care"], "challenge": "医学近义词：发热=发烧"}
+{"query": "2.0版本新增了什么", "expected": ["starfall-patch-notes"], "challenge": "版本查询：测试时间/版本过滤"}
+{"query": "公会系统改动", "expected": ["starfall-patch-notes"], "challenge": "版本更新：补丁说明中的功能变更"}
+{"query": "旧版本X100支持什么", "expected": ["x100-pro-manual"], "challenge": "版本冲突：区分新旧功能"}
+{"query": "手机怎么配对", "expected": ["x100-pro-manual", "x300-ultra-manual"], "challenge": "负样本干扰：多个产品都有配对，需区分"}
+{"query": "装备升级", "expected": ["starfall-equipment"], "challenge": "负样本干扰：与锻造升级易混淆"}
+{"query": "腹痛原因", "expected": ["gastroenteritis-guide"], "challenge": "负样本干扰：多种疾病都有腹痛症状"}
+{"query": "咖啡机清洁", "expected": [], "challenge": "负样本干扰：有咖啡冲泡但无咖啡机文档"}
+{"query": "X300音质评测", "expected": ["x300-ultra-manual"], "challenge": "口碑vs说明书：需返回官方文档"}
+{"query": "星陨大陆剧情", "expected": [], "challenge": "内容类型差异：游戏机制vs剧情故事"}
+{"query": "急性肠胃炎诊断标准", "expected": ["gastroenteritis-guide"], "challenge": "专业术语vs科普：医学标准在科普文档"}
+{"query": "手冲咖啡详细步骤", "expected": ["coffee-brewing-guide"], "challenge": "步骤序列完整性：操作流程不能被截断"}
+{"query": "公会创建流程", "expected": ["starfall-guild-system"], "challenge": "多步骤操作：创建-命名-招募完整流程"}
+{"query": "口服补液盐配方", "expected": ["gastroenteritis-guide"], "challenge": "配方完整性：比例和步骤"}
+{"query": "X会员 vs Super会员", "expected": ["subscription-vip-plan"], "challenge": "中英混合查询"}
+{"query": "PvP排行榜", "expected": ["starfall-pvp-guide"], "challenge": "特殊字符：小写v"}
+{"query": "X100Pro参数", "expected": ["x100-pro-manual"], "challenge": "无空格变体：X100 Pro"}
+{"query": "咖啡☕制作", "expected": ["coffee-brewing-guide"], "challenge": "emoji符号查询"}
+{"query": "远程办公FAQ", "expected": ["remote-work-guide"], "challenge": "英文缩写：FAQ=常见问题"}
+{"query": "新手引导最后一章", "expected": ["starfall-newbie-guide"], "challenge": "文档末尾内容：30级后进阶"}
+{"query": "会员条款附录", "expected": ["subscription-vip-plan"], "challenge": "附录内容召回"}
+{"query": "咖啡术语表", "expected": ["coffee-brewing-guide"], "challenge": "跨章节内容：术语可能分散"}
+{"query": "X200和X100哪个性价比高", "expected": ["x100-pro-manual", "x200-lite-manual"], "challenge": "价值判断：需整合价格+功能"}
+{"query": "糖尿病人能喝咖啡吗", "expected": ["diabetes-overview", "coffee-brewing-guide"], "challenge": "跨领域推理：医学+饮品"}
+{"query": "远程办公适合什么职业", "expected": ["remote-work-guide"], "challenge": "隐含前提推理：需理解职业特性"}
+{"query": "公会解散条件", "expected": ["starfall-guild-system"], "challenge": "反向查询：文档主要讲创建，需找解散"}
+{"query": "什么情况不能做CT", "expected": ["lumbar-disc-herniation"], "challenge": "禁忌症查询：在腰突诊断章节"}
+{"query": "免费会员有什么", "expected": ["subscription-vip-plan"], "challenge": "对比推理：从付费权益反推免费范围"}
+{"query": "装备能交易吗", "expected": ["starfall-equipment"], "challenge": "系统限制buried：绑定机制说明"}
+{"query": "会员自动续费在哪关", "expected": [], "challenge": "操作UI：知识库无界面操作步骤"}
+{"query": "腰突能治愈吗", "expected": ["lumbar-disc-herniation"], "challenge": "预后判断：长期管理vs治愈"}
+{"query": "发烧到40度还能在家吗", "expected": ["common-cold-care"], "challenge": "临界判断：超过39.5需就医"}

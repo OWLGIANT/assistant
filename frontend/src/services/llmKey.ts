@@ -19,8 +19,7 @@ export async function createLLMKey(input: {
 }): Promise<LLMKeyItem> {
   return request<LLMKeyItem>(BASE, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
+    body: input,
   })
 }
 

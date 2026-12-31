@@ -94,13 +94,12 @@ func extractJSONArray(text string) []map[string]interface{} {
 	return out
 }
 
-// ExtractRelationsWithLLM 让主模型按领域 Schema 抽取三元组；单批失败不影响其他批次。
+// ExtractRelationsWithLLM 让主模型按原文 抽取三元组；单批失败不影响其他批次。
 // llmClient 为 nil 或未配置时返回空。invoke(text) 返回模型回复文本。
 func ExtractRelationsWithLLM(
 	chunks []ChunkForGraph,
 	invoke func(prompt string) (string, error),
 	batchChars int,
-	domainType string,
 ) []GraphRelation {
 	if invoke == nil {
 		return nil
@@ -122,7 +121,7 @@ func ExtractRelationsWithLLM(
 			sb.WriteString(chunk.Content)
 			sb.WriteString("\n\n")
 		}
-		prompt := "从下面的资料中抽取明确的实体关系。" + DomainExtractionSchema(domainType) +
+		prompt := "从下面的资料中抽取明确的实体关系，实体与关系类型依据资料内容确定。" +
 			"\n只依据原文，不推测；关系简短明确，每条关系必须能由所在片段支持。" +
 			"只输出 JSON 数组，格式：[{\"source\":\"实体A\",\"relation\":\"关系\",\"target\":\"实体B\",\"chunk_index\":0}]。不要输出 Markdown。\n\n" +
 			sb.String()
@@ -181,7 +180,10 @@ func ExtractRelationsWithLLM(
 
 // MergeRelations 合并模型关系和共现边；同片段同两端关系去重，保留明确关系。
 func MergeRelations(llmRelations, fallbackRelations []GraphRelation) []GraphRelation {
-	type key struct{ source, target string; chunkIndex int }
+	type key struct {
+		source, target string
+		chunkIndex     int
+	}
 	merged := make(map[key]GraphRelation)
 	for _, relation := range append(append([]GraphRelation{}, fallbackRelations...), llmRelations...) {
 		source := NormalizeEntity(relation.Source)

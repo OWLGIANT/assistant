@@ -138,8 +138,7 @@
 **职责**：Store 层记录 → Retrieve 层片段
 
 **核心函数**：
-- `toChunk(row, domainType) RetrievedChunk`
-- `kbIDsFromRows(rows) []int64`
+- `toChunk(row) RetrievedChunk`
 
 **作用**：
 - 格式化来源字符串（【知识库】《文档》> 章节）
@@ -218,7 +217,7 @@ KnowledgeRetrieval
     ├─ Status: hits
     ├─ Chunks: []RetrievedChunk
     ├─ Pipeline: PipelineStats
-    └─ BoundDomains: []string
+    └─ HasKnowledgeScope: bool
     ↓
 context.go::ToSystemContext
     ├─ domainInstructions                   领域规则

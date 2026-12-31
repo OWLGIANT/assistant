@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -48,8 +49,10 @@ func NewClient(apiKey, from, proxy string) *Client {
 	}
 }
 
-// Enabled 邮件功能是否已配置（有 API Key 才算启用）。
-func (c *Client) Enabled() bool { return c != nil && c.apiKey != "" }
+// Enabled 邮件功能是否已配置（API Key 和发件人均需配置）。
+func (c *Client) Enabled() bool {
+	return c != nil && strings.TrimSpace(c.apiKey) != "" && strings.TrimSpace(c.from) != ""
+}
 
 // From 返回默认发件人。
 func (c *Client) From() string { return c.from }

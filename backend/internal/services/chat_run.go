@@ -16,9 +16,9 @@ import (
 // finishSafetyResponse 持久化确定性安全回复；不调用模型、工具或知识库检索。
 func (s *ChatService) finishSafetyResponse(rc *runner.RunContext, prepared *preparedRun) {
 	rc.FinalText = prepared.safetyResponse
-	rc.Status = "completed"
+	rc.Status = runner.RunStatusCompleted
 	rc.Steps = append(rc.Steps, map[string]interface{}{
-		"type": "medical_safety_block", "reason": prepared.safetyReason,
+		"type": "sensitive_content_block", "reason": prepared.safetyReason,
 		"model_called": false, "retrieval_called": false,
 	})
 	_, _ = s.store.AddChatMessage(rc.SessionID, "assistant", prepared.safetyResponse, datatypes.JSON("[]"), 0, 0, datatypes.JSON("[]"))
@@ -45,70 +45,15 @@ func (s *ChatService) newRunContext(req *ChatRequest, runID, sessionID string, m
 	}
 	return &runner.RunContext{
 		RunID: runID, SessionID: sessionID, Messages: messages,
-		StreamOutput: stream, UserID: req.UserID, Question: req.Message,
+		StreamOutput: stream, ProviderKeyID: req.ProviderKeyID, ModelConfigID: req.ModelConfigID, UserID: req.UserID, Question: req.Message,
 		StartedAt: time.Now(), KnowledgeCitations: citations, ToolPolicy: policy,
 		SearchCache: map[string]string{},
 	}
 }
 
-// StreamChat 新对话流式入口，返回 SSE 事件通道。
-func (s *ChatService) StreamChat(ctx context.Context, req ChatRequest) (<-chan runner.StreamEvent, error) {
-	runID, sessionID := newRunIDs(req.SessionID)
-	out := make(chan runner.StreamEvent, 32)
-
-	// 先校验会话归属，失败直接返回错误（SSE 未建立）。
-	if err := s.PreflightChatAccess(req); err != nil {
-		return nil, err
-	}
-
-	go s.runStreamChat(ctx, &req, runID, sessionID, out)
-
-	return out, nil
-}
-
-// runStreamChat 是 StreamChat 的后台执行体：向 out 写入事件，返回前关闭通道。
-func (s *ChatService) runStreamChat(ctx context.Context, req *ChatRequest, runID, sessionID string, out chan runner.StreamEvent) {
-	// 无论成功失败，函数返回时关闭通道，SSE 读取方据此结束。
-	defer close(out)
-	out <- runner.StartedEvent(runID, sessionID, "llm")
-	rn := s.runnerRef()
-
-	rc := s.newRunContext(req, runID, sessionID, nil, true, nil, nil)
-	// 准备阶段：解析模型配置 / 工具策略 / 知识库等，失败则终止本次运行。
-	prepared, err := s.prepareRun(ctx, req, runID, sessionID)
-	if err != nil {
-		s.failStream(rn, rc, out, err, "初始化聊天失败")
-		return
-	}
-	// BYOK（用户自带 Key/端点）时改用其专属模型客户端。
-	if prepared.llmClient != nil {
-		rn = s.runnerRefWith(prepared.llmClient)
-	}
-
-	// 命中医疗安全拦截：直接下发确定性回复，不调用模型/工具/知识库。
-	if prepared.safetyResponse != "" {
-		rc.ToolPolicy = prepared.toolPolicy
-		s.finishSafetyResponse(rc, prepared)
-		out <- runner.StreamEvent{Event: runner.EventRunContent, Data: map[string]interface{}{"delta": prepared.safetyResponse}}
-		out <- runner.CompletedEvent(runID, sessionID, prepared.safetyResponse, nil)
-		return
-	}
-	// 组装历史消息，失败同样终止。
-	messages, err := s.initialMessages(ctx, sessionID, prepared, req.UserID)
-	if err != nil {
-		s.failStream(rn, rc, out, err, "初始化聊天失败")
-		return
-	}
-	rc.Messages = messages
-	rc.ToolPolicy = prepared.toolPolicy
-	rc.KnowledgeCitations = prepared.knowledgeCitations
-	// 正式执行：Runner 负责模型调用、工具执行，并把流式事件写入 out。
-	rn.StreamWithErrors(ctx, rc, out, "模型调用失败")
-}
-
 // failStream 记录失败状态并持久化，随后向流写入一条错误事件。
 func (s *ChatService) failStream(rn *runner.Runner, rc *runner.RunContext, out chan<- runner.StreamEvent, err error, prefix string) {
-	rc.Status = "error"
+	rc.Status = runner.RunStatusError
 	rc.ErrorMessage = err.Error()
 	rc.Steps = append(rc.Steps, map[string]interface{}{"error": rc.ErrorMessage})
 	rn.PersistRun(rc, true)
@@ -118,6 +63,19 @@ func (s *ChatService) failStream(rn *runner.Runner, rc *runner.RunContext, out c
 // ChatOnce 非流式新对话；遇到 ask_user 返回 waiting_input + question。
 func (s *ChatService) ChatOnce(ctx context.Context, req ChatRequest) (map[string]interface{}, error) {
 	runID, sessionID := newRunIDs(req.SessionID)
+	if err := s.validateSessionAccess(req.SessionID, req.UserID); err != nil {
+		return nil, err
+	}
+	ctx, run, err := s.reserve(ctx, sessionID, runID, req.UserID, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer s.release(sessionID, run)
+	if pending, err := s.store.PendingQuestion(sessionID); err != nil {
+		return nil, err
+	} else if pending != nil {
+		return nil, busy()
+	}
 	rn := s.runnerRef()
 	rc := s.newRunContext(&req, runID, sessionID, nil, false, nil, nil)
 
@@ -130,7 +88,7 @@ func (s *ChatService) ChatOnce(ctx context.Context, req ChatRequest) (map[string
 	if prepared.llmClient != nil {
 		rn = s.runnerRefWith(prepared.llmClient)
 	}
-	// 命中医疗安全拦截：直接返回确定性回复，不调用模型/工具/知识库。
+	// 命中内容安全拦截：直接返回确定性回复，不调用模型/工具/知识库。
 	if prepared.safetyResponse != "" {
 		rc.ToolPolicy = prepared.toolPolicy
 		s.finishSafetyResponse(rc, prepared)

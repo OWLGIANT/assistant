@@ -7,19 +7,20 @@ import { useNavigate } from 'react-router-dom'
 import { StickToBottom } from 'use-stick-to-bottom'
 import { useChatStore } from '@/store/chatStore'
 import { listLLMKeys } from '@/services/llmKey'
+import { listEnabledModels } from '@/services/models'
+import { getUserConfig } from '@/services/auth'
 import type { LLMKeyItem } from '@/types/llmKey'
+import type { EnabledModelItem } from '@/types/models'
+import type { UserConfig } from '@/types/user'
 import { useAuthStore } from '@/store/authStore'
-import { signOut } from '@/services/auth'
+import { AccountMenu } from '@/components/AccountMenu'
+import { useLanguage } from '@/services/preferences'
 import {
-  answerQuestionStream,
-  ChatRequestError,
   deleteChatSession,
   deleteChatSessionsBatch,
   listChatMessages,
   listChatSessions,
-  streamChat,
 } from '@/services/chat'
-import { createId } from '@/lib/id'
 import {
   bindAgentKnowledgeBases,
   bindSessionKnowledgeBases,
@@ -28,13 +29,11 @@ import {
   listSessionKnowledgeBases,
 } from '@/services/knowledge'
 import { CitationList } from '@/pages/chat/CitationList'
-import { QuestionCard } from '@/pages/chat/QuestionCard'
+import { ChatComposer } from './ChatComposer'
 import { VersionBadge } from '@/components/VersionBadge'
 import { MarkdownContent } from '@/components/MarkdownContent'
 import { Logo } from '@/components/Logo'
-import type { ChatCitation } from '@/types/chat'
 import type { KnowledgeBase } from '@/types/knowledge'
-import type { QuestionAnswer, QuestionState } from '@/types/question'
 import {
   MessageSquarePlus,
   Bot,
@@ -43,13 +42,6 @@ import {
   CheckSquare,
   Square,
   X,
-  Send,
-  Settings,
-  User,
-  LogOut,
-  Sun,
-  Moon,
-  Globe,
   Book,
   MoreVertical,
 } from 'lucide-react'
@@ -61,9 +53,6 @@ export function AssistantPage() {
     setActiveConversation,
     removeConversation,
     removeConversations,
-    appendMessage,
-    updateQuestion,
-    setBackendSessionId,
     setConversationKnowledgeBases,
     replaceConversationsFromBackend,
     setConversationMessages,
@@ -71,10 +60,8 @@ export function AssistantPage() {
   } = useChatStore()
   const { user } = useAuthStore()
   const navigate = useNavigate()
+  const t = useLanguage()
 
-  const [input, setInput] = useState('')
-  const [sending, setSending] = useState(false)
-  const [toolHint, setToolHint] = useState('')
   const [sessionsLoading, setSessionsLoading] = useState(Boolean(user?.id))
   const [sessionsError, setSessionsError] = useState('')
   const [historyLoading, setHistoryLoading] = useState(false)
@@ -84,7 +71,6 @@ export function AssistantPage() {
     activeConversationId,
   )
   const [sideOpen, setSideOpen] = useState(false)
-  const [menuOpen, setMenuOpen] = useState(false)
   const [kbPickerOpen, setKbPickerOpen] = useState(false)
   const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[]>([])
   const [newChatKbIds, setNewChatKbIds] = useState<number[]>([])
@@ -96,13 +82,6 @@ export function AssistantPage() {
   const [batchMode, setBatchMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [deleting, setDeleting] = useState(false)
-  // 主题/语言:持久化到 localStorage,主题写入 <html data-theme> 驱动 CSS 变量
-  const [theme, setTheme] = useState<'light' | 'dark'>(
-    () => (localStorage.getItem('assistant_theme') as 'light' | 'dark') ?? 'light',
-  )
-  const [lang, setLang] = useState<'zh' | 'en'>(
-    () => (localStorage.getItem('assistant_lang') as 'zh' | 'en') ?? 'zh',
-  )
   const historyRequestRef = useRef(0)
 
   const active = conversations.find((c) => c.id === activeConversationId) ?? null
@@ -113,7 +92,12 @@ export function AssistantPage() {
     ? (active.knowledgeBindingLoaded ?? false)
     : newChatBindingLoaded
   const [providerKeys, setProviderKeys] = useState<LLMKeyItem[]>([])
-  const [providerKeyId, setProviderKeyId] = useState<number | undefined>(undefined)
+  const [modelOverride, setModelOverride] = useState<number | null>(null)
+  const [enabledModels, setEnabledModels] = useState<EnabledModelItem[]>([])
+  const [modelConfigOverride, setModelConfigOverride] = useState<number | null>(null)
+  const [defaultModel, setDefaultModel] = useState<UserConfig['default_model'] | null>(null)
+  const preferredModel = modelOverride ?? user?.default_model_id ?? 0
+  const providerKeyId = providerKeys.some((key) => key.id === preferredModel) ? preferredModel : undefined
 
   useEffect(() => {
     let cancelled = false
@@ -123,6 +107,20 @@ export function AssistantPage() {
       })
       .catch(() => {
         // 端点列表加载失败不影响默认对话
+      })
+    listEnabledModels()
+      .then((result) => {
+        if (!cancelled) setEnabledModels(result.items)
+      })
+      .catch(() => {
+        // 模型条目加载失败不影响默认对话
+      })
+    getUserConfig()
+      .then((config) => {
+        if (!cancelled) setDefaultModel(config.default_model ?? null)
+      })
+      .catch(() => {
+        // 默认模型信息加载失败不影响默认对话
       })
     return () => {
       cancelled = true
@@ -134,35 +132,22 @@ export function AssistantPage() {
   }
   const messagesReady = (active?.messages.length ?? 0) > 0 || !historyLoading
   const hideForScroll = messagesReady && !scrollSettled
-  const waitingQuestion = active?.messages.some((message) =>
-    ['pending', 'failed'].includes(message.question?.status ?? ''),
-  ) ?? false
-  const composerLocked = sending || waitingQuestion
-
   // 未登录跳登录页
   useEffect(() => {
     if (!user) navigate('/login', { replace: true })
   }, [user, navigate])
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    localStorage.setItem('assistant_theme', theme)
-  }, [theme])
-
-  useEffect(() => {
-    localStorage.setItem('assistant_lang', lang)
-  }, [lang])
-
+  const userId = user?.id
   // 登录后从后端恢复会话列表；本地刚创建的会话会被保留。
   useEffect(() => {
-    if (!user?.id) return
+    if (!userId) return
     let cancelled = false
 
-    async function loadSessions() {
+    async function loadSessions(id: string) {
       setSessionsLoading(true)
       setSessionsError('')
       try {
-        const sessions = await listChatSessions(user!.id)
+        const sessions = await listChatSessions(id)
         if (!cancelled) replaceConversationsFromBackend(sessions)
       } catch (error) {
         if (!cancelled) {
@@ -173,11 +158,11 @@ export function AssistantPage() {
       }
     }
 
-    void loadSessions()
+    void loadSessions(userId)
     return () => {
       cancelled = true
     }
-  }, [user?.id, replaceConversationsFromBackend])
+  }, [userId, replaceConversationsFromBackend])
 
   useEffect(() => {
     if (!user?.id) return
@@ -192,31 +177,30 @@ export function AssistantPage() {
         setNewChatKbIds(ids)
         setNewChatBindingLoaded(true)
       })
-      .catch(() => setNewChatBindingLoaded(true))
+      .catch(() => setKbNotice('无法读取默认知识库，将沿用服务端配置'))
   }, [active, newChatBindingLoaded, user?.id])
 
   // 每个本地会话独立保存绑定；历史会话只在首次打开时读取一次。
+  const conversationId = active?.id
+  const sessionId = active?.backendSessionId
+  const bindingLoaded = active?.knowledgeBindingLoaded
   useEffect(() => {
-    if (!active || active.knowledgeBindingLoaded || !user?.id) return
-    const conversationId = active.id
-    const sessionId = active.backendSessionId
+    if (!conversationId || bindingLoaded || !userId) return
+    let cancelled = false
     const load = sessionId
-      ? listSessionKnowledgeBases(user.id, sessionId)
-      : listAgentKnowledgeBases(user.id, 'llm')
-    void load
-      .then((ids) => setConversationKnowledgeBases(conversationId, ids))
-      .catch(() => setConversationKnowledgeBases(conversationId, []))
-  }, [
-    active?.id,
-    active?.backendSessionId,
-    active?.knowledgeBindingLoaded,
-    user?.id,
-    setConversationKnowledgeBases,
-  ])
+      ? listSessionKnowledgeBases(userId, sessionId)
+      : listAgentKnowledgeBases(userId, 'llm')
+    void load.then((ids) => {
+      if (!cancelled) setConversationKnowledgeBases(conversationId, ids)
+    }).catch(() => {
+      if (!cancelled) setKbNotice('无法读取会话知识库，将沿用服务端配置')
+    })
+    return () => { cancelled = true }
+  }, [conversationId, sessionId, bindingLoaded, userId, setConversationKnowledgeBases])
 
   function openKnowledgePicker() {
     setDraftKbIds(selectedKbIds)
-    setKbNotice('')
+    if (kbSelectionReady) setKbNotice('')
     setKbPickerOpen((open) => !open)
   }
 
@@ -234,6 +218,7 @@ export function AssistantPage() {
         setConversationKnowledgeBases(activeConversationId, draftKbIds)
       } else {
         setNewChatKbIds(draftKbIds)
+        setNewChatBindingLoaded(true)
       }
       setKbPickerOpen(false)
       return
@@ -429,214 +414,6 @@ export function AssistantPage() {
     }
   }
 
-  async function handleLogout() {
-    await signOut()
-    navigate('/login', { replace: true })
-  }
-
-  /** 把一条本地 assistant 消息绑定到 SSE:增量、工具、追问与完成状态。 */
-  function buildStreamHandlers(conversationId: string, assistantId: string) {
-    const appendDelta = (delta: string) => {
-      const currentMessage = useChatStore
-        .getState()
-        .conversations.find((conversation) => conversation.id === conversationId)
-        ?.messages.find((message) => message.id === assistantId)
-      useChatStore.getState().updateMessage(conversationId, assistantId, {
-        content: (currentMessage?.content ?? '') + delta,
-      })
-    }
-
-    return {
-      onStarted: ({ session_id }: { session_id: string }) => {
-        setBackendSessionId(conversationId, session_id)
-      },
-      onDelta: appendDelta,
-      onToolStarted: (info: { tool_name: string }) => {
-        setToolHint(`正在调用工具 ${info.tool_name}…`)
-      },
-      onToolCompleted: () => setToolHint(''),
-      onQuestion: ({ run_id, question }: { run_id: string; question: QuestionState['data'] }) => {
-        setToolHint('')
-        const questionState: QuestionState = {
-          data: question,
-          runId: run_id,
-          status: 'pending',
-          selectedValues: [],
-          customText: '',
-        }
-        const current = useChatStore
-          .getState()
-          .conversations.find((conversation) => conversation.id === conversationId)
-          ?.messages.find((message) => message.id === assistantId)
-
-        if (current?.question) {
-          // 续跑后再次提问:保留上一张已答卡片,另起一条助手消息承载新问题
-          appendMessage(conversationId, {
-            id: createId(),
-            role: 'assistant',
-            content: '',
-            createdAt: new Date().toISOString(),
-            status: 'completed',
-            question: questionState,
-          })
-        } else {
-          useChatStore.getState().updateMessage(conversationId, assistantId, {
-            status: 'completed',
-            question: questionState,
-          })
-        }
-      },
-      onError: ({ message }: { message: string }) => {
-        useChatStore.getState().updateMessage(conversationId, assistantId, {
-          status: 'error',
-          error: message,
-        })
-      },
-      onCompleted: ({ citations }: { citations?: ChatCitation[] }) => {
-        useChatStore.getState().updateMessage(conversationId, assistantId, {
-          status: 'completed',
-          citations: citations ?? [],
-        })
-      },
-    }
-  }
-
-  async function handleSend(e: React.FormEvent) {
-    e.preventDefault()
-    const text = input.trim()
-    if (text === '' || composerLocked) return
-
-    const conversationId = activeConversationId ?? createConversation()
-    const sessionId = useChatStore
-      .getState()
-      .conversations.find((conversation) => conversation.id === conversationId)
-      ?.backendSessionId ?? ''
-    setInput('')
-    appendMessage(conversationId, {
-      id: createId(),
-      role: 'user',
-      content: text,
-      createdAt: new Date().toISOString(),
-      status: 'completed',
-    })
-
-    // 流式对话:先建一条 assistant 消息,SSE 逐字增量写入
-    setSending(true)
-    setToolHint('')
-    const assistantId = createId()
-    appendMessage(conversationId, {
-      id: assistantId,
-      role: 'assistant',
-      content: '',
-      createdAt: new Date().toISOString(),
-      status: 'streaming',
-    })
-
-    try {
-      await streamChat(
-        text,
-        sessionId,
-        buildStreamHandlers(conversationId, assistantId),
-        user?.id ?? '',
-        kbSelectionReady ? selectedKbIds : undefined,
-        providerKeyId,
-      )
-    } catch {
-      useChatStore
-        .getState()
-        .updateMessage(conversationId, assistantId, {
-          status: 'error',
-          error: '网络异常，请稍后重试',
-        })
-    } finally {
-      setSending(false)
-    }
-  }
-
-  /** 提交答案:先锁定原卡片,再新建一条 assistant 消息接收续跑结果。 */
-  async function handleAnswer(
-    conversationId: string,
-    messageId: string,
-    question: QuestionState,
-    answer: QuestionAnswer,
-  ) {
-    if (sending || !['pending', 'failed'].includes(question.status)) return
-    updateQuestion(conversationId, messageId, {
-      status: 'submitting',
-      error: undefined,
-    })
-    setSending(true)
-    setToolHint('')
-
-    const selectedLabels = answer.selected_values.map(
-      (value) =>
-        question.data.options.find((option) => option.value === value)?.label ?? value,
-    )
-    const answerText = answer.skipped
-      ? '跳过问题'
-      : [...selectedLabels, answer.custom_text].filter(Boolean).join('；')
-    appendMessage(conversationId, {
-      id: createId(),
-      role: 'user',
-      content: answerText,
-      createdAt: new Date().toISOString(),
-      status: 'completed',
-    })
-
-    const assistantId = createId()
-    appendMessage(conversationId, {
-      id: assistantId,
-      role: 'assistant',
-      content: '',
-      createdAt: new Date().toISOString(),
-      status: 'streaming',
-    })
-
-    try {
-      await answerQuestionStream(
-        question.data.question_id,
-        answer,
-        buildStreamHandlers(conversationId, assistantId),
-      )
-      const finalMessage = useChatStore
-        .getState()
-        .conversations.find((conversation) => conversation.id === conversationId)
-        ?.messages.find((message) => message.id === assistantId)
-
-      if (finalMessage?.status === 'error') {
-        updateQuestion(conversationId, messageId, {
-          status: 'expired',
-          error: '答案已提交，但 Agent 续跑失败，请重新发起对话',
-        })
-        return
-      }
-
-      updateQuestion(conversationId, messageId, {
-        status: answer.skipped ? 'skipped' : 'answered',
-        selectedValues: answer.selected_values,
-        customText: answer.custom_text,
-        submittedAnswer: answer,
-      })
-      useChatStore.getState().updateMessage(conversationId, assistantId, {
-        status: 'completed',
-      })
-    } catch (error) {
-      const alreadyHandled =
-        error instanceof ChatRequestError &&
-        (error.status === 409 || error.status === 410 || error.status === 404)
-      updateQuestion(conversationId, messageId, {
-        status: alreadyHandled ? 'expired' : 'failed',
-        error: error instanceof Error ? error.message : '提交失败，请重试',
-      })
-      useChatStore.getState().updateMessage(conversationId, assistantId, {
-        status: 'error',
-        error: '答案提交失败',
-      })
-    } finally {
-      setSending(false)
-    }
-  }
-
   if (!user) return null
 
   return (
@@ -649,17 +426,17 @@ export function AssistantPage() {
       <aside className={`as-side${sideOpen ? ' as-side-open' : ''}`}>
         <button className="as-new" onClick={handleNewChat}>
           <MessageSquarePlus size={18} className="as-new-plus" />
-          <span>新建对话</span>
+          <span>{t('新建对话', 'New chat')}</span>
         </button>
         <button className="as-new" onClick={() => navigate('/hub')}>
           <Bot size={18} className="as-new-plus" />
-          <span>能力中心</span>
+          <span>{t('能力中心', 'Capabilities')}</span>
         </button>
 
         <div className="as-side-head">
           <span className="as-side-title">
             <History size={12} style={{ display: 'inline-block', marginRight: '6px' }} />
-            历史会话
+            {t('历史会话', 'History')}
           </span>
           {conversations.length > 0 && (
             <div className="as-side-actions">
@@ -668,14 +445,14 @@ export function AssistantPage() {
                   <button
                     className="as-action-btn"
                     onClick={toggleSelectAll}
-                    title={selectedIds.size === conversations.length ? '取消全选' : '全选'}
+                    title={selectedIds.size === conversations.length ? t('取消全选', 'Deselect all') : t('全选', 'Select all')}
                   >
                     {selectedIds.size === conversations.length ? (
                       <CheckSquare size={12} style={{ marginRight: '4px' }} />
                     ) : (
                       <Square size={12} style={{ marginRight: '4px' }} />
                     )}
-                    {selectedIds.size === conversations.length ? '取消' : '全选'}
+                    {selectedIds.size === conversations.length ? t('取消', 'Deselect') : t('全选', 'Select all')}
                   </button>
                   <button
                     className="as-action-btn as-action-delete"
@@ -683,14 +460,14 @@ export function AssistantPage() {
                     disabled={selectedIds.size === 0 || deleting}
                   >
                     <Trash2 size={12} style={{ marginRight: '4px' }} />
-                    {deleting ? '删除中...' : `删除(${selectedIds.size})`}
+                    {deleting ? t('删除中...', 'Deleting…') : t(`删除(${selectedIds.size})`, `Delete (${selectedIds.size})`)}
                   </button>
                   <button
                     className="as-action-btn"
                     onClick={toggleBatchMode}
                   >
                     <X size={12} style={{ marginRight: '4px' }} />
-                    取消
+                    {t('取消', 'Cancel')}
                   </button>
                 </>
               ) : (
@@ -698,19 +475,19 @@ export function AssistantPage() {
                   <button
                     className="as-action-btn"
                     onClick={toggleBatchMode}
-                    title="批量管理"
+                    title={t('批量管理', 'Manage chats')}
                   >
                     <CheckSquare size={12} style={{ marginRight: '4px' }} />
-                    管理
+                    {t('管理', 'Manage')}
                   </button>
                   <button
                     className="as-action-btn as-action-clear"
                     onClick={handleClearAll}
                     disabled={deleting}
-                    title="清空全部"
+                    title={t('清空全部', 'Clear all')}
                   >
                     <Trash2 size={12} style={{ marginRight: '4px' }} />
-                    清空
+                    {t('清空', 'Clear')}
                   </button>
                 </>
               )}
@@ -720,13 +497,13 @@ export function AssistantPage() {
 
         <div className="as-session-scroll">
           {sessionsLoading && conversations.length === 0 && (
-            <div className="as-session-empty">历史记录加载中…</div>
+            <div className="as-session-empty">{t('历史记录加载中…', 'Loading history…')}</div>
           )}
           {sessionsError && conversations.length === 0 && (
             <div className="as-session-empty">{sessionsError}</div>
           )}
           {!sessionsLoading && !sessionsError && conversations.length === 0 && (
-            <div className="as-session-empty">暂无历史会话</div>
+            <div className="as-session-empty">{t('暂无历史会话', 'No chat history')}</div>
           )}
           {conversations.map((s) => (
             <div
@@ -757,7 +534,7 @@ export function AssistantPage() {
                     e.stopPropagation()
                     void handleDeleteSession(s.id)
                   }}
-                  title="删除会话"
+                  title={t('删除会话', 'Delete chat')}
                 >
                   <X size={16} />
                 </button>
@@ -766,77 +543,7 @@ export function AssistantPage() {
           ))}
         </div>
 
-        <div className="as-side-foot">
-          {/* 点击用户卡片弹出菜单(Trae 风格):账户/消息/语言/主题/设置 + 退出登录 */}
-          {menuOpen && (
-            <div className="as-menu-mask" onClick={() => setMenuOpen(false)} />
-          )}
-          <div className={`as-menu${menuOpen ? ' as-menu-open' : ''}`}>
-            <div className="as-menu-header">
-              <span className="as-avatar">
-                <User size={16} />
-              </span>
-              <span className="as-user-email">{user?.email}</span>
-              <span className="as-plan-badge">Pro</span>
-            </div>
-
-            <button className="as-menu-item" onClick={() => { setMenuOpen(false); navigate('/account') }}>
-              <User size={16} className="as-menu-icon" />
-              <span>我的账户</span>
-              <span className="as-menu-arrow">›</span>
-            </button>
-            <button className="as-menu-item" onClick={() => setMenuOpen(false)}>
-              <span className="as-menu-icon">🔔</span>
-              <span>消息</span>
-              <span className="as-menu-dot">1</span>
-            </button>
-
-            <div className="as-menu-divider" />
-
-            <button
-              className="as-menu-item"
-              onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}
-            >
-              <Globe size={16} className="as-menu-icon" />
-              <span>语言</span>
-              <span className="as-menu-value">{lang === 'zh' ? '简体中文' : 'English'}</span>
-              <span className="as-menu-arrow">›</span>
-            </button>
-            <button
-              className="as-menu-item"
-              onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-            >
-              {theme === 'light' ? (
-                <Sun size={16} className="as-menu-icon" />
-              ) : (
-                <Moon size={16} className="as-menu-icon" />
-              )}
-              <span>主题</span>
-              <span className="as-menu-value">{theme === 'light' ? '亮色' : '暗色'}</span>
-              <span className="as-menu-arrow">›</span>
-            </button>
-            <button className="as-menu-item" onClick={() => { setMenuOpen(false); navigate('/account') }}>
-              <Settings size={16} className="as-menu-icon" />
-              <span>设置</span>
-              <span className="as-menu-arrow">›</span>
-            </button>
-
-            <div className="as-menu-divider" />
-
-            <button className="as-menu-logout" onClick={handleLogout}>
-              <LogOut size={16} className="as-logout-icon" />
-              <span>退出登录</span>
-            </button>
-          </div>
-
-          <button className="as-user" onClick={() => setMenuOpen(!menuOpen)}>
-            <span className="as-avatar">
-              <User size={16} />
-            </span>
-            <span className="as-user-email">{user?.email}</span>
-            <span className="as-plan-badge">Pro</span>
-          </button>
-        </div>
+        <AccountMenu user={user} />
       </aside>
 
       {/* 主对话区 */}
@@ -845,7 +552,7 @@ export function AssistantPage() {
           <button
             className="as-burger"
             onClick={() => setSideOpen(true)}
-            aria-label="打开会话列表"
+            aria-label={t('打开会话列表', 'Open chats')}
           >
             <MoreVertical size={20} />
           </button>
@@ -854,14 +561,15 @@ export function AssistantPage() {
           <div className="as-kb-picker">
             <button className="as-kb-button" type="button" onClick={openKnowledgePicker}>
               <Book size={14} style={{ marginRight: '4px' }} />
-              知识库 {selectedKbIds.length > 0 ? `(${selectedKbIds.length})` : ''}
+              {!kbSelectionReady ? t('沿用配置', 'Use defaults') : selectedKbIds.length ? t('知识库', 'Knowledge') : t('自动检索', 'Auto search')} {selectedKbIds.length > 0 ? `(${selectedKbIds.length})` : ''}
             </button>
             {kbPickerOpen && (
               <div className="as-kb-popover">
-                <div className="as-kb-popover-title">当前会话可检索的知识库（可多选）</div>
+                <div className="as-kb-popover-title">{t('当前会话可检索的知识库（可多选）', 'Knowledge bases for this chat')}</div>
+                <button type="button" className="as-kb-secondary" onClick={() => setDraftKbIds([])}>{t('自动检索所有可用知识库', 'Auto search all available bases')}</button>
                 <div className="as-kb-options">
                   {knowledgeBases.length === 0 && (
-                    <div className="as-kb-empty">还没有可用知识库，请先到知识库页面创建或上传。</div>
+                    <div className="as-kb-empty">{t('还没有可用知识库，请先到知识库页面创建或上传。', 'Create or upload a knowledge base first.')}</div>
                   )}
                   {knowledgeBases.map((kb) => (
                     <label key={kb.id} className="as-kb-option">
@@ -872,8 +580,8 @@ export function AssistantPage() {
                       />
                       <span>{kb.name}</span>
                       <small>
-                        {!kb.enabled ? '已停用' : kb.visibility === 'public' ? '公开' : '私有'}
-                        {!kb.is_owner ? ' · 只读' : ''}
+                        {!kb.enabled ? t('已停用', 'Disabled') : kb.visibility === 'public' ? t('公开', 'Public') : t('私有', 'Private')}
+                        {!kb.is_owner ? t(' · 只读', ' · Read-only') : ''}
                       </small>
                     </label>
                   ))}
@@ -886,7 +594,7 @@ export function AssistantPage() {
                     disabled={kbSaving}
                     onClick={() => void saveKnowledgeBinding(true)}
                   >
-                    存为 Agent 默认
+                    {t('存为 Agent 默认', 'Save as default')}
                   </button>
                   <button
                     type="button"
@@ -894,7 +602,7 @@ export function AssistantPage() {
                     disabled={kbSaving}
                     onClick={() => void saveKnowledgeBinding(false)}
                   >
-                    {kbSaving ? '保存中…' : '应用到当前会话'}
+                    {kbSaving ? t('保存中…', 'Saving…') : t('应用到当前会话', 'Apply to chat')}
                   </button>
                 </div>
               </div>
@@ -916,14 +624,14 @@ export function AssistantPage() {
               <div className="as-empty">
                 <div className="as-empty-title-row">
                   <span className="as-empty-spark">✦</span>
-                  <span className="as-empty-title">问问你的 Agent 助手</span>
+                  <span className="as-empty-title">{t('问问你的 Agent 助手', 'Ask your Agent')}</span>
                 </div>
                 <div className="as-empty-sub">
                   {historyError
                     ? historyError
                     : historyLoading
-                      ? '正在加载历史消息…'
-                      : '对话、数据分析、任务执行与定时调度。它随时待命，只等你开口。'}
+                      ? t('正在加载历史消息…', 'Loading messages…')
+                      : t('对话、数据分析、任务执行与定时调度。它随时待命，只等你开口。', 'Chat, analyze data, and run or schedule tasks.')}
                 </div>
               </div>
             ) : (
@@ -940,7 +648,8 @@ export function AssistantPage() {
                   Boolean(m.error) ||
                   showThinking
 
-                if (!showBubble && !m.question) return null
+                const showQuestion = m.question && ['answered', 'skipped', 'expired'].includes(m.question.status)
+                if (!showBubble && !showQuestion && m.status !== 'stopped') return null
 
                 return (
                   <div
@@ -959,7 +668,7 @@ export function AssistantPage() {
                           className={`as-bubble${m.role === 'user' ? ' as-bubble-user' : ''}${showThinking ? ' as-thinking' : ''}`}
                         >
                           {showThinking ? (
-                            toolHint || 'AI 思考中…'
+                            active.toolHint || t('AI 思考中…', 'Thinking…')
                           ) : m.role === 'assistant' && m.content ? (
                             <MarkdownContent content={m.content} />
                           ) : (
@@ -970,18 +679,13 @@ export function AssistantPage() {
                       {m.role === 'assistant' && m.status === 'completed' && Boolean(m.content) && (
                         <CitationList citations={m.citations} />
                       )}
-                      {m.question && (
-                        <QuestionCard
-                          question={m.question}
-                          disabled={sending}
-                          onChange={(patch) => {
-                            updateQuestion(active.id, m.id, patch)
-                          }}
-                          onSubmit={(answer) =>
-                            handleAnswer(active.id, m.id, m.question!, answer)
-                          }
-                        />
+                      {showQuestion && m.question && (
+                        <div className="as-question-result">
+                          {m.question.data.title}
+                          {m.question.status === 'expired' && <span> · {m.question.error || t('已失效', 'Expired')}</span>}
+                        </div>
                       )}
+                      {m.status === 'stopped' && <div className="as-question-result">{t('已停止生成', 'Generation stopped')}</div>}
                     </div>
                   </div>
                 )
@@ -990,39 +694,11 @@ export function AssistantPage() {
           </StickToBottom.Content>
         </StickToBottom>
 
-        <form className="as-composer" onSubmit={handleSend}>
-          {providerKeys.length > 0 && (
-            <select
-              className="as-model-select"
-              value={providerKeyId ?? ''}
-              onChange={(e) => setProviderKeyId(e.target.value === '' ? undefined : Number(e.target.value))}
-              title="选择模型服务"
-            >
-              <option value="">默认模型</option>
-              {providerKeys.map((key) => (
-                <option key={key.id} value={key.id}>
-                  {key.name}（{key.model}）
-                </option>
-              ))}
-            </select>
-          )}
-          <input
-            className="as-composer-input"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder={waitingQuestion ? '请先在上方问题卡片中作答' : '输入消息，Enter 发送'}
-            disabled={composerLocked}
-          />
-          <button
-            className="as-composer-send"
-            type="submit"
-            disabled={composerLocked || input.trim() === ''}
-            aria-label="发送"
-            title="发送消息"
-          >
-            <Send size={18} />
-          </button>
-        </form>
+        <ChatComposer active={active} userId={user.id} loading={historyLoading}
+          bases={!kbSelectionReady ? null : selectedKbIds.length ? selectedKbIds : undefined}
+          providerKeys={providerKeys} provider={providerKeyId} onProvider={(value) => setModelOverride(value ?? 0)}
+          modelConfigs={enabledModels} modelConfig={modelConfigOverride ?? undefined} onModelConfig={(value) => setModelConfigOverride(value ?? null)}
+          defaultModel={defaultModel} />
       </main>
     </div>
   )

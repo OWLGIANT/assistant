@@ -18,31 +18,73 @@ type utcTime = time.Time
 
 // User 用户表，表名 user。
 type User struct {
-	ID        string    `gorm:"type:varchar(36);primaryKey" json:"id"`
-	Email     string    `gorm:"type:varchar(255);uniqueIndex;not null" json:"email"`
-	Password  string    `gorm:"type:varchar(128);not null" json:"-"`
-	Lang      string    `gorm:"type:varchar(8);default:'zh'" json:"lang"`
-	CreatedAt time.Time `gorm:"not null" json:"created_at"`
-	UpdatedAt time.Time `gorm:"not null" json:"updated_at"`
+	ID                   string    `gorm:"type:varchar(36);primaryKey" json:"id"`
+	Email                string    `gorm:"type:varchar(255);uniqueIndex;not null" json:"email"`
+	Password             string    `gorm:"type:varchar(128);not null" json:"-"`
+	Lang                 string    `gorm:"type:varchar(8);default:'zh'" json:"lang"`
+	Theme                string    `gorm:"type:varchar(12);not null;default:'system'" json:"theme"`
+	SendKey              string    `gorm:"type:varchar(12);not null;default:'enter'" json:"send_key"`
+	ContentSafetyEnabled bool      `gorm:"not null;default:true" json:"content_safety_enabled"`
+	DefaultModelID       int64     `gorm:"not null;default:0" json:"default_model_id"`
+	CreatedAt            time.Time `gorm:"not null" json:"created_at"`
+	UpdatedAt            time.Time `gorm:"not null" json:"updated_at"`
 }
 
 func (User) TableName() string { return "user" }
+
+// Notification 用户站内消息，来源为真实业务事件。
+type Notification struct {
+	ID        int64      `gorm:"primaryKey" json:"id"`
+	UserID    string     `gorm:"type:varchar(64);not null;index:idx_notification_unread" json:"-"`
+	Kind      string     `gorm:"type:varchar(32);not null" json:"kind"`
+	Subject   string     `gorm:"type:text" json:"subject"`
+	TargetID  string     `gorm:"type:varchar(64)" json:"target_id,omitempty"`
+	CreatedAt time.Time  `json:"created_at"`
+	ReadAt    *time.Time `gorm:"index:idx_notification_unread" json:"read_at"`
+}
+
+// EmailVerification 跨实例共享一次性验证码、失败次数和发送时间。
+type EmailVerification struct {
+	Email     string `gorm:"type:varchar(255);primaryKey"`
+	CodeHash  string `gorm:"type:varchar(128)"`
+	SentAt    time.Time
+	ExpiresAt time.Time
+	Attempts  int
+	History   []time.Time `gorm:"serializer:json"`
+	Delivered bool
+}
 
 // ---------- 会话域 ----------
 
 // ChatSession 会话表，表名 chat_sessions。
 type ChatSession struct {
+	QueuePaused              bool      `gorm:"not null;default:false" json:"queue_paused"`
 	ID                       string    `gorm:"type:varchar(36);primaryKey" json:"id"`
 	UserID                   string    `gorm:"type:varchar(64);index;not null" json:"user_id"`
 	Title                    string    `gorm:"type:varchar(64);default:'新对话'" json:"title"`
 	Summary                  string    `gorm:"type:text;default:''" json:"summary"`
 	SummaryUntil             int64     `gorm:"default:0" json:"summary_until"`
 	KnowledgeBasesConfigured bool      `gorm:"default:false" json:"knowledge_bases_configured"`
+	ModelConfigID            int64     `gorm:"not null;default:0" json:"model_config_id"` // 会话当前使用的模型条目，0 表示系统默认
 	CreatedAt                time.Time `gorm:"not null" json:"created_at"`
 	UpdatedAt                time.Time `gorm:"not null" json:"updated_at"`
 }
 
 func (ChatSession) TableName() string { return "chat_sessions" }
+
+// QueuedPrompt 尚未发给模型的提问，保留入队时的端点和知识库选择。
+type QueuedPrompt struct {
+	ID               int64     `gorm:"primaryKey" json:"id"`
+	SessionID        string    `gorm:"index;not null" json:"-"`
+	UserID           string    `gorm:"not null" json:"-"`
+	Message          string    `gorm:"type:text;not null" json:"message"`
+	ProviderKeyID    int64     `json:"-"`
+	ModelConfigID    int64     `json:"-"`
+	DeepResearch     bool      `json:"deep_research"`
+	KnowledgeAuto    bool      `json:"knowledge_auto"`
+	KnowledgeBaseIDs []int64   `gorm:"serializer:json" json:"-"`
+	CreatedAt        time.Time `json:"created_at"`
+}
 
 // ChatMessage 消息表，表名 chat_messages。
 type ChatMessage struct {
@@ -84,13 +126,13 @@ func (MessageAnalysis) TableName() string { return "message_analyses" }
 
 // KnowledgeBase 知识库，表名 knowledge_bases；主键为自增整数。
 type KnowledgeBase struct {
+	GraphMode   string    `gorm:"default:inherit" json:"graph_mode"`
 	ID          int64     `gorm:"primaryKey;autoIncrement" json:"id"`
 	OwnerID     string    `gorm:"type:varchar(64);index;not null" json:"owner_id"`
 	Name        string    `gorm:"type:varchar(128);not null" json:"name"`
 	Description string    `gorm:"type:varchar(512);default:''" json:"description"`
 	Visibility  string    `gorm:"type:varchar(16);default:'private';index" json:"visibility"`
 	Enabled     bool      `gorm:"default:true;index" json:"enabled"`
-	DomainType  string    `gorm:"type:varchar(32);default:'general';index" json:"domain_type"`
 	CreatedAt   time.Time `gorm:"not null" json:"created_at"`
 	UpdatedAt   time.Time `gorm:"not null" json:"updated_at"`
 }
@@ -118,6 +160,9 @@ func (AgentKnowledgeBase) TableName() string { return "agent_knowledge_bases" }
 
 // KnowledgeDocument 知识文档，表名 knowledge_documents。
 type KnowledgeDocument struct {
+	Attributes           string     `gorm:"type:text" json:"attributes"`
+	ValidFrom            string     `gorm:"type:varchar(10)" json:"valid_from"`
+	ValidUntil           string     `gorm:"type:varchar(10)" json:"valid_until"`
 	ID                   int64      `gorm:"primaryKey;autoIncrement" json:"id"`
 	KnowledgeBaseID      int64      `gorm:"index;default:1" json:"knowledge_base_id"`
 	Path                 string     `gorm:"type:varchar(512);index" json:"path"`
@@ -268,9 +313,9 @@ type UserMemory struct {
 	SourceKind      string           `gorm:"type:varchar(32);default:'user_asserted'" json:"source_kind"`
 	SourceSessionID string           `gorm:"type:varchar(36);default:''" json:"source_session_id"`
 	SourceMessageID *int64           `gorm:"type:bigint" json:"source_message_id"`
-	ImportanceScore float64          `gorm:"default:50" json:"importance_score"`        // 重要性评分 0-100
-	AccessCount     int              `gorm:"default:0" json:"access_count"`             // 被召回次数
-	LastAccessedAt  *time.Time       `gorm:"" json:"last_accessed_at"`                  // 最近一次被召回时间
+	ImportanceScore float64          `gorm:"default:50" json:"importance_score"` // 重要性评分 0-100
+	AccessCount     int              `gorm:"default:0" json:"access_count"`      // 被召回次数
+	LastAccessedAt  *time.Time       `gorm:"" json:"last_accessed_at"`           // 最近一次被召回时间
 	Embedding       *pgvector.Vector `gorm:"type:vector" json:"-"`
 	CreatedAt       time.Time        `gorm:"not null" json:"created_at"`
 	UpdatedAt       time.Time        `gorm:"not null" json:"updated_at"`
@@ -387,3 +432,41 @@ type UserLLMKey struct {
 }
 
 func (UserLLMKey) TableName() string { return "user_llm_keys" }
+
+// ModelProvider 用户级模型供应商配置（对齐 Trae/ZCode 的 Provider 概念）。
+// 一个供应商 = 协议 + BaseURL + API Key，可挂多个模型条目。
+// APIKey 只存密文（复用 services.EncryptLLMKey），数据库泄露也无法还原明文。
+type ModelProvider struct {
+	ID           int64     `gorm:"primaryKey;autoIncrement" json:"id"`
+	UserID       string    `gorm:"type:varchar(64);index;not null" json:"user_id"`
+	Name         string    `gorm:"type:varchar(64);not null" json:"name"`
+	Protocol     string    `gorm:"type:varchar(32);not null;default:'openai'" json:"protocol"` // openai | anthropic | gemini
+	BaseURL      string    `gorm:"type:varchar(512);not null" json:"base_url"`
+	APIKeyCipher string    `gorm:"type:text" json:"-"`
+	KeyLast4     string    `gorm:"type:varchar(8);default:''" json:"key_last4"`
+	Enabled      bool      `gorm:"not null;default:true" json:"enabled"`
+	CreatedAt    time.Time `gorm:"not null" json:"created_at"`
+	UpdatedAt    time.Time `gorm:"not null" json:"updated_at"`
+}
+
+func (ModelProvider) TableName() string { return "model_providers" }
+
+// ModelConfig 供应商下的模型条目（对齐 Trae 的自定义模型 / ZCode 的模型管理）。
+// ModelID 是服务商侧的真实模型 ID；DisplayName 是用户可见名称。
+type ModelConfig struct {
+	ID            int64     `gorm:"primaryKey;autoIncrement" json:"id"`
+	ProviderID    int64     `gorm:"index;not null" json:"provider_id"`
+	UserID        string    `gorm:"type:varchar(64);index;not null" json:"user_id"` // 冗余存储，避免逐条 join 校验归属
+	ModelID       string    `gorm:"type:varchar(128);not null" json:"model_id"`
+	DisplayName   string    `gorm:"type:varchar(64);not null" json:"display_name"`
+	MaxContext    int       `gorm:"not null;default:128000" json:"max_context"` // 上下文窗口（tokens）
+	MaxOutput     int       `gorm:"not null;default:4096" json:"max_output"`    // 最大输出 tokens
+	SupportsImage bool      `gorm:"not null;default:false" json:"supports_image"`
+	Temperature   float64   `gorm:"not null;default:0.7" json:"temperature"`
+	Enabled       bool      `gorm:"not null;default:true" json:"enabled"`
+	SortOrder     int       `gorm:"not null;default:0" json:"sort_order"`
+	CreatedAt     time.Time `gorm:"not null" json:"created_at"`
+	UpdatedAt     time.Time `gorm:"not null" json:"updated_at"`
+}
+
+func (ModelConfig) TableName() string { return "model_configs" }

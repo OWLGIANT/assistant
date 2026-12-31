@@ -51,8 +51,14 @@ export async function deleteEvaluationDataset(datasetId: number, userId: string)
 }
 
 /** 下载测评集JSONL */
-export function getDatasetDownloadUrl(datasetId: number, userId: string): string {
-  return `${BASE}/datasets/${datasetId}/download?user_id=${userId}`
+export async function downloadEvaluationDataset(datasetId: number): Promise<void> {
+  const content = await request<string>(`${BASE}/datasets/${datasetId}/download`)
+  const url = URL.createObjectURL(new Blob([content], { type: 'application/x-ndjson' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `dataset-${datasetId}.jsonl`
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 /** 创建测评任务 */
@@ -92,7 +98,12 @@ export async function listEvaluationRuns(
 
 /** 获取测评任务详情（含报告） */
 export async function getEvaluationRun(runId: number, userId: string): Promise<GetRunResponse> {
-  return request<GetRunResponse>(`${BASE}/runs/${runId}?user_id=${userId}`)
+  const response = await request<GetRunResponse>(`${BASE}/runs/${runId}?user_id=${userId}`)
+  // 将 report 和 results 合并到 run.report 中（保持兼容性）
+  if (response.report && response.results) {
+    response.run.report = { ...response.report, results: response.results }
+  }
+  return response
 }
 
 /** 取消测评任务 */

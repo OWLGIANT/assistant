@@ -32,6 +32,8 @@ services:
       LLM_TIMEOUT: ${LLM_TIMEOUT:-60}
       LLM_STREAM_TOTAL_TIMEOUT: ${LLM_STREAM_TOTAL_TIMEOUT:-120}
       # 长期记忆与知识库共用 Embedding；未配置时安全跳过向量能力
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-openai_compatible}
+      EMBEDDING_BATCH_SIZE: ${EMBEDDING_BATCH_SIZE:-8}
       EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-}
       EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
@@ -46,10 +48,11 @@ services:
       KNOWLEDGE_HYBRID_ENABLED: ${KNOWLEDGE_HYBRID_ENABLED:-true}
       KNOWLEDGE_KEYWORD_CANDIDATE_K: ${KNOWLEDGE_KEYWORD_CANDIDATE_K:-20}
       KNOWLEDGE_KEYWORD_MIN_COVERAGE: ${KNOWLEDGE_KEYWORD_MIN_COVERAGE:-0.25}
-      KNOWLEDGE_GRAPH_ENABLED: ${KNOWLEDGE_GRAPH_ENABLED:-true}
+      KNOWLEDGE_VISION_MODEL: ${KNOWLEDGE_VISION_MODEL:-}
+      KNOWLEDGE_GRAPH_ENABLED: ${KNOWLEDGE_GRAPH_ENABLED:-false}
       KNOWLEDGE_GRAPH_CANDIDATE_K: ${KNOWLEDGE_GRAPH_CANDIDATE_K:-20}
       KNOWLEDGE_GRAPH_MIN_COVERAGE: ${KNOWLEDGE_GRAPH_MIN_COVERAGE:-0.25}
-      KNOWLEDGE_GRAPH_LLM_ENABLED: ${KNOWLEDGE_GRAPH_LLM_ENABLED:-true}
+      KNOWLEDGE_GRAPH_LLM_ENABLED: ${KNOWLEDGE_GRAPH_LLM_ENABLED:-false}
       KNOWLEDGE_GRAPH_BATCH_CHARS: ${KNOWLEDGE_GRAPH_BATCH_CHARS:-12000}
       KNOWLEDGE_RRF_K: ${KNOWLEDGE_RRF_K:-60}
       KNOWLEDGE_RERANK_ENABLED: ${KNOWLEDGE_RERANK_ENABLED:-false}
@@ -80,12 +83,36 @@ services:
       BOCHA_MCP_URL: ${BOCHA_MCP_URL:-https://mcp.bocha.cn/mcp}
       BOCHA_MCP_TIMEOUT: ${BOCHA_MCP_TIMEOUT:-20}
       # 注册邮箱验证码(走 Resend)。未配置 API Key 时注册不要求验证码;密钥只放 .env 不入仓库
+      EMAIL_VERIFICATION_REQUIRED: ${EMAIL_VERIFICATION_REQUIRED:-true}
       EMAIL_RESEND_API_KEY: ${EMAIL_RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
       EMAIL_HTTP_PROXY: ${EMAIL_HTTP_PROXY:-}
       # 后端容器通过 docker 网络直连同机的 spark-kratos-db 数据库容器,不走公网
       # Go DSN 格式: postgres://user:password@host:port/dbname?sslmode=disable
       DATABASE_URL: postgres://postgres:postgres@spark-kratos-db:5432/assistant?sslmode=disable
+
+
+  # 仅在启用 embedding profile 时启动，自托管端口只在 Docker 内网可见。
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama-embedding
+    profiles: ["embedding"]
+    restart: unless-stopped
+    expose:
+      - "11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_KEEP_ALIVE: 24h
+      OLLAMA_MAX_LOADED_MODELS: 1
+      OLLAMA_NUM_PARALLEL: 1
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
 
   frontend:
     build: ./frontend
@@ -101,3 +128,6 @@ networks:
   postgres-net:
     external: true
     name: spark-kratos_default
+
+volumes:
+  ollama-data:

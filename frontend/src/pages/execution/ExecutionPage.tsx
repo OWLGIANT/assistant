@@ -87,7 +87,7 @@ function formatTime(value: string): string {
   })
 }
 
-export function ExecutionPage() {
+export function ExecutionPage({ embedded = false }: { embedded?: boolean } = {}) {
   const navigate = useNavigate()
 
   // 状态管理
@@ -224,14 +224,16 @@ export function ExecutionPage() {
       {/* 页头 */}
       <div className="usage-header">
         <Space size="middle">
-          <Button
-            icon={<ArrowLeftOutlined />}
-            onClick={() => navigate('/hub')}
-            type="text"
-          >
-            返回
-          </Button>
-          <h1 className="usage-header-title">执行记录</h1>
+          {!embedded && (
+            <Button
+              icon={<ArrowLeftOutlined />}
+              onClick={() => navigate('/hub')}
+              type="text"
+            >
+              返回
+            </Button>
+          )}
+          {!embedded && <h1 className="usage-header-title">执行记录</h1>}
         </Space>
         <Button
           icon={<ReloadOutlined />}

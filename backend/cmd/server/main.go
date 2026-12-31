@@ -41,6 +41,13 @@ import (
 
 func main() {
 	cfg := config.LoadSettings()
+	if len(os.Args) > 1 && os.Args[1] == "reindex-pending" {
+		if err := reindexPending(cfg, os.Args[2:]); err != nil {
+			log.Print(err)
+			os.Exit(1)
+		}
+		return
+	}
 	log.Printf("Starting %s v%s in %s mode", cfg.AppName, version.Get().Version, cfg.AppEnv)
 
 	if !cfg.Debug {
@@ -49,6 +56,7 @@ func main() {
 
 	// 注册内置工具（web_search/ask_user/sandbox_*）。
 	tool.RegisterBuiltin(cfg)
+	go tool.SyncCatalog(cfg)
 	tool.SetProjectRoot(projectRoot())
 
 	// 校验工具与服务展示元数据一致，防止幽灵工具流入管理台

@@ -2,6 +2,7 @@
 package tool
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"strings"
@@ -63,8 +64,12 @@ func UnavailableReason(def *ToolDefinition) string {
 
 // Policy 一次聊天运行开始时的工具开关快照。
 type Policy struct {
-	Overrides     map[[2]string]bool
-	LoadSucceeded bool
+	ResearchDepth   int
+	SaveResearch    func() json.RawMessage
+	KnowledgeSearch func(context.Context, map[string]interface{}) (string, []map[string]interface{}, bool)
+	QueryVector     []float32
+	Overrides       map[[2]string]bool
+	LoadSucceeded   bool
 }
 
 // NewPolicy 构造默认全开策略。
@@ -97,18 +102,13 @@ func (p *Policy) IsUserEnabled(def *ToolDefinition) bool {
 
 // FindDefinition 按工具名查找注册定义。
 func FindDefinition(name string) (*ToolDefinition, bool) {
-	for _, def := range AllTools() {
-		if def.Spec.Name == name {
-			return def, true
-		}
-	}
-	return nil, false
+	return GetTool(name)
 }
 
 // AllowsName 按工具名判断用户策略是否允许执行。
 func (p *Policy) AllowsName(name string) bool {
 	def, ok := FindDefinition(name)
-	return ok && p.IsUserEnabled(def)
+	return ok && p.IsEnabled(def)
 }
 
 // IsEnabled 综合三级选择及运行依赖，决定是否向模型声明该工具。

@@ -2,29 +2,24 @@
 
 export type KnowledgeDocumentStatus = 'queued' | 'processing' | 'ready' | 'failed'
 export type KnowledgeVisibility = 'private' | 'public'
-export type KnowledgeDomainType = 'general' | 'product_support' | 'medical_health' | 'game_guide'
-
-export const KNOWLEDGE_DOMAIN_LABELS: Record<KnowledgeDomainType, string> = {
-  general: '通用资料',
-  product_support: '产品售后',
-  medical_health: '医疗健康',
-  game_guide: '游戏攻略',
-}
 
 export interface KnowledgeBase {
+  graph_mode?: 'inherit' | 'off' | 'local' | 'llm'
   id: number
   owner_id: string
   name: string
   description: string
   visibility: KnowledgeVisibility
   enabled: boolean
-  domain_type: KnowledgeDomainType
   is_owner: boolean
   created_at: string
   updated_at: string
 }
 
 export interface KnowledgeDocument {
+  attributes?: string
+  valid_from?: string
+  valid_until?: string
   id: number
   knowledge_base_id: number
   path: string
@@ -54,6 +49,9 @@ export interface KnowledgeDocument {
 }
 
 export interface KnowledgeDocumentMetadata {
+  attributes?: string
+  valid_from?: string
+  valid_until?: string
   game_version?: string
   game_platform?: string
   published_at?: string | null
@@ -122,6 +120,7 @@ export interface KnowledgeRAGSettings {
 }
 
 export interface KnowledgeRuntimeInfo {
+  vision_model?: string
   embedding_configured: boolean
   embedding_model: string
   embedding_dimensions: number
@@ -143,7 +142,6 @@ export interface KnowledgeSearchHit {
   rrf_score: number
   rerank_score?: number | null
   match_type: 'vector' | 'keyword' | 'hybrid' | 'graph'
-  domain_type: KnowledgeDomainType
   game_version: string
   game_platform: string
   published_at: string | null

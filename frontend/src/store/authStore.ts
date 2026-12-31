@@ -1,5 +1,6 @@
 /** 登录态管理:当前用户与登录令牌存在 localStorage,刷新不丢 */
 import { create } from 'zustand'
+import { useChatStore } from './chatStore'
 import type { User } from '@/types/user'
 
 const USER_STORAGE_KEY = 'assistant_current_user'
@@ -43,6 +44,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ user })
   },
   clear: () => {
+    useChatStore.setState({ conversations: [], activeConversationId: null, isSending: false })
     localStorage.removeItem(USER_STORAGE_KEY)
     localStorage.removeItem(TOKEN_STORAGE_KEY)
     set({ user: null, token: null })

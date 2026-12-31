@@ -21,6 +21,8 @@ export class ChatRequestError extends Error {
 
 export interface StreamHandlers {
   onStarted?: (data: { run_id: string; session_id: string }) => void
+  onSaved?: (id: number) => void
+  onInterrupted?: (status: 'paused' | 'stopped') => void
   onDelta: (delta: string) => void
   onQuestion?: (data: QuestionRequestedData) => void
   onToolStarted?: (data: { tool_name: string }) => void
@@ -36,7 +38,7 @@ export interface StreamHandlers {
 
 /** 解析 SSE 文本缓冲,按 event/data 帧分发,并保留跨 chunk 的残帧。 */
 function consumeSseBuffer(buffer: string, handlers: StreamHandlers): string {
-  const frames = buffer.split('\n\n')
+  const frames = buffer.replace(/\r\n/g, '\n').split('\n\n')
   const rest = frames.pop() ?? ''
 
   for (const frame of frames) {
@@ -48,38 +50,43 @@ function consumeSseBuffer(buffer: string, handlers: StreamHandlers): string {
     }
     if (event === '' || data === '') continue
 
+    let payload: Record<string, unknown>
     try {
-      const payload = JSON.parse(data) as Record<string, unknown>
-      if (event === 'RunStarted') {
-        handlers.onStarted?.(payload as { run_id: string; session_id: string })
-      } else if (event === 'RunContent') {
-        handlers.onDelta(String(payload.delta ?? ''))
-      } else if (event === 'QuestionRequested') {
-        handlers.onQuestion?.(payload as unknown as QuestionRequestedData)
-      } else if (event === 'ToolCallStarted') {
-        handlers.onToolStarted?.(payload as { tool_name: string })
-      } else if (event === 'ToolCallCompleted') {
-        handlers.onToolCompleted?.(payload as { tool_name: string; error: boolean })
-      } else if (event === 'RunCompleted') {
-        handlers.onCompleted?.(
-          payload as unknown as {
-            run_id: string
-            session_id: string
-            content: string
-          },
-        )
-      } else if (event === 'RunError') {
-        handlers.onError?.(payload as { run_id: string; message: string })
-      }
+      payload = JSON.parse(data)
     } catch {
-      // 单帧解析失败跳过,不中断整条流
+      throw new Error('对话数据格式异常，请刷新后重试')
+    }
+    if (event === 'RunStarted') {
+      handlers.onStarted?.(payload as { run_id: string; session_id: string })
+    } else if (event === 'PromptSaved') {
+      handlers.onSaved?.(Number(payload.id))
+    } else if (event === 'RunContent') {
+      handlers.onDelta(String(payload.delta ?? ''))
+    } else if (event === 'QuestionRequested') {
+      handlers.onQuestion?.(payload as unknown as QuestionRequestedData)
+    } else if (event === 'ToolCallStarted') {
+      handlers.onToolStarted?.(payload as { tool_name: string })
+    } else if (event === 'ToolCallCompleted') {
+      handlers.onToolCompleted?.(payload as { tool_name: string; error: boolean })
+    } else if (event === 'RunCompleted') {
+      handlers.onCompleted?.(
+        payload as unknown as {
+          run_id: string
+          session_id: string
+          content: string
+        },
+      )
+    } else if (event === 'RunPaused' || event === 'RunStopped') {
+      handlers.onInterrupted?.(event === 'RunPaused' ? 'paused' : 'stopped')
+    } else if (event === 'RunError') {
+      handlers.onError?.(payload as { run_id: string; message: string })
     }
   }
   return rest
 }
 
 /** 发起 SSE POST;HTTP 错误在读取流之前抛出。 */
-async function postSse(
+export async function postSse(
   path: string,
   body: unknown,
   handlers: StreamHandlers,
@@ -146,8 +153,10 @@ export async function streamChat(
   sessionId: string,
   handlers: StreamHandlers,
   userId = '',
-  knowledgeBaseIds?: number[],
+  knowledgeBaseIds?: number[] | null,
   providerKeyId?: number,
+  modelConfigId?: number,
+  deepResearch = false,
 ): Promise<void> {
   await postSse(
     '/v1/chat/run',
@@ -155,8 +164,9 @@ export async function streamChat(
       message,
       session_id: sessionId,
       user_id: userId,
-      knowledge_base_ids: knowledgeBaseIds,
+      knowledge_base_ids: knowledgeBaseIds, knowledge_auto: knowledgeBaseIds === undefined, deep_research: deepResearch,
       provider_key_id: providerKeyId,
+      model_config_id: modelConfigId,
       stream: true,
     },
     handlers,
@@ -181,8 +191,10 @@ export async function runChat(
   message: string,
   sessionId = '',
   userId = '',
-  knowledgeBaseIds?: number[],
+  knowledgeBaseIds?: number[] | null,
   providerKeyId?: number,
+  modelConfigId?: number,
+  deepResearch = false,
 ): Promise<ChatRunOutput> {
   return request<ChatRunOutput>('/v1/chat/run', {
     method: 'POST',
@@ -190,8 +202,9 @@ export async function runChat(
       message,
       session_id: sessionId,
       user_id: userId,
-      knowledge_base_ids: knowledgeBaseIds,
+      knowledge_base_ids: knowledgeBaseIds, knowledge_auto: knowledgeBaseIds === undefined, deep_research: deepResearch,
       provider_key_id: providerKeyId,
+      model_config_id: modelConfigId,
       stream: false,
     },
   })

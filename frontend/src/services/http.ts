@@ -54,6 +54,10 @@ function getErrorMessage(payload: unknown, status: number): string {
       return payload.detail
     }
 
+    if (typeof payload.error === 'string' && payload.error) {
+      return payload.error
+    }
+
     // FastAPI 422 校验错误:detail 为字段错误数组，提取 loc/msg 拼成可读信息
     if (Array.isArray(payload.detail)) {
       const messages = payload.detail

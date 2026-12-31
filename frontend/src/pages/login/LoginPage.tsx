@@ -1,8 +1,9 @@
 /** 登录/注册页:SPARK 风格分栏布局——左侧品牌区(光晕+口号+数据),右侧表单;移动端纵向堆叠 */
 import { useEffect, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate } from 'react-router-dom'
 import { ApiError } from '@/services/http'
 import { getUserConfig, login, register, sendEmailCode } from '@/services/auth'
+import type { UserConfig } from '@/types/user'
 import { useAuthStore } from '@/store/authStore'
 
 type Mode = 'login' | 'register'
@@ -11,12 +12,17 @@ type Mode = 'login' | 'register'
 function retryAfterOf(err: unknown): number {
   if (err instanceof ApiError) {
     const details = err.details as { retry_after?: number } | undefined
-    return details?.retry_after ?? 60
+    return details?.retry_after ?? (err.status === 429 ? 60 : 0)
   }
-  return 60
+  return 0
 }
 
 export function LoginPage() {
+  const loggedIn = useAuthStore((s) => Boolean(s.user && s.token))
+  return loggedIn ? <Navigate to="/" replace /> : <LoginForm />
+}
+
+function LoginForm() {
   const [mode, setMode] = useState<Mode>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -27,21 +33,30 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [sending, setSending] = useState(false)
   const [countdown, setCountdown] = useState(0)
-  const [needEmailCode, setNeedEmailCode] = useState(false)
+  const [config, setConfig] = useState<UserConfig | null>(null)
+  const [configError, setConfigError] = useState('')
+  const needEmailCode = config?.email_verification_enabled !== false
+  const deliveryUnavailable = needEmailCode && config?.email_delivery_available === false
   const setSession = useAuthStore((s) => s.setSession)
-  const user = useAuthStore((s) => s.user)
-  const token = useAuthStore((s) => s.token)
-  const navigate = useNavigate()
+  async function refreshConfig() {
+    setConfigError('')
+    try {
+      setConfig(await getUserConfig())
+    } catch {
+      setConfigError('无法获取注册配置，请重试')
+    }
+  }
 
-  // 已登录的用户直接进入助手，不再显示登录表单
-  if (user && token) return <Navigate to="/" replace />
-
-  // 注册是否需要邮箱验证码由后端配置决定，未配置邮件服务时保持旧的直接注册流程
   useEffect(() => {
-    getUserConfig()
-      .then((cfg) => setNeedEmailCode(cfg.email_verification_enabled))
-      .catch(() => setNeedEmailCode(false))
-  }, [])
+    if (mode !== 'register') return
+    let cancelled = false
+    getUserConfig().then((result) => {
+      if (!cancelled) { setConfig(result); setConfigError('') }
+    }).catch(() => {
+      if (!cancelled) setConfigError('无法获取注册配置，请重试')
+    })
+    return () => { cancelled = true }
+  }, [mode])
 
   // 发送按钮倒计时
   useEffect(() => {
@@ -53,13 +68,13 @@ export function LoginPage() {
   async function handleSendCode() {
     setError('')
     setNotice('')
-    if (!email) {
-      setError('请先输入邮箱')
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError('请输入有效的邮箱地址')
       return
     }
     setSending(true)
     try {
-      const result = await sendEmailCode(email)
+      const result = await sendEmailCode(email.trim().toLowerCase())
       setNotice(result.message)
       setCountdown(result.retry_after || 60)
     } catch (err) {
@@ -75,12 +90,16 @@ export function LoginPage() {
     setError('')
     setNotice('')
 
+    if (mode === 'register' && (!config || deliveryUnavailable)) {
+      setError('邮箱验证服务暂不可用，请稍后重试')
+      return
+    }
     if (mode === 'register' && password !== confirm) {
       setError('两次输入的密码不一致')
       return
     }
-    if (mode === 'register' && needEmailCode && !code) {
-      setError('请输入邮箱验证码')
+    if (mode === 'register' && needEmailCode && !/^\d{6}$/.test(code)) {
+      setError('请输入 6 位邮箱验证码')
       return
     }
 
@@ -88,16 +107,15 @@ export function LoginPage() {
     try {
       if (mode === 'register') {
         await register({
-          email,
+          email: email.trim().toLowerCase(),
           password,
           lang: 'zh',
           ...(needEmailCode ? { code } : {}),
         })
       }
       // 注册与登录都走登录接口：只有登录才会签发令牌
-      const { user: loggedIn, token: issued } = await login({ email, password })
+      const { user: loggedIn, token: issued } = await login({ email: email.trim(), password })
       setSession(loggedIn, issued)
-      navigate('/')
     } catch (err) {
       // 增强错误提示
       let errorMsg = '网络异常，请稍后重试'
@@ -130,6 +148,7 @@ export function LoginPage() {
     setNotice('')
     setConfirm('')
     setCode('')
+    setCountdown(0)
   }
 
   return (
@@ -183,7 +202,8 @@ export function LoginPage() {
               className="lg-input"
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              disabled={sending || loading}
+              onChange={(e) => { setEmail(e.target.value); setCode(''); setCountdown(0); setNotice('') }}
               placeholder="you@example.com"
               required
               autoComplete="email"
@@ -226,11 +246,12 @@ export function LoginPage() {
 
           {mode === 'register' && needEmailCode && (
             <div className="lg-field">
-              <label className="lg-label">邮箱验证码</label>
+              <label className="lg-label" htmlFor="registration-code">邮箱验证码</label>
               <div className="lg-code-row">
                 <input
                   className="lg-input"
                   type="text"
+                  id="registration-code"
                   inputMode="numeric"
                   value={code}
                   onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
@@ -243,7 +264,7 @@ export function LoginPage() {
                   type="button"
                   className="lg-code-btn"
                   onClick={handleSendCode}
-                  disabled={sending || countdown > 0}
+                  disabled={loading || sending || countdown > 0 || !config || deliveryUnavailable}
                 >
                   {sending
                     ? '发送中…'
@@ -255,6 +276,12 @@ export function LoginPage() {
             </div>
           )}
 
+          {mode === 'register' && (configError || deliveryUnavailable) && (
+            <div className="lg-error" role="alert">
+              <span className="lg-error-text">{configError || '邮箱验证服务未就绪，请联系管理员配置发件服务。'}</span>
+              <button type="button" className="lg-reg-link" onClick={() => void refreshConfig()}>重试</button>
+            </div>
+          )}
           {error && (
             <div className="lg-error">
               <span className="lg-error-text">! {error}</span>
@@ -266,7 +293,7 @@ export function LoginPage() {
             </div>
           )}
 
-          <button className="lg-submit" type="submit" disabled={loading}>
+          <button className="lg-submit" type="submit" disabled={loading || sending || (mode === 'register' && (!config || deliveryUnavailable))}>
             {loading
               ? '处理中…'
               : mode === 'login'
@@ -281,6 +308,7 @@ export function LoginPage() {
             <button
               type="button"
               className="lg-reg-link"
+              disabled={sending || loading}
               onClick={() => switchMode(mode === 'login' ? 'register' : 'login')}
             >
               {mode === 'login' ? '创建账户' : '去登录'}

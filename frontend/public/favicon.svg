@@ -9,7 +9,7 @@
   </defs>
 
   <!-- 背景 -->
-  <circle cx="50" cy="50" r="48" fill="#ffffff" />
+  <circle cx="50" cy="50" r="48" fill="none" />
 
   <!-- 猫头鹰轮廓 - 整体形状 (放大1.4倍，居中) -->
   <g transform="translate(50, 50) scale(1.4) translate(-50, -50)">

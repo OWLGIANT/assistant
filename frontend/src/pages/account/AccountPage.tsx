@@ -1,168 +1,95 @@
-/** 账户页:SPARK 风格。查看信息、改密码/语言、退出、注销。未登录跳登录页 */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ApiError } from '@/services/http'
-import {
-  deleteCurrentUser,
-  signOut,
-  updateCurrentUser,
-} from '@/services/auth'
+import { AccountLayout } from '@/components/AccountLayout'
+import { deleteCurrentUser, signOut } from '@/services/auth'
+import { savePreferences, useLanguage } from '@/services/preferences'
 import { useAuthStore } from '@/store/authStore'
 
 export function AccountPage() {
-  const { user, setUser, clear: clearSession } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
   const navigate = useNavigate()
-
-  const [newPassword, setNewPassword] = useState('')
-  const [lang, setLang] = useState(user?.lang ?? 'zh')
+  const t = useLanguage()
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState(false)
-
-  useEffect(() => {
-    if (!user) navigate('/login', { replace: true })
-  }, [user, navigate])
-
+  const [busy, setBusy] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteEmail, setDeleteEmail] = useState('')
   if (!user) return null
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault()
-    setNotice('')
+  async function changePassword(event: React.FormEvent) {
+    event.preventDefault()
     setError('')
-    setLoading(true)
+    setNotice('')
+    if (password !== confirm) {
+      setError(t('两次密码不一致', 'Passwords do not match'))
+      return
+    }
+    setBusy(true)
     try {
-      const updated = await updateCurrentUser({
-        password: newPassword || undefined,
-        lang,
-      })
-      setUser(updated)
-      setNewPassword('')
-      setNotice('已保存')
+      await savePreferences({ password, current_password: currentPassword })
+      setCurrentPassword('')
+      setPassword('')
+      setConfirm('')
+      setNotice(t('密码已更新，其他设备已退出登录。', 'Password updated. Other devices have been signed out.'))
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : '网络异常，请稍后重试')
+      setError(err instanceof Error ? err.message : t('修改密码失败', 'Could not change password'))
     } finally {
-      setLoading(false)
+      setBusy(false)
     }
   }
 
-  async function handleDelete() {
-    setError('')
-    setLoading(true)
+  async function removeAccount() {
+    if (deleteEmail !== user?.email) return
+    setBusy(true)
     try {
       await deleteCurrentUser()
-      clearSession()
+      useAuthStore.getState().clear()
       navigate('/login', { replace: true })
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : '网络异常，请稍后重试')
-      setLoading(false)
+      setError(err instanceof Error ? err.message : t('注销失败', 'Could not delete account'))
+      setBusy(false)
     }
-  }
-
-  async function handleLogout() {
-    await signOut()
-    navigate('/login', { replace: true })
   }
 
   return (
-    <div className="lg-main">
-      <div className="lg-form-wrap">
-        <div className="lg-form">
-          <div className="lg-title">账户</div>
-          <div className="lg-desc">账号信息与安全设置</div>
+    <AccountLayout title={t('我的账户', 'My account')}>
+      <section className="account-section">
+        <h2>{t('账户信息', 'Account information')}</h2>
+        <div className="account-row"><span>{t('邮箱', 'Email')}</span><strong>{user.email}</strong></div>
+        <div className="account-row"><span>{t('用户 ID', 'User ID')}</span><code>{user.id}</code></div>
+        <div className="account-row"><span>{t('注册时间', 'Joined')}</span><span>{new Date(user.created_at).toLocaleString(user.lang === 'en' ? 'en-US' : 'zh-CN')}</span></div>
+      </section>
 
-          <dl className="ac-info">
-            <div className="ac-info-row">
-              <dt>邮箱</dt>
-              <dd>{user.email}</dd>
-            </div>
-            <div className="ac-info-row">
-              <dt>注册时间</dt>
-              <dd>{new Date(user.created_at).toLocaleString()}</dd>
-            </div>
-          </dl>
+      <section className="account-section">
+        <h2>{t('修改密码', 'Change password')}</h2>
+        <p className="account-description">{t('修改成功后会注销其他设备的登录会话。', 'Changing your password signs out your other devices.')}</p>
+        <form className="account-form" onSubmit={changePassword}>
+          <label>{t('当前密码', 'Current password')}<input type="password" autoComplete="current-password" required value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} /></label>
+          <label>{t('新密码', 'New password')}<input type="password" autoComplete="new-password" required minLength={8} maxLength={64} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+          <label>{t('确认新密码', 'Confirm new password')}<input type="password" autoComplete="new-password" required minLength={8} maxLength={64} value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
+          <button className="account-primary" disabled={busy} type="submit">{t('更新密码', 'Update password')}</button>
+        </form>
+        {notice && <p className="account-success" role="status">{notice}</p>}
+      </section>
 
-          <form onSubmit={handleSave}>
-            <div className="lg-field">
-              <label className="lg-label">新密码（留空则不修改）</label>
-              <input
-                className="lg-input"
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="••••••••"
-                minLength={8}
-                maxLength={64}
-                autoComplete="new-password"
-              />
-            </div>
-
-            <div className="lg-field">
-              <label className="lg-label">语言偏好</label>
-              <select
-                className="lg-input"
-                value={lang}
-                onChange={(e) => setLang(e.target.value)}
-              >
-                <option value="zh">中文</option>
-                <option value="en">English</option>
-              </select>
-            </div>
-
-            {notice && <p className="ac-notice">✓ {notice}</p>}
-            {error && (
-              <div className="lg-error">
-                <span className="lg-error-text">! {error}</span>
-              </div>
-            )}
-
-            <button className="lg-submit" type="submit" disabled={loading}>
-              {loading ? '处理中…' : '保存 →'}
-            </button>
-          </form>
-
-          <div className="ac-actions">
-            <button type="button" className="ac-link" onClick={handleLogout}>
-              退出登录
-            </button>
-            {confirmDelete ? (
-              <span className="ac-delete-confirm">
-                确认注销？不可恢复。
-                <button
-                  type="button"
-                  className="ac-link ac-danger"
-                  onClick={handleDelete}
-                  disabled={loading}
-                >
-                  确认
-                </button>
-                <button
-                  type="button"
-                  className="ac-link"
-                  onClick={() => setConfirmDelete(false)}
-                >
-                  取消
-                </button>
-              </span>
-            ) : (
-              <button
-                type="button"
-                className="ac-link ac-danger"
-                onClick={() => setConfirmDelete(true)}
-              >
-                注销账号
-              </button>
-            )}
-          </div>
-
-          <div className="lg-foot">
-            <button type="button" className="ac-link" onClick={() => navigate('/')}>
-              ← 返回助手
-            </button>
-            <span className="lg-ver">v0.1</span>
-          </div>
+      <section className="account-section">
+        <div className="account-row">
+          <div><h2>{t('登录会话', 'Sign-in session')}</h2><p className="account-description">{t('退出当前设备。', 'Sign out of this device.')}</p></div>
+          <button className="account-button" disabled={busy} onClick={async () => { setBusy(true); await signOut(); navigate('/login', { replace: true }) }}>{t('退出登录', 'Sign out')}</button>
         </div>
-      </div>
-    </div>
+        <div className="account-row">
+          <div><h2>{t('注销账户', 'Delete account')}</h2><p className="account-description">{t('永久注销账户，无法恢复登录。', 'Permanently delete your account and revoke access.')}</p></div>
+          <button className="account-danger" disabled={busy} onClick={() => setDeleting(!deleting)}>{t('注销账户', 'Delete account')}</button>
+        </div>
+        {deleting && <div className="account-form">
+          <label>{t('请输入当前邮箱以确认注销', 'Enter your email to confirm deletion')}<input value={deleteEmail} onChange={(e) => setDeleteEmail(e.target.value)} placeholder={user.email} /></label>
+          <div className="account-actions"><button className="account-button" disabled={busy} onClick={() => setDeleting(false)}>{t('取消', 'Cancel')}</button><button className="account-danger" disabled={busy || deleteEmail !== user.email} onClick={() => void removeAccount()}>{t('确认注销', 'Confirm deletion')}</button></div>
+        </div>}
+        {error && <p className="account-error" role="alert">{error}</p>}
+      </section>
+    </AccountLayout>
   )
 }

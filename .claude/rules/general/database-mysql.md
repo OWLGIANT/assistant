@@ -1,3 +1,10 @@
+---
+paths:
+  - "backend/**/mysql/**/*"
+  - "backend/**/*mysql*.go"
+  - "backend/migrations/**/*mysql*.sql"
+---
+
 # MySQL 数据库设计与开发规范
 
 > 参考来源：[MySQL Best Practices](https://github.com/mysql), [Alibaba MySQL规范](https://github.com/alibaba/p3c), [Google MySQL Style Guide](https://google.github.io/styleguide/)
@@ -572,6 +579,95 @@ PARTITION BY RANGE (YEAR(created_at)) (
 - 读多写少场景使用读写分离
 - 注意主从延迟（延迟敏感查询走主库）
 - 使用连接池区分主从
+
+---
+
+### 8.5 避免冗余查询
+
+```go
+// ❌ 错误：先检查存在，再查询数据（两次查询）
+exists := HasUserMessages(sessionID)      // 查询 1：SELECT COUNT(*) > 0
+messages := ListMessages(sessionID, 50)   // 查询 2：SELECT * FROM messages
+
+// ✅ 正确：先查询数据，再判断存在（一次查询）
+messages := ListMessages(sessionID, 50)   // 查询 1：SELECT * FROM messages
+exists := len(messages) > 0               // 内存判断：无额外查询
+```
+
+**反模式识别**：
+
+```go
+// 🚫 反模式 1：Has + Get
+if HasRecord(id) {           // SELECT COUNT(*) FROM table WHERE id = ?
+    record := GetRecord(id)  // SELECT * FROM table WHERE id = ?
+}
+
+// ✅ 正确：直接 Get，判断 nil
+record := GetRecord(id)      // SELECT * FROM table WHERE id = ?
+if record != nil {
+    // 使用 record
+}
+
+// 🚫 反模式 2：Count + List
+count := CountMessages(sessionID)         // SELECT COUNT(*) FROM messages
+if count > 0 {
+    messages := ListMessages(sessionID)   // SELECT * FROM messages
+}
+
+// ✅ 正确：直接 List，判断长度
+messages := ListMessages(sessionID)       // SELECT * FROM messages
+if len(messages) > 0 {
+    // 使用 messages
+}
+
+// 🚫 反模式 3：Exists + List（最常见）
+isFirst := !HasUserMessages(sessionID)    // SELECT EXISTS(SELECT 1 FROM messages WHERE role='user')
+messages := ListMessages(sessionID, 50)   // SELECT * FROM messages LIMIT 50
+
+// ✅ 正确：复用查询结果
+messages := ListMessages(sessionID, 50)   // SELECT * FROM messages LIMIT 50
+isFirst := len(messages) == 0             // 内存判断
+```
+
+**性能对比**：
+
+| 场景 | 反模式 | 优化后 | 提升 |
+|------|--------|--------|------|
+| 检查 + 查询 | 2 次查询 | 1 次查询 | **50%** |
+| 计数 + 列表 | 2 次查询 | 1 次查询 | **50%** |
+| 存在 + 获取 | 2 次查询 | 1 次查询 | **50%** |
+| 延迟 | ~10-20ms | ~5-10ms | **50%** |
+
+**规则**：
+- 先查询数据，再在内存中判断
+- 避免"先检查存在性，再查询数据"
+- `Has/Count/Exists` 通常可以用 `Get/List` 的结果判断
+- 两次查询的返回值若有包含关系，优先用信息量大的那次
+
+**适用场景**：
+1. ✅ 判断是否首条消息：`len(messages) == 0` 代替 `!HasMessages()`
+2. ✅ 判断记录存在：`record != nil` 代替 `Exists(id)`
+3. ✅ 判断非空列表：`len(list) > 0` 代替 `Count() > 0`
+4. ✅ 判断用户权限：`FindUser(id) != nil` 代替 `HasUser(id)`
+
+**例外场景**：
+- ❌ 只需要存在性判断，不需要数据内容（如权限校验后不使用数据）
+- ❌ 数据量极大，Get/List 返回的数据远超需要（如 `COUNT(*)` vs `SELECT *`）
+- ❌ 存在性检查使用覆盖索引，Get/List 需要回表（性能差异明显）
+
+**排查方法**：
+
+```bash
+# 搜索代码中的反模式
+grep -n "Has.*(" *.go | grep -A 3 "List\|Get"
+grep -n "Count.*(" *.go | grep -A 3 "List\|Get"
+grep -n "Exists.*(" *.go | grep -A 3 "List\|Get"
+```
+
+**重构建议**：
+1. 先 List/Get 再判断：数据结果包含存在性信息
+2. 判断逻辑就近：存在性判断紧跟数据查询
+3. 命名清晰：`isFirstMessage := len(messages) == 0`
 
 ---
 

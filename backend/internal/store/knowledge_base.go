@@ -12,6 +12,7 @@ type KnowledgeBaseStoreMixin struct{}
 
 // KnowledgeBaseSummary 知识库列表项及管理权限。
 type KnowledgeBaseSummary struct {
+	GraphMode   string    `json:"graph_mode"`
 	ID          int64     `json:"id"`
 	OwnerID     string    `json:"owner_id"`
 	Name        string    `json:"name"`
@@ -20,7 +21,6 @@ type KnowledgeBaseSummary struct {
 	Enabled     bool      `json:"enabled"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
-	DomainType  string    `json:"domain_type"`
 	IsOwner     bool      `json:"is_owner"`
 }
 
@@ -30,26 +30,22 @@ func kbSummary(row *models.KnowledgeBase, userID string) *KnowledgeBaseSummary {
 		desc = ""
 	}
 	return &KnowledgeBaseSummary{
-		ID:          row.ID,
-		OwnerID:     row.OwnerID,
+		ID:      row.ID,
+		OwnerID: row.OwnerID, GraphMode: row.GraphMode,
 		Name:        row.Name,
 		Description: desc,
 		Visibility:  row.Visibility,
 		Enabled:     row.Enabled,
 		CreatedAt:   row.CreatedAt,
 		UpdatedAt:   row.UpdatedAt,
-		DomainType:  row.DomainType,
 		IsOwner:     userID != "" && row.OwnerID == userID,
 	}
 }
 
 // CreateKnowledgeBase 创建知识库。
-func (s *Store) CreateKnowledgeBase(ownerID, name, description, visibility string, enabled bool, domainType string) (*KnowledgeBaseSummary, error) {
+func (s *Store) CreateKnowledgeBase(ownerID, name, description, visibility string, enabled bool) (*KnowledgeBaseSummary, error) {
 	if visibility == "" {
 		visibility = "private"
-	}
-	if domainType == "" {
-		domainType = "general"
 	}
 	row := &models.KnowledgeBase{
 		OwnerID:     ownerID,
@@ -57,7 +53,6 @@ func (s *Store) CreateKnowledgeBase(ownerID, name, description, visibility strin
 		Description: description,
 		Visibility:  visibility,
 		Enabled:     enabled,
-		DomainType:  domainType,
 	}
 	if err := s.db.Create(row).Error; err != nil {
 		return nil, err
@@ -146,7 +141,7 @@ func (s *Store) EnsureDefaultKnowledgeBase(ownerID string) (int64, error) {
 	if err != gorm.ErrRecordNotFound {
 		return 0, err
 	}
-	created, err := s.CreateKnowledgeBase(ownerID, "默认知识库", "", "private", true, "general")
+	created, err := s.CreateKnowledgeBase(ownerID, "默认知识库", "", "private", true)
 	if err != nil {
 		return 0, err
 	}
@@ -214,4 +209,11 @@ func dedupeIDs(ids []int64) []int64 {
 		out = append(out, id)
 	}
 	return out
+}
+
+// ListSearchableKnowledgeBaseIDs 自动检索只读取有权限且已启用的库 ID。
+func (s *Store) ListSearchableKnowledgeBaseIDs(userID string) ([]int64, error) {
+	ids := make([]int64, 0)
+	err := s.db.Model(&models.KnowledgeBase{}).Where("enabled = ? AND (owner_id = ? OR visibility = ?)", true, userID, "public").Pluck("id", &ids).Error
+	return ids, err
 }

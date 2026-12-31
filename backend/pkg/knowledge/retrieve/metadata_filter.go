@@ -10,10 +10,12 @@ import "github.com/OWLGIANT/assistant/internal/store"
 //   - 过滤必须对三路召回（向量、关键词、图谱）同时生效
 //   - 权限相关过滤由系统强制添加，不依赖大模型推断
 type MetadataFilter struct {
+	Attributes map[string]string `json:"attributes,omitempty"`
+	AsOf       string            `json:"as_of,omitempty"`
+	DocumentID int64             `json:"document_id,omitempty"`
 	// 字符串类型过滤（支持 Dify 的 8 种操作符）
 	GameVersion   *StringFilter `json:"game_version,omitempty"`
 	GamePlatform  *StringFilter `json:"game_platform,omitempty"`
-	DomainType    *StringFilter `json:"domain_type,omitempty"`
 	MedicalSource *StringFilter `json:"medical_source,omitempty"`
 
 	// 时间类型过滤（ISO 8601 日期字符串：YYYY-MM-DD）
@@ -45,9 +47,8 @@ func (f *MetadataFilter) IsEmpty() bool {
 	if f == nil {
 		return true
 	}
-	return f.GameVersion == nil &&
+	return len(f.Attributes) == 0 && f.AsOf == "" && f.DocumentID == 0 && f.GameVersion == nil &&
 		f.GamePlatform == nil &&
-		f.DomainType == nil &&
 		f.MedicalSource == nil &&
 		f.PublishedAfter == nil &&
 		f.PublishedBefore == nil &&
@@ -55,13 +56,13 @@ func (f *MetadataFilter) IsEmpty() bool {
 		f.MedicalReviewedBefore == nil
 }
 
-// toStoreMetadataFilter 转换为 store 层的元数据过滤类型（避免循环依赖）。
-func toStoreMetadataFilter(f *MetadataFilter) *store.MetadataFilter {
+// StoreFilter 转换为 store 层的元数据过滤类型（避免循环依赖）。
+func StoreFilter(f *MetadataFilter) *store.MetadataFilter {
 	if f == nil || f.IsEmpty() {
 		return nil
 	}
 
-	storeFilter := &store.MetadataFilter{
+	storeFilter := &store.MetadataFilter{Attributes: f.Attributes, AsOf: f.AsOf, DocumentID: f.DocumentID,
 		PublishedAfter:        f.PublishedAfter,
 		PublishedBefore:       f.PublishedBefore,
 		MedicalReviewedAfter:  f.MedicalReviewedAfter,
@@ -78,12 +79,6 @@ func toStoreMetadataFilter(f *MetadataFilter) *store.MetadataFilter {
 		storeFilter.GamePlatform = &store.StringFilter{
 			Operator: f.GamePlatform.Operator,
 			Value:    f.GamePlatform.Value,
-		}
-	}
-	if f.DomainType != nil {
-		storeFilter.DomainType = &store.StringFilter{
-			Operator: f.DomainType.Operator,
-			Value:    f.DomainType.Value,
 		}
 	}
 	if f.MedicalSource != nil {

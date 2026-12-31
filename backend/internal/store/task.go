@@ -406,17 +406,30 @@ func (s *Store) UpdateTaskIfStatus(id string, expected models.TaskStatus, update
 func (s *Store) FinishTask(id string, status models.TaskStatus, updates map[string]interface{}) error {
 	updates["status"] = status
 	updates["updated_at"] = time.Now()
-	result := s.db.Model(&models.BackgroundTask{}).
-		Where("id = ? AND status = ? AND deleted_at IS NULL", id, models.TaskStatusRunning).
-		Updates(updates)
-	if result.Error != nil {
-		return result.Error
-	}
-	if result.RowsAffected == 0 {
-		// 任务已被取消或状态已被他人变更，不覆盖。
-		return fmt.Errorf("任务 %s 已不在 running 状态，跳过终态写入", id)
-	}
-	return nil
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		result := tx.Model(&models.BackgroundTask{}).
+			Where("id = ? AND status = ? AND deleted_at IS NULL", id, models.TaskStatusRunning).
+			Updates(updates)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return fmt.Errorf("任务 %s 已不在 running 状态，跳过终态写入", id)
+		}
+		switch status {
+		case models.TaskStatusCompleted, models.TaskStatusFailed, models.TaskStatusTimeout:
+			var task models.BackgroundTask
+			if err := tx.Select("id", "user_id", "name", "template_id").First(&task, "id = ?", id).Error; err != nil {
+				return err
+			}
+			name := task.Name
+			if name == "" {
+				name = task.TemplateID
+			}
+			return tx.Create(&models.Notification{UserID: task.UserID, Kind: "task_" + string(status), Subject: name, TargetID: id}).Error
+		}
+		return nil
+	})
 }
 
 // SetTaskEnabled 启用/停用定时任务；启用时若没有有效的下次执行时间则重新计算。
@@ -450,71 +463,46 @@ func (s *Store) UpdateTaskNextRun(id string, nextRun time.Time) error {
 
 // GetTaskStats 获取任务统计信息
 func (s *Store) GetTaskStats(userID string) (map[string]interface{}, error) {
-	var stats struct {
-		Total     int64
-		Pending   int64
-		Running   int64
-		Completed int64
-		Failed    int64
-		Timeout   int64
+	// 一次分组查询同时计算各状态和模板数量，避免轮询时重复扫描。
+	var groups []struct {
+		TemplateID    string
+		Status        models.TaskStatus
+		IsRecurring   bool
+		Enabled       bool
+		ConfirmStatus string
+		Count         int64
+	}
+	err := s.db.Model(&models.BackgroundTask{}).
+		Select("template_id, status, is_recurring, enabled, confirm_status, COUNT(*) AS count").
+		Where("user_id = ? AND deleted_at IS NULL", userID).
+		Group("template_id, status, is_recurring, enabled, confirm_status").
+		Scan(&groups).Error
+	if err != nil {
+		return nil, fmt.Errorf("统计任务失败: %w", err)
 	}
 
-	// 总数
-	s.db.Model(&models.BackgroundTask{}).
-		Where("user_id = ? AND deleted_at IS NULL", userID).
-		Count(&stats.Total)
-
-	// 各状态数量
-	s.db.Model(&models.BackgroundTask{}).
-		Where("user_id = ? AND status = ? AND is_recurring = FALSE AND deleted_at IS NULL", userID, models.TaskStatusPending).
-		Count(&stats.Pending)
-
-	s.db.Model(&models.BackgroundTask{}).
-		Where("user_id = ? AND status = ? AND deleted_at IS NULL", userID, models.TaskStatusRunning).
-		Count(&stats.Running)
-
-	var activeRecurring int64
-	s.db.Model(&models.BackgroundTask{}).
-		Where("user_id = ? AND is_recurring = TRUE AND enabled = TRUE AND status = ? AND confirm_status = ? AND deleted_at IS NULL",
-			userID, models.TaskStatusPending, models.ConfirmConfirmed).
-		Count(&activeRecurring)
-	stats.Running += activeRecurring
-
-	s.db.Model(&models.BackgroundTask{}).
-		Where("user_id = ? AND status = ? AND deleted_at IS NULL", userID, models.TaskStatusCompleted).
-		Count(&stats.Completed)
-
-	s.db.Model(&models.BackgroundTask{}).
-		Where("user_id = ? AND status = ? AND deleted_at IS NULL", userID, models.TaskStatusFailed).
-		Count(&stats.Failed)
-
-	s.db.Model(&models.BackgroundTask{}).
-		Where("user_id = ? AND status = ? AND deleted_at IS NULL", userID, models.TaskStatusTimeout).
-		Count(&stats.Timeout)
-
-	// 按模板统计
-	var typeStats []struct {
-		Type  string
-		Count int64
-	}
-	s.db.Model(&models.BackgroundTask{}).
-		Select("template_id as type, COUNT(*) as count").
-		Where("user_id = ? AND deleted_at IS NULL", userID).
-		Group("template_id").
-		Scan(&typeStats)
-
+	var total int64
 	byType := make(map[string]int64)
-	for _, ts := range typeStats {
-		byType[ts.Type] = ts.Count
+	byStatus := make(map[models.TaskStatus]int64)
+	for _, group := range groups {
+		total += group.Count
+		byType[group.TemplateID] += group.Count
+		if group.IsRecurring && group.Status == models.TaskStatusPending {
+			if group.Enabled && group.ConfirmStatus == models.ConfirmConfirmed {
+				byStatus[models.TaskStatusRunning] += group.Count
+			}
+			continue
+		}
+		byStatus[group.Status] += group.Count
 	}
-
 	return map[string]interface{}{
-		"total":     stats.Total,
-		"pending":   stats.Pending,
-		"running":   stats.Running,
-		"completed": stats.Completed,
-		"failed":    stats.Failed,
-		"timeout":   stats.Timeout,
+		"total":     total,
+		"draft":     byStatus[models.TaskStatusDraft],
+		"pending":   byStatus[models.TaskStatusPending],
+		"running":   byStatus[models.TaskStatusRunning],
+		"completed": byStatus[models.TaskStatusCompleted],
+		"failed":    byStatus[models.TaskStatusFailed],
+		"timeout":   byStatus[models.TaskStatusTimeout],
 		"by_type":   byType,
 	}, nil
 }

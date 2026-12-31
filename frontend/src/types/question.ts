@@ -19,6 +19,7 @@ export interface ChatQuestion {
   description: string
   selection_mode: QuestionSelectionMode
   options: QuestionOption[]
+  recommended_value?: string
   allow_custom: boolean
   allow_skip: boolean
   min_selections: number

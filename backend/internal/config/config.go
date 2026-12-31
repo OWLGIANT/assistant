@@ -24,10 +24,11 @@ type Settings struct {
 
 	// 邮件发送（注册邮箱验证码，走 Resend）。
 	// 密钥与代理不写入配置文件，部署侧用环境变量注入；
-	// 未配置 API Key 时注册流程不要求验证码（向后兼容）。
-	EmailResendAPIKey string
-	EmailFrom         string
-	EmailHTTPProxy    string
+	// 注册默认要求验证码，开发环境可显式关闭。
+	EmailVerificationRequired bool
+	EmailResendAPIKey         string
+	EmailFrom                 string
+	EmailHTTPProxy            string
 
 	// 大模型配置
 	LLMProvider           string
@@ -40,6 +41,8 @@ type Settings struct {
 	LLMMaxRetries         int
 
 	// Embedding 配置
+	EmbeddingProvider         string
+	EmbeddingBatchSize        int
 	EmbeddingBaseURL          string
 	EmbeddingAPIKey           string
 	EmbeddingModel            string
@@ -68,6 +71,7 @@ type Settings struct {
 	KnowledgeHybridEnabled      bool
 	KnowledgeKeywordCandidateK  int
 	KnowledgeKeywordMinCoverage float64
+	KnowledgeVisionModel        string
 	KnowledgeGraphEnabled       bool
 	KnowledgeGraphCandidateK    int
 	KnowledgeGraphMinCoverage   float64
@@ -119,6 +123,11 @@ func LoadSettings() *Settings {
 	// 加载 .env 文件（如果存在）
 	_ = godotenv.Load()
 
+	provider := strings.ToLower(strings.TrimSpace(getEnv("EMBEDDING_PROVIDER", "openai_compatible")))
+	baseURL, model, dimensions, timeout, batch := "", "", 1536, 20.0, 32
+	if provider == "ollama" {
+		baseURL, model, dimensions, timeout, batch = "http://127.0.0.1:11434/v1", "bge-m3", 1024, 120.0, 8
+	}
 	settings = &Settings{
 		// 应用配置
 		AppName:         getEnv("APP_NAME", "Assistant API"),
@@ -130,9 +139,10 @@ func LoadSettings() *Settings {
 		SessionTTLHours: getEnvInt("SESSION_TTL_HOURS", 168),
 
 		// 邮件发送配置
-		EmailResendAPIKey: getEnv("EMAIL_RESEND_API_KEY", ""),
-		EmailFrom:         getEnv("EMAIL_FROM", ""),
-		EmailHTTPProxy:    getEnv("EMAIL_HTTP_PROXY", ""),
+		EmailVerificationRequired: getEnvBool("EMAIL_VERIFICATION_REQUIRED", true),
+		EmailResendAPIKey:         getEnv("EMAIL_RESEND_API_KEY", ""),
+		EmailFrom:                 getEnv("EMAIL_FROM", ""),
+		EmailHTTPProxy:            getEnv("EMAIL_HTTP_PROXY", ""),
 
 		// 大模型配置
 		LLMProvider:           getEnv("LLM_PROVIDER", "openai_compatible"),
@@ -145,11 +155,13 @@ func LoadSettings() *Settings {
 		LLMMaxRetries:         getEnvInt("LLM_MAX_RETRIES", 1),
 
 		// Embedding 配置
-		EmbeddingBaseURL:          getEnv("EMBEDDING_BASE_URL", ""),
+		EmbeddingProvider:         provider,
+		EmbeddingBatchSize:        getEnvInt("EMBEDDING_BATCH_SIZE", batch),
+		EmbeddingBaseURL:          getEnv("EMBEDDING_BASE_URL", baseURL),
 		EmbeddingAPIKey:           getEnv("EMBEDDING_API_KEY", ""),
-		EmbeddingModel:            getEnv("EMBEDDING_MODEL", ""),
-		EmbeddingDimensions:       getEnvInt("EMBEDDING_DIMENSIONS", 1536),
-		EmbeddingTimeout:          getEnvFloat("EMBEDDING_TIMEOUT", 20.0),
+		EmbeddingModel:            getEnv("EMBEDDING_MODEL", model),
+		EmbeddingDimensions:       getEnvInt("EMBEDDING_DIMENSIONS", dimensions),
+		EmbeddingTimeout:          getEnvFloat("EMBEDDING_TIMEOUT", timeout),
 		MemoryTopK:                getEnvInt("MEMORY_TOP_K", 5),
 		MemoryRecallMinSimilarity: getEnvFloat("MEMORY_RECALL_MIN_SIMILARITY", 0.58),
 		MemoryDedupeSimilarity:    getEnvFloat("MEMORY_DEDUPE_SIMILARITY", 0.92),
@@ -169,10 +181,11 @@ func LoadSettings() *Settings {
 		KnowledgeHybridEnabled:      getEnvBool("KNOWLEDGE_HYBRID_ENABLED", true),
 		KnowledgeKeywordCandidateK:  getEnvInt("KNOWLEDGE_KEYWORD_CANDIDATE_K", 30),
 		KnowledgeKeywordMinCoverage: getEnvFloat("KNOWLEDGE_KEYWORD_MIN_COVERAGE", 0.25),
-		KnowledgeGraphEnabled:       getEnvBool("KNOWLEDGE_GRAPH_ENABLED", true),
+		KnowledgeVisionModel:        getEnv("KNOWLEDGE_VISION_MODEL", ""),
+		KnowledgeGraphEnabled:       getEnvBool("KNOWLEDGE_GRAPH_ENABLED", false),
 		KnowledgeGraphCandidateK:    getEnvInt("KNOWLEDGE_GRAPH_CANDIDATE_K", 30),
 		KnowledgeGraphMinCoverage:   getEnvFloat("KNOWLEDGE_GRAPH_MIN_COVERAGE", 0.25),
-		KnowledgeGraphLLMEnabled:    getEnvBool("KNOWLEDGE_GRAPH_LLM_ENABLED", true),
+		KnowledgeGraphLLMEnabled:    getEnvBool("KNOWLEDGE_GRAPH_LLM_ENABLED", false),
 		KnowledgeGraphBatchChars:    getEnvInt("KNOWLEDGE_GRAPH_BATCH_CHARS", 12000),
 		KnowledgeRRFK:               getEnvInt("KNOWLEDGE_RRF_K", 60),
 		KnowledgeRerankEnabled:      getEnvBool("KNOWLEDGE_RERANK_ENABLED", true),

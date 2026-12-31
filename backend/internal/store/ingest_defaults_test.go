@@ -148,7 +148,16 @@ func TestSaveUserIngestDefaults(t *testing.T) {
 	}
 
 	// 验证更新已保存
-	result2, err := store.GetUserIngestDefaults(userID)
+	result2, err := store.SaveUserIngestDefaults(userID, map[string]interface{}{
+		"rrf_k": 45, "chunk_overlap": 0, "graph_llm_enabled": false, "max_upload_mb": 20,
+	})
+	if err != nil {
+		t.Fatalf("Failed to save retrieval settings: %v", err)
+	}
+	if result2.RRFK == nil || *result2.RRFK != 45 || result2.ChunkOverlap != 0 || result2.GraphLLMEnabled == nil || *result2.GraphLLMEnabled {
+		t.Fatalf("Unexpected retrieval settings: %+v", result2)
+	}
+	result2, err = store.GetUserIngestDefaults(userID)
 	if err != nil {
 		t.Fatalf("Failed to get after save: %v", err)
 	}

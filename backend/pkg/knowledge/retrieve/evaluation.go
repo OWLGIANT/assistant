@@ -13,18 +13,24 @@ import (
 
 // EvaluationCase 是离线检索评测集中的一条标注样本。
 // ChunkKey 格式与系统内稳定标识一致："documentID:chunkIndex"。
+type EvaluationHop struct {
+	Query string   `json:"query"`
+	Keys  []string `json:"keys"`
+}
 type EvaluationCase struct {
-	Query                string   `json:"query"`
-	RelevantChunkKeys    []string `json:"relevant_chunk_keys,omitempty"`
-	RelevantDocumentIDs  []int64  `json:"relevant_document_ids,omitempty"`
-	RelevantDocumentKeys []string `json:"relevant_document_keys,omitempty"`
-	ExpectedIntent       string   `json:"expected_intent,omitempty"`
-	ExpectedNoAnswer     bool     `json:"expected_no_answer,omitempty"`
-	Notes                string   `json:"notes,omitempty"`
+	Hops                 []EvaluationHop `json:"hops,omitempty"`
+	Query                string          `json:"query"`
+	RelevantChunkKeys    []string        `json:"relevant_chunk_keys,omitempty"`
+	RelevantDocumentIDs  []int64         `json:"relevant_document_ids,omitempty"`
+	RelevantDocumentKeys []string        `json:"relevant_document_keys,omitempty"`
+	ExpectedIntent       string          `json:"expected_intent,omitempty"`
+	ExpectedNoAnswer     bool            `json:"expected_no_answer,omitempty"`
+	Notes                string          `json:"notes,omitempty"`
 }
 
 // QueryEvaluationResult 是单条查询在召回、排序和最终结果层的指标。
 type QueryEvaluationResult struct {
+	HopHits               []bool   `json:"hop_hits,omitempty"`
 	Query                 string   `json:"query"`
 	Intent                string   `json:"intent,omitempty"`
 	RetrievedKeys         []string `json:"retrieved_keys"`
@@ -44,6 +50,11 @@ type QueryEvaluationResult struct {
 	NoAnswerCorrect       bool     `json:"no_answer_correct,omitempty"`
 	ExpectedIntentHit     bool     `json:"expected_intent_hit,omitempty"`
 	Error                 string   `json:"error,omitempty"`
+	// 原始标注信息，用于前端详细展示
+	RelevantChunkKeys    []string        `json:"relevant_chunk_keys,omitempty"`
+	RelevantDocumentIDs  []int64         `json:"relevant_document_ids,omitempty"`
+	RelevantDocumentKeys []string        `json:"relevant_document_keys,omitempty"`
+	Hops                 []EvaluationHop `json:"hops,omitempty"`
 }
 
 // EvaluationReport 汇总一个评测集的平均指标，用于调整默认策略而不是围绕单个案例手调。
@@ -72,15 +83,16 @@ type EvaluationReport struct {
 type SearchFunc func(ctx context.Context, query string) (*KnowledgeRetrieval, error)
 
 type evaluationCaseFile struct {
-	Query                string   `json:"query"`
-	RelevantChunkKeys    []string `json:"relevant_chunk_keys"`
-	RelevantDocumentIDs  []int64  `json:"relevant_document_ids"`
-	RelevantDocumentKeys []string `json:"relevant_document_keys"`
-	Expected             []string `json:"expected"`
-	ExpectedIntent       string   `json:"expected_intent"`
-	ExpectedNoAnswer     *bool    `json:"expected_no_answer"`
-	Notes                string   `json:"notes"`
-	Challenge            string   `json:"challenge"`
+	Hops                 []EvaluationHop `json:"hops,omitempty"`
+	Query                string          `json:"query"`
+	RelevantChunkKeys    []string        `json:"relevant_chunk_keys"`
+	RelevantDocumentIDs  []int64         `json:"relevant_document_ids"`
+	RelevantDocumentKeys []string        `json:"relevant_document_keys"`
+	Expected             []string        `json:"expected"`
+	ExpectedIntent       string          `json:"expected_intent"`
+	ExpectedNoAnswer     *bool           `json:"expected_no_answer"`
+	Notes                string          `json:"notes"`
+	Challenge            string          `json:"challenge"`
 }
 
 // LoadEvaluationCasesJSONL 读取 JSONL 评测集。
@@ -114,7 +126,21 @@ func LoadEvaluationCasesJSONL(reader io.Reader) ([]EvaluationCase, error) {
 		if raw.Expected != nil && len(raw.Expected) == 0 {
 			expectedNoAnswer = true
 		}
-		cases = append(cases, EvaluationCase{
+		hasLabel := len(raw.RelevantChunkKeys)+len(raw.RelevantDocumentIDs)+len(documentKeys) > 0
+		if expectedNoAnswer && (hasLabel || len(raw.Hops) > 0) {
+			return nil, fmt.Errorf("第%d行：无答案不能同时标注相关证据", lineNo)
+		}
+		if len(raw.Hops) > 0 {
+			if len(raw.Hops) < 2 || len(raw.Hops) > 6 {
+				return nil, fmt.Errorf("第%d行：多跳题应包含 2 至 6 步", lineNo)
+			}
+			for _, hop := range raw.Hops {
+				if strings.TrimSpace(hop.Query) == "" || len(hop.Keys) == 0 {
+					return nil, fmt.Errorf("第%d行：每跳需填写 query 和 keys", lineNo)
+				}
+			}
+		}
+		cases = append(cases, EvaluationCase{Hops: raw.Hops,
 			Query:                raw.Query,
 			RelevantChunkKeys:    raw.RelevantChunkKeys,
 			RelevantDocumentIDs:  raw.RelevantDocumentIDs,
@@ -144,14 +170,55 @@ func RunRetrievalEvaluation(ctx context.Context, cases []EvaluationCase, search 
 	intentCases := 0
 	intentHits := 0
 	for _, tc := range cases {
+		if ctx.Err() != nil {
+			break
+		}
 		profile := AnalyzeQueryProfile(tc.Query)
 		result := QueryEvaluationResult{
-			Query:             tc.Query,
-			Intent:            profile.Intent,
-			ExpectedNoAnswer:  tc.ExpectedNoAnswer,
-			ExpectedIntentHit: tc.ExpectedIntent == "",
+			Query:                tc.Query,
+			Intent:               profile.Intent,
+			ExpectedNoAnswer:     tc.ExpectedNoAnswer,
+			ExpectedIntentHit:    tc.ExpectedIntent == "",
+			RelevantChunkKeys:    tc.RelevantChunkKeys,
+			RelevantDocumentIDs:  tc.RelevantDocumentIDs,
+			RelevantDocumentKeys: tc.RelevantDocumentKeys,
+			Hops:                 tc.Hops,
 		}
-		retrieval, err := search(ctx, tc.Query)
+		var retrieval *KnowledgeRetrieval
+		var err error
+		if len(tc.Hops) == 0 {
+			retrieval, err = search(ctx, tc.Query)
+		} else {
+			// 固定查询逐跳回放。前一步未命中时不泄露下一步的桥接实体。
+			retrieval = &KnowledgeRetrieval{Status: StatusNoMatch}
+			result.HopHits = make([]bool, len(tc.Hops))
+			seen := map[string]bool{}
+			for i, hop := range tc.Hops {
+				if ctx.Err() != nil {
+					return report
+				}
+				var step *KnowledgeRetrieval
+				step, err = search(ctx, hop.Query)
+				if err != nil || step == nil {
+					break
+				}
+				for _, c := range step.Chunks {
+					key := ChunkKey(c.DocumentID, c.ChunkIndex)
+					for _, want := range hop.Keys {
+						if key == want {
+							result.HopHits[i] = true
+						}
+					}
+					if !seen[key] {
+						retrieval.Chunks = append(retrieval.Chunks, c)
+						seen[key] = true
+					}
+				}
+				if !result.HopHits[i] {
+					break
+				}
+			}
+		}
 		if err != nil {
 			result.Error = err.Error()
 			report.Results = append(report.Results, result)
@@ -194,8 +261,10 @@ func RunRetrievalEvaluation(ctx context.Context, cases []EvaluationCase, search 
 			chunkSums.NDCGAt10 += result.NDCGAt10
 		}
 
-		if len(tc.RelevantDocumentIDs) > 0 {
+		if len(tc.RelevantDocumentIDs) > 0 || len(tc.RelevantDocumentKeys) > 0 {
 			report.DocumentLabeledCases++
+		}
+		if len(tc.RelevantDocumentIDs) > 0 {
 			docs := make(map[int64]struct{}, len(tc.RelevantDocumentIDs))
 			for _, id := range tc.RelevantDocumentIDs {
 				docs[id] = struct{}{}

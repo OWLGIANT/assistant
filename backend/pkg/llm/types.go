@@ -23,18 +23,19 @@ const (
 
 // Message LLM 消息
 type Message struct {
-	Role    MessageRole `json:"role"`
-	Content string      `json:"content"`
-	Name    string      `json:"name,omitempty"`    // 工具调用时的函数名
-	ToolCallID string   `json:"tool_call_id,omitempty"` // 工具响应时的调用ID
-	ToolCalls  []ToolCall `json:"tool_calls,omitempty"` // 助手消息携带的工具调用指令
+	ImageDataURL string      `json:"-"`
+	Role         MessageRole `json:"role"`
+	Content      string      `json:"content"`
+	Name         string      `json:"name,omitempty"`         // 工具调用时的函数名
+	ToolCallID   string      `json:"tool_call_id,omitempty"` // 工具响应时的调用ID
+	ToolCalls    []ToolCall  `json:"tool_calls,omitempty"`   // 助手消息携带的工具调用指令
 }
 
 // ToolCall 工具调用
 type ToolCall struct {
-	ID        string                 `json:"id"`
-	Type      string                 `json:"type"` // "function"
-	Function  ToolFunction           `json:"function"`
+	ID       string       `json:"id"`
+	Type     string       `json:"type"` // "function"
+	Function ToolFunction `json:"function"`
 }
 
 // ToolFunction 工具函数
@@ -45,8 +46,8 @@ type ToolFunction struct {
 
 // Tool 工具定义
 type Tool struct {
-	Type     string       `json:"type"` // "function"
-	Function ToolSchema   `json:"function"`
+	Type     string     `json:"type"` // "function"
+	Function ToolSchema `json:"function"`
 }
 
 // ToolSchema 工具模式
@@ -67,11 +68,11 @@ type Request struct {
 
 // Response LLM 响应
 type Response struct {
-	Content   string      `json:"content"`
-	ToolCalls []ToolCall  `json:"tool_calls,omitempty"`
-	Usage     Usage       `json:"usage"`
-	Model     string      `json:"model"`
-	FinishReason string   `json:"finish_reason,omitempty"`
+	Content      string     `json:"content"`
+	ToolCalls    []ToolCall `json:"tool_calls,omitempty"`
+	Usage        Usage      `json:"usage"`
+	Model        string     `json:"model"`
+	FinishReason string     `json:"finish_reason,omitempty"`
 }
 
 // Usage Token 用量

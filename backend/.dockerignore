@@ -1,0 +1,11 @@
+# 环境文件与备份不进入镜像构建上下文。
+.env*
+**/.env*
+.git
+bin
+uploads
+data
+eval_results
+logs
+*.db*
+*.log

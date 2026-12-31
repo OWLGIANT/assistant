@@ -12,9 +12,9 @@ import (
 
 	"github.com/OWLGIANT/assistant/internal/config"
 	"github.com/OWLGIANT/assistant/internal/models"
-	"github.com/OWLGIANT/assistant/internal/services/question"
 	"github.com/OWLGIANT/assistant/internal/store"
 	"github.com/OWLGIANT/assistant/pkg/llm"
+	"github.com/OWLGIANT/assistant/pkg/question"
 	"github.com/OWLGIANT/assistant/pkg/tool"
 	"gorm.io/datatypes"
 )
@@ -28,6 +28,19 @@ const (
 	EventQuestionRequested = "QuestionRequested"
 	EventRunCompleted      = "RunCompleted"
 	EventRunError          = "RunError"
+)
+
+// RunStatus 运行状态枚举类型
+type RunStatus string
+
+const (
+	RunStatusRunning      RunStatus = "running"       // 运行中
+	RunStatusCompleted    RunStatus = "completed"     // 已完成
+	RunStatusInterrupted  RunStatus = "interrupted"   // 中断
+	RunStatusPaused       RunStatus = "paused"        // 已暂停
+	RunStatusStopped      RunStatus = "stopped"       // 已停止
+	RunStatusWaitingInput RunStatus = "waiting_input" // 等待输入
+	RunStatusError        RunStatus = "error"         // 错误
 )
 
 // StreamEvent SSE 事件（event 名 + data 载荷）。
@@ -44,6 +57,8 @@ func (e StreamEvent) Marshal() string {
 
 // RunContext 一次运行的状态；答题恢复时从 question_runs 重建。
 type RunContext struct {
+	primary            []tool.ToolSpec
+	routed             bool
 	RunID              string
 	SessionID          string
 	Messages           []llm.Message
@@ -56,12 +71,16 @@ type RunContext struct {
 	LastHadToolCall    bool
 	Persisted          bool
 	StreamOutput       bool
+	ProviderKeyID      int64
+	ModelConfigID      int64      // 模型管理：模型条目 ID，恢复运行时据此重建客户端
+	ProviderClient     llm.Client `json:"-"`
+	PartialText        string
 	SearchCache        map[string]string
 	SearchCacheReady   bool
 	UserID             string
 	Question           string
 	Model              string
-	Status             string // running/waiting_input/completed/error
+	Status             RunStatus // 运行状态：running/completed/interrupted/paused/stopped/waiting_input/error
 	ErrorMessage       string
 	StartedAt          time.Time
 	Steps              []map[string]interface{}
@@ -69,6 +88,8 @@ type RunContext struct {
 	PriorDurationMs    int
 	KnowledgeCitations []map[string]interface{}
 	ToolPolicy         *tool.Policy
+	declared           map[string]bool
+	discovered         []tool.ToolSpec
 }
 
 // Runner Agent 运行器。
@@ -216,15 +237,15 @@ func (r *Runner) PersistRun(ctx *RunContext, recordUsage bool) {
 	stepsJSON, _ := json.Marshal(ctx.Steps)
 	toolsJSON, _ := json.Marshal(ctx.Tools)
 	citationsJSON, _ := json.Marshal(ctx.KnowledgeCitations)
-	_, _ = r.store.SaveAgentTrace(&store.AgentTraceModel{
+	_, _ = r.store.SaveAgentTrace(&models.AgentTrace{
 		RunID: ctx.RunID, UserID: ctx.UserID, SessionID: ctx.SessionID,
-		Question: ctx.Question, Answer: ctx.FinalText, Status: ctx.Status,
+		Question: ctx.Question, Answer: ctx.FinalText, Status: string(ctx.Status),
 		Steps: stepsJSON, Tools: toolsJSON, StepsCount: ctx.Turns,
 		TokensIn: ctx.Usage.InputTokens, TokensOut: ctx.Usage.OutputTokens,
 		DurationMs: r.durationMs(ctx), KnowledgeCitations: citationsJSON,
 	})
 	_ = r.store.TouchChatSession(ctx.SessionID, nil)
-	if recordUsage && (ctx.Status == "completed" || ctx.Status == "error") {
+	if recordUsage && (ctx.Status == RunStatusCompleted || ctx.Status == RunStatusError) {
 		_, _ = r.store.SaveUsage(&store.UsageModel{
 			RunID: ctx.RunID, UserID: ctx.UserID, Question: ctx.Question, Model: model,
 			TokensIn: ctx.Usage.InputTokens, TokensOut: ctx.Usage.OutputTokens, Steps: ctx.Turns,
@@ -239,7 +260,7 @@ func (r *Runner) PersistRun(ctx *RunContext, recordUsage bool) {
 func (r *Runner) recordExecution(ctx *RunContext, model string) {
 	status := models.ExecutionStatusCompleted
 	errorMsg := ""
-	if ctx.Status == "error" {
+	if ctx.Status == RunStatusError {
 		status = models.ExecutionStatusFailed
 		errorMsg = ctx.ErrorMessage
 	}
@@ -283,7 +304,11 @@ func (r *Runner) recordExecution(ctx *RunContext, model string) {
 
 // saveQuestion 保存等待作答的暂停点。
 func (r *Runner) saveQuestion(ctx *RunContext, callID string, q *question.ChatQuestion, messages []llm.Message) error {
-	qJSON, _ := json.Marshal(q)
+	var research json.RawMessage
+	if ctx.ToolPolicy != nil && ctx.ToolPolicy.KnowledgeSearch != nil && ctx.ToolPolicy.SaveResearch != nil {
+		research = ctx.ToolPolicy.SaveResearch()
+	}
+	qJSON, _ := json.Marshal(question.Checkpoint{Research: research, ChatQuestion: *q, ProviderKeyID: ctx.ProviderKeyID, ModelConfigID: ctx.ModelConfigID})
 	msgsJSON := question.SerializeMessages(messages)
 	_, err := r.store.CreateQuestionRun(&store.QuestionRunModel{
 		RunID: ctx.RunID, SessionID: ctx.SessionID, QuestionID: q.QuestionID,
@@ -331,7 +356,7 @@ func (r *Runner) handleAskUser(ctx *RunContext, call llm.ToolCall, toolCalls []l
 }
 
 // runTool 执行单个工具调用，返回结果、错误、耗时和是否命中搜索缓存。
-func (r *Runner) runTool(ctx *RunContext, call llm.ToolCall) (string, string, int, bool) {
+func (r *Runner) runTool(parent context.Context, ctx *RunContext, call llm.ToolCall) (string, string, int, bool) {
 	started := time.Now()
 	name := call.Function.Name
 	if name == "web_search" {
@@ -351,11 +376,39 @@ func (r *Runner) runTool(ctx *RunContext, call llm.ToolCall) (string, string, in
 	}
 
 	var result string
-	if ctx.ToolPolicy == nil || ctx.ToolPolicy.AllowsName(name) {
+	if !ctx.declared[name] {
+		result = tool.JSONError("本轮未加载该工具，请先搜索可用工具")
+		cached = false
+	} else if name == tool.KnowledgeName && ctx.ToolPolicy.KnowledgeSearch != nil {
+		var refs []map[string]interface{}
+		var done bool
+		result, refs, done = ctx.ToolPolicy.KnowledgeSearch(parent, call.Function.Arguments)
+		ctx.KnowledgeCitations = append(ctx.KnowledgeCitations, refs...)
+		if done {
+			ctx.ToolPolicy.KnowledgeSearch = nil
+			delete(ctx.declared, name)
+		}
+	} else if name == tool.SearchName {
+		query, _ := call.Function.Arguments["query"].(string)
+		if strings.TrimSpace(query) == "" || len([]rune(query)) > 256 {
+			result = tool.JSONError("请提供 1 至 256 字的搜索关键词")
+		} else {
+			matches := ctx.ToolPolicy.Hybrid(parent, r.cfg, query, nil)
+			names := make([]string, 0, len(matches))
+			for _, spec := range matches {
+				names = append(names, spec.Name)
+			}
+			if len(matches) > 0 {
+				ctx.discovered = matches
+			}
+			data, _ := json.Marshal(map[string]interface{}{"tools": names})
+			result = string(data)
+		}
+	} else if ctx.ToolPolicy.AllowsName(name) {
 		if cached {
 			result = cachedResult
 		} else {
-			result = tool.ExecuteTool(context.Background(), name, call.Function.Arguments)
+			result = tool.ExecuteTool(parent, name, call.Function.Arguments)
 		}
 	} else {
 		result = ctx.ToolPolicy.Rejection(name)
@@ -382,7 +435,14 @@ func (r *Runner) runLLMTurn(ctx context.Context, rc *RunContext, out chan<- Stre
 	rc.PendingQuestion = nil
 	rc.LastHadToolCall = false
 
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	turn, err := r.invokeModel(ctx, rc, out, allowTools)
+	if ctx.Err() != nil {
+		rc.PartialText += turn.text
+		return ctx.Err()
+	}
 	if err != nil {
 		return err
 	}
@@ -390,7 +450,8 @@ func (r *Runner) runLLMTurn(ctx context.Context, rc *RunContext, out chan<- Stre
 
 	// 4a. 没有工具调用：最终回答，保存后结束。
 	if len(turn.toolCalls) == 0 {
-		msg := llm.Message{Role: llm.RoleAssistant, Content: turn.text}
+		rc.FinalText = rc.PartialText + turn.text
+		msg := llm.Message{Role: llm.RoleAssistant, Content: rc.FinalText}
 		records := messageRecords([]llm.Message{msg}, &turn.usage)
 		if len(rc.KnowledgeCitations) > 0 {
 			cj, _ := json.Marshal(rc.KnowledgeCitations)
@@ -406,7 +467,7 @@ func (r *Runner) runLLMTurn(ctx context.Context, rc *RunContext, out chan<- Stre
 
 	// 4b. ask_user。
 	var askCall *llm.ToolCall
-	if rc.ToolPolicy == nil || rc.ToolPolicy.AllowsName("ask_user") {
+	if allowTools && (rc.ToolPolicy == nil || (rc.declared["ask_user"] && rc.ToolPolicy.AllowsName("ask_user"))) {
 		for i := range turn.toolCalls {
 			if turn.toolCalls[i].Function.Name == "ask_user" {
 				askCall = &turn.toolCalls[i]
@@ -427,7 +488,7 @@ func (r *Runner) runLLMTurn(ctx context.Context, rc *RunContext, out chan<- Stre
 	}
 
 	// 4c. 普通工具。
-	r.executeToolCalls(rc, out, &messages, turn)
+	r.executeToolCalls(ctx, rc, out, &messages, turn)
 	rc.Messages = messages
 	r.PersistNewMessages(rc, messages[previousCount:], &turn.usage)
 	return nil
@@ -436,8 +497,28 @@ func (r *Runner) runLLMTurn(ctx context.Context, rc *RunContext, out chan<- Stre
 // invokeModel 执行一次模型调用（按运行配置走流式或非流式），汇总为 modelTurn。
 func (r *Runner) invokeModel(ctx context.Context, rc *RunContext, out chan<- StreamEvent, allowTools bool) (modelTurn, error) {
 	req := llm.Request{Messages: rc.Messages, Temperature: r.cfg.LLMTemperature}
+	if rc.PartialText != "" {
+		req.Messages = append(append([]llm.Message{}, rc.Messages...), llm.Message{Role: llm.RoleAssistant, Content: rc.PartialText},
+			llm.Message{Role: llm.RoleUser, Content: "请从中断处继续，不要重复上文或已完成的操作。"})
+	}
+	rc.declared = make(map[string]bool)
 	if allowTools && rc.ToolPolicy != nil {
-		req.Tools = policyToLLMTools(rc.ToolPolicy)
+		query := rc.Question
+		for i := len(rc.Messages) - 1; i >= 0; i-- {
+			if rc.Messages[i].Role == llm.RoleUser {
+				query = rc.Messages[i].Content
+				break
+			}
+		}
+		if !rc.routed {
+			rc.primary = rc.ToolPolicy.Hybrid(ctx, r.cfg, query, rc.ToolPolicy.QueryVector)
+			rc.routed = true
+		}
+		specs := rc.ToolPolicy.SelectSpecs(rc.primary, rc.discovered)
+		for _, spec := range specs {
+			rc.declared[spec.Name] = true
+		}
+		req.Tools = specsToLLMTools(specs)
 	}
 
 	turn := modelTurn{}
@@ -504,13 +585,17 @@ func (r *Runner) recordTurnState(rc *RunContext, turn modelTurn) {
 }
 
 // executeToolCalls 执行全部普通工具调用，发出开始/完成事件并追加工具结果消息。
-func (r *Runner) executeToolCalls(rc *RunContext, out chan<- StreamEvent, messages *[]llm.Message, turn modelTurn) {
+func (r *Runner) executeToolCalls(ctx context.Context, rc *RunContext, out chan<- StreamEvent, messages *[]llm.Message, turn modelTurn) {
 	for _, call := range turn.toolCalls {
+		if ctx.Err() != nil {
+			*messages = append(*messages, toolMessage(call, "用户已中断，未执行"))
+			continue
+		}
 		out <- StreamEvent{Event: EventToolCallStarted, Data: map[string]interface{}{
 			"tool_call_id": call.ID, "tool_name": call.Function.Name,
 			"tool_args": jsonArgs(call.Function.Arguments),
 		}}
-		result, errMsg, durationMs, cached := r.runTool(rc, call)
+		result, errMsg, durationMs, cached := r.runTool(ctx, rc, call)
 		rc.Tools = append(rc.Tools, map[string]interface{}{
 			"tool_call_id": call.ID, "name": call.Function.Name,
 			"arguments": call.Function.Arguments, "result": truncateRun(result, 4000),
@@ -532,9 +617,9 @@ func (r *Runner) executeToolCalls(rc *RunContext, out chan<- StreamEvent, messag
 	}
 }
 
-func policyToLLMTools(p *tool.Policy) []llm.Tool {
+func specsToLLMTools(specs []tool.ToolSpec) []llm.Tool {
 	var out []llm.Tool
-	for _, spec := range p.EnabledSpecs() {
+	for _, spec := range specs {
 		out = append(out, llm.Tool{
 			Type: "function",
 			Function: llm.ToolSchema{
@@ -560,8 +645,16 @@ func truncateRun(s string, n int) string {
 
 // StreamUntilPause 运行工具循环，直到回答完成、等待用户输入或达到轮数上限。
 func (r *Runner) StreamUntilPause(ctx context.Context, rc *RunContext, out chan<- StreamEvent) {
-	for rc.ToolTurns < r.maxToolTurns {
+	turnLimit := r.maxToolTurns
+	if rc.ToolPolicy != nil && rc.ToolPolicy.ResearchDepth == 6 {
+		turnLimit = max(turnLimit, 6)
+	}
+	for rc.ToolTurns < turnLimit {
 		if err := r.runLLMTurn(ctx, rc, out, true); err != nil {
+			if ctx.Err() != nil {
+				rc.Status = RunStatusInterrupted
+				return
+			}
 			r.failRun(rc, out, err, "模型调用失败")
 			return
 		}
@@ -569,35 +662,39 @@ func (r *Runner) StreamUntilPause(ctx context.Context, rc *RunContext, out chan<
 			break
 		}
 	}
-	if rc.PendingQuestion == nil && rc.ToolTurns >= r.maxToolTurns && rc.LastHadToolCall {
+	if rc.PendingQuestion == nil && rc.ToolTurns >= turnLimit && rc.LastHadToolCall {
 		// 达到工具轮数上限：不允许再调用工具，强制生成最终回答。
 		rc.Messages = append(rc.Messages, llm.Message{
 			Role:    llm.RoleUser,
 			Content: "工具调用轮数已达上限,请基于已有信息直接给出最终回答,不要再调用工具。",
 		})
 		if err := r.runLLMTurn(ctx, rc, out, false); err != nil {
+			if ctx.Err() != nil {
+				rc.Status = RunStatusInterrupted
+				return
+			}
 			r.failRun(rc, out, err, "模型调用失败")
 			return
 		}
 	}
 
 	if rc.PendingQuestion != nil {
-		rc.Status = "waiting_input"
+		rc.Status = RunStatusWaitingInput
 	} else {
-		rc.Status = "completed"
+		rc.Status = RunStatusCompleted
 		if rc.Persisted {
-			_ = r.store.UpdateQuestionRun(rc.RunID, map[string]interface{}{"status": "completed"})
+			_ = r.store.UpdateQuestionRun(rc.RunID, map[string]interface{}{"status": string(RunStatusCompleted)})
 		}
 	}
 	r.PersistRun(rc, true)
 }
 
 func (r *Runner) failRun(rc *RunContext, out chan<- StreamEvent, err error, prefix string) {
-	rc.Status = "error"
+	rc.Status = RunStatusError
 	rc.ErrorMessage = truncateRun(err.Error(), 2000)
 	rc.Steps = append(rc.Steps, map[string]interface{}{"error": rc.ErrorMessage})
 	if rc.Persisted {
-		_ = r.store.UpdateQuestionRun(rc.RunID, map[string]interface{}{"status": "error"})
+		_ = r.store.UpdateQuestionRun(rc.RunID, map[string]interface{}{"status": string(RunStatusError)})
 	}
 	r.PersistRun(rc, true)
 	out <- ErrorEvent(rc.RunID, prefix, err)
@@ -606,7 +703,7 @@ func (r *Runner) failRun(rc *RunContext, out chan<- StreamEvent, err error, pref
 // StreamWithErrors 执行剩余流程，统一处理流式错误与完成事件。
 func (r *Runner) StreamWithErrors(ctx context.Context, rc *RunContext, out chan<- StreamEvent, errorPrefix string) {
 	r.StreamUntilPause(ctx, rc, out)
-	if rc.PendingQuestion == nil && rc.Status != "error" {
+	if rc.Status == RunStatusCompleted {
 		out <- CompletedEvent(rc.RunID, rc.SessionID, rc.FinalText, rc.KnowledgeCitations)
 	}
 }

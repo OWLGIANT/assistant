@@ -108,7 +108,7 @@ func (s *EvaluationService) UploadDataset(ctx context.Context, req *UploadDatase
 			continue
 		}
 		// 至少要有一种标注（chunk keys、document ids、document keys或no_answer）
-		hasLabel := len(c.RelevantChunkKeys) > 0 ||
+		hasLabel := len(c.Hops) > 0 || len(c.RelevantChunkKeys) > 0 ||
 			len(c.RelevantDocumentIDs) > 0 ||
 			len(c.RelevantDocumentKeys) > 0 ||
 			c.ExpectedNoAnswer
@@ -157,7 +157,7 @@ type ListDatasetsRequest struct {
 // ListDatasetsResponse 列出测评集响应。
 type ListDatasetsResponse struct {
 	Items []*store.EvaluationDataset `json:"items"`
-	Total int64                       `json:"total"`
+	Total int64                      `json:"total"`
 }
 
 // ListDatasets 列出测评数据集。
@@ -272,6 +272,13 @@ func (s *EvaluationService) CreateRun(ctx context.Context, req *CreateRunRequest
 		return nil, fmt.Errorf("无权访问该测评集")
 	}
 
+	if dataset.KnowledgeBaseID != nil && *dataset.KnowledgeBaseID != req.KnowledgeBaseID {
+		return nil, fmt.Errorf("测评集与目标知识库不匹配")
+	}
+	kb, err := s.store.GetKnowledgeBase(req.KnowledgeBaseID, req.UserID)
+	if err != nil || !kb.Enabled || (!kb.IsOwner && kb.Visibility != "public") {
+		return nil, fmt.Errorf("知识库不可用")
+	}
 	// 2. 获取当前RAG配置
 	ragSettings, err := s.knowledgeService.GetRAGSettings(req.UserID)
 	if err != nil {
@@ -281,6 +288,19 @@ func (s *EvaluationService) CreateRun(ctx context.Context, req *CreateRunRequest
 	// 3. 应用config_override
 	if req.ConfigOverride != nil {
 		for k, v := range req.ConfigOverride {
+			switch k {
+			case "hybrid_enabled", "rerank_enabled", "graph_enabled", "parent_child_enabled", "adaptive_retrieval_enabled":
+				if _, ok := v.(bool); !ok {
+					return nil, fmt.Errorf("无效开关 %s", k)
+				}
+			case "top_k":
+				n, ok := v.(float64)
+				if !ok || n < 1 || n > 50 || n != float64(int(n)) {
+					return nil, fmt.Errorf("top_k 应为 1 至 50 的整数")
+				}
+			default:
+				return nil, fmt.Errorf("不支持覆盖 %s", k)
+			}
 			ragSettings[k] = v
 		}
 	}
@@ -308,7 +328,9 @@ func (s *EvaluationService) CreateRun(ctx context.Context, req *CreateRunRequest
 	}
 
 	// 6. 启动goroutine异步执行测评
-	go s.executeRun(context.Background(), run.ID)
+	job, cancel := context.WithCancel(context.Background())
+	s.cancellations.Store(run.ID, cancel)
+	go func() { defer cancel(); defer s.cancellations.Delete(run.ID); s.executeRun(job, run.ID) }()
 
 	return &CreateRunResponse{Run: run}, nil
 }
@@ -366,6 +388,11 @@ func (s *EvaluationService) executeRun(ctx context.Context, runID int64) {
 
 	// 5. 创建 Retriever 实例（用于执行检索）
 	retriever := retrieve.NewRetriever(s.store, s.cfg)
+	settings := retrieve.EnvRAGSettings(s.cfg)
+	if err := json.Unmarshal(run.ConfigSnapshot, &settings); err != nil {
+		_ = s.store.UpdateRunError(ctx, runID, "测评快照解析失败")
+		return
+	}
 	userID := run.UserID
 	var knowledgeBaseIDs []int64
 	if run.KnowledgeBaseID != nil {
@@ -373,21 +400,28 @@ func (s *EvaluationService) executeRun(ctx context.Context, runID int64) {
 	}
 
 	// 创建一个包装的 SearchFunc，支持进度回调
+	totalSearches := 0
+	for _, tc := range cases {
+		totalSearches += max(1, len(tc.Hops))
+	}
 	currentCase := 0
 	lastReportedProgress := 0
 	searchFunc := func(ctx context.Context, query string) (*retrieve.KnowledgeRetrieval, error) {
 		// 调用 retriever 执行检索
-		result := retriever.RetrieveKnowledge(ctx, query, userID, knowledgeBaseIDs)
+		result := retriever.RetrieveKnowledgeWithOverrides(ctx, query, userID, knowledgeBaseIDs, retrieve.RetrievalOverrides{Settings: &settings})
 
 		// 更新进度（每 10% 更新一次）
 		currentCase++
-		progress := currentCase * 100 / len(cases)
+		progress := currentCase * 100 / totalSearches
 		if progress-lastReportedProgress >= 10 {
-			_ = s.store.UpdateRunStatus(ctx, runID, "running", progress, currentCase)
+			_ = s.store.UpdateRunStatus(ctx, runID, "running", progress, progress*len(cases)/100)
 			lastReportedProgress = progress
 			log.Printf("[EvaluationService] Run %d 进度: %d%% (%d/%d)", runID, progress, currentCase, len(cases))
 		}
 
+		if result.Status == retrieve.StatusDisabled || result.Status == retrieve.StatusError {
+			return nil, fmt.Errorf("检索不可用 (%s) %s", result.Status, result.ErrorMessage)
+		}
 		return result, nil
 	}
 
@@ -395,6 +429,9 @@ func (s *EvaluationService) executeRun(ctx context.Context, runID int64) {
 	log.Printf("[EvaluationService] Run %d 开始执行测评，共 %d 个样本", runID, len(cases))
 	report := retrieve.RunRetrievalEvaluation(ctx, cases, searchFunc)
 
+	if ctx.Err() != nil {
+		return
+	}
 	// 7. 转换并保存报告
 	dbReport := s.convertToDBReport(runID, &report)
 	if err := s.store.SaveReport(ctx, dbReport); err != nil {
@@ -403,7 +440,7 @@ func (s *EvaluationService) executeRun(ctx context.Context, runID int64) {
 	}
 
 	// 8. 转换并批量保存结果
-	dbResults := s.convertToDBResults(dbReport.ID, report.Results)
+	dbResults := s.convertToDBResults(dbReport.ID, report.Results, cases)
 	if err := s.store.CreateResults(ctx, dbReport.ID, dbResults); err != nil {
 		_ = s.store.UpdateRunError(ctx, runID, fmt.Sprintf("保存测评结果失败: %v", err))
 		return
@@ -468,11 +505,12 @@ func (s *EvaluationService) ListRuns(ctx context.Context, req *ListRunsRequest) 
 	}, nil
 }
 
-// GetRunResponse 获取测评任务响应（包含完整报告）。
+// GetRunResponse 获取测评任务响应（包含完整报告和原始标注）。
 type GetRunResponse struct {
 	Run     *store.EvaluationRun      `json:"run"`
 	Report  *store.EvaluationReport   `json:"report,omitempty"`
 	Results []*store.EvaluationResult `json:"results,omitempty"`
+	Cases   []retrieve.EvaluationCase `json:"cases,omitempty"` // 原始标注
 }
 
 // GetRun 获取测评任务详情（包含完整报告和结果）。
@@ -492,7 +530,7 @@ func (s *EvaluationService) GetRun(ctx context.Context, runID int64, userID stri
 		Run: &runWithReport.EvaluationRun,
 	}
 
-	// 3. 如果status='completed'，获取report和results
+	// 3. 如果status='completed'，获取report、results和cases
 	if runWithReport.Status == "completed" {
 		report, err := s.store.GetReportByRunID(ctx, runID)
 		if err != nil {
@@ -506,6 +544,25 @@ func (s *EvaluationService) GetRun(ctx context.Context, runID int64, userID stri
 				return nil, fmt.Errorf("获取测评结果失败: %w", err)
 			}
 			resp.Results = results
+
+			// 读取原始测评集文件，获取标注信息
+			dataset, err := s.store.GetDataset(ctx, runWithReport.DatasetID)
+			if err != nil {
+				log.Printf("[EvaluationService] 获取测评集失败: %v", err)
+			} else {
+				file, err := os.Open(dataset.FilePath)
+				if err != nil {
+					log.Printf("[EvaluationService] 打开测评文件失败: %v", err)
+				} else {
+					defer file.Close()
+					cases, err := retrieve.LoadEvaluationCasesJSONL(file)
+					if err != nil {
+						log.Printf("[EvaluationService] 解析测评文件失败: %v", err)
+					} else {
+						resp.Cases = cases
+					}
+				}
+			}
 		}
 	}
 
@@ -570,44 +627,44 @@ func (s *EvaluationService) convertToDBReport(runID int64, report *retrieve.Eval
 		NoAnswerCases:        report.NoAnswerCases,
 	}
 
-	// 转换 float64 为 *float64（只有非零值才设置指针）
-	if report.AvgRecallAt5 > 0 {
+	// 只要存在对应标注就保留零分，未标注项为空
+	if report.ChunkLabeledCases > 0 {
 		v := report.AvgRecallAt5
 		dbReport.AvgRecallAt5 = &v
 	}
-	if report.AvgRecallAt10 > 0 {
+	if report.ChunkLabeledCases > 0 {
 		v := report.AvgRecallAt10
 		dbReport.AvgRecallAt10 = &v
 	}
-	if report.AvgRecallAt30 > 0 {
+	if report.ChunkLabeledCases > 0 {
 		v := report.AvgRecallAt30
 		dbReport.AvgRecallAt30 = &v
 	}
-	if report.AvgPrecisionAt5 > 0 {
+	if report.ChunkLabeledCases > 0 {
 		v := report.AvgPrecisionAt5
 		dbReport.AvgPrecisionAt5 = &v
 	}
-	if report.AvgMRRAt10 > 0 {
+	if report.ChunkLabeledCases > 0 {
 		v := report.AvgMRRAt10
 		dbReport.AvgMRRAt10 = &v
 	}
-	if report.AvgNDCGAt10 > 0 {
+	if report.ChunkLabeledCases > 0 {
 		v := report.AvgNDCGAt10
 		dbReport.AvgNDCGAt10 = &v
 	}
-	if report.DocumentHitRate > 0 {
+	if report.DocumentLabeledCases > 0 {
 		v := report.DocumentHitRate
 		dbReport.DocumentHitRate = &v
 	}
-	if report.AvgDocumentRecallAt10 > 0 {
+	if report.DocumentKeyLabeledCases > 0 {
 		v := report.AvgDocumentRecallAt10
 		dbReport.AvgDocumentRecallAt10 = &v
 	}
-	if report.AvgDocumentMRRAt10 > 0 {
+	if report.DocumentKeyLabeledCases > 0 {
 		v := report.AvgDocumentMRRAt10
 		dbReport.AvgDocumentMRRAt10 = &v
 	}
-	if report.NoAnswerAccuracy > 0 {
+	if report.NoAnswerCases > 0 {
 		v := report.NoAnswerAccuracy
 		dbReport.NoAnswerAccuracy = &v
 	}
@@ -620,64 +677,61 @@ func (s *EvaluationService) convertToDBReport(runID int64, report *retrieve.Eval
 }
 
 // convertToDBResults 将 []retrieve.QueryEvaluationResult 转换为 []*store.EvaluationResult。
-func (s *EvaluationService) convertToDBResults(reportID int64, results []retrieve.QueryEvaluationResult) []*store.EvaluationResult {
+func (s *EvaluationService) convertToDBResults(reportID int64, results []retrieve.QueryEvaluationResult, cases []retrieve.EvaluationCase) []*store.EvaluationResult {
 	dbResults := make([]*store.EvaluationResult, 0, len(results))
 
-	for _, r := range results {
+	for i, r := range results {
+		tc := cases[i]
 		dbResult := &store.EvaluationResult{
-			ReportID:           reportID,
-			Query:              r.Query,
-			Intent:             r.Intent,
-			RetrievedKeys:      r.RetrievedKeys,
-			DocumentHit:        r.DocumentHit,
-			ExpectedNoAnswer:   r.ExpectedNoAnswer,
-			NoAnswerCorrect:    r.NoAnswerCorrect,
-			ExpectedIntentHit:  r.ExpectedIntentHit,
-			Error:              r.Error,
+			ReportID:          reportID,
+			Query:             r.Query,
+			Intent:            r.Intent,
+			RetrievedKeys:     r.RetrievedKeys,
+			RetrievedDocIDs:   r.RetrievedDocIDs,
+			DocumentHit:       r.DocumentHit,
+			ExpectedNoAnswer:  r.ExpectedNoAnswer,
+			NoAnswerCorrect:   r.NoAnswerCorrect,
+			ExpectedIntentHit: r.ExpectedIntentHit,
+			Error:             r.Error,
 		}
 
-		// 转换 []int64 为 []int
-		if len(r.RetrievedDocIDs) > 0 {
-			dbResult.RetrievedDocIDs = make([]int, len(r.RetrievedDocIDs))
-			for i, id := range r.RetrievedDocIDs {
-				dbResult.RetrievedDocIDs[i] = int(id)
-			}
-		}
-
-		// 转换 float64 为 *float64（只有非零值才设置指针）
-		if r.RecallAt5 > 0 {
+		// 只要存在对应标注就保留零分，未标注项为空
+		if r.Error == "" && len(tc.RelevantChunkKeys) > 0 {
 			v := r.RecallAt5
 			dbResult.RecallAt5 = &v
 		}
-		if r.RecallAt10 > 0 {
+		if r.Error == "" && len(tc.RelevantChunkKeys) > 0 {
 			v := r.RecallAt10
 			dbResult.RecallAt10 = &v
 		}
-		if r.RecallAt30 > 0 {
+		if r.Error == "" && len(tc.RelevantChunkKeys) > 0 {
 			v := r.RecallAt30
 			dbResult.RecallAt30 = &v
 		}
-		if r.PrecisionAt5 > 0 {
+		if r.Error == "" && len(tc.RelevantChunkKeys) > 0 {
 			v := r.PrecisionAt5
 			dbResult.PrecisionAt5 = &v
 		}
-		if r.MRRAt10 > 0 {
+		if r.Error == "" && len(tc.RelevantChunkKeys) > 0 {
 			v := r.MRRAt10
 			dbResult.MRRAt10 = &v
 		}
-		if r.NDCGAt10 > 0 {
+		if r.Error == "" && len(tc.RelevantChunkKeys) > 0 {
 			v := r.NDCGAt10
 			dbResult.NDCGAt10 = &v
 		}
-		if r.DocumentRecallAt10 > 0 {
+		if r.Error == "" && len(tc.RelevantDocumentKeys) > 0 {
 			v := r.DocumentRecallAt10
 			dbResult.DocumentRecallAt10 = &v
 		}
-		if r.DocumentMRRAt10 > 0 {
+		if r.Error == "" && len(tc.RelevantDocumentKeys) > 0 {
 			v := r.DocumentMRRAt10
 			dbResult.DocumentMRRAt10 = &v
 		}
 
+		if len(r.HopHits) > 0 {
+			dbResult.HopHits, _ = json.Marshal(r.HopHits)
+		}
 		dbResults = append(dbResults, dbResult)
 	}
 

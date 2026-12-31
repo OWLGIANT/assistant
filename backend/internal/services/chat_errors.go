@@ -1,7 +1,9 @@
 package services
 
 import (
-	"github.com/OWLGIANT/assistant/internal/services/question"
+	"errors"
+	"github.com/OWLGIANT/assistant/internal/store"
+	"github.com/OWLGIANT/assistant/pkg/question"
 	"gorm.io/gorm"
 )
 
@@ -23,6 +25,9 @@ func (e *httpError) Error() string { return e.msg }
 
 // HTTPStatus 提取业务错误对应的 HTTP 状态码。
 func HTTPStatus(err error) int {
+	if errors.Is(err, store.ErrKnowledgeIndexBusy) {
+		return 409
+	}
 	if he, ok := err.(*httpError); ok {
 		return he.status
 	}

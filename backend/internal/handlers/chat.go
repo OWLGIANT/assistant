@@ -5,8 +5,8 @@ import (
 
 	"github.com/OWLGIANT/assistant/internal/config"
 	"github.com/OWLGIANT/assistant/internal/services"
-	"github.com/OWLGIANT/assistant/internal/services/question"
 	"github.com/OWLGIANT/assistant/internal/store"
+	"github.com/OWLGIANT/assistant/pkg/question"
 	"github.com/OWLGIANT/assistant/pkg/runner"
 	"github.com/gin-gonic/gin"
 )
@@ -27,9 +27,13 @@ func NewChatHandler(st *store.Store, cfg *config.Settings) *ChatHandler {
 
 // ChatRunRequest 聊天请求（对齐 Python ChatRunRequest）
 type ChatRunRequest struct {
-	Message          string  `json:"message"`            // 用户消息内容
-	SessionID        string  `json:"session_id"`         // 会话ID（可选，新会话留空）
-	AgentID          string  `json:"agent_id"`           // Agent ID（默认：llm）
+	ProviderKeyID    int64   `json:"provider_key_id"`
+	ModelConfigID    int64   `json:"model_config_id"` // 模型管理：模型条目 ID，0 表示默认
+	Message          string  `json:"message"`         // 用户消息内容
+	SessionID        string  `json:"session_id"`      // 会话ID（可选，新会话留空）
+	AgentID          string  `json:"agent_id"`        // Agent ID（默认：llm）
+	DeepResearch     bool    `json:"deep_research"`
+	KnowledgeAuto    bool    `json:"knowledge_auto"`
 	KnowledgeBaseIDs []int64 `json:"knowledge_base_ids"` // 知识库ID列表
 	Stream           bool    `json:"stream"`             // 是否流式输出
 }
@@ -120,12 +124,7 @@ func (h *ChatHandler) AnswerQuestion(c *gin.Context) {
 		CustomText:     req.CustomText,
 		Skipped:        req.Skipped,
 	}
-	rc, err := h.svc.PrepareAnswer(questionID, answer, CurrentUserID(c))
-	if err != nil {
-		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
-		return
-	}
-	ch, err := h.svc.ResumeAnswerStream(c.Request.Context(), rc)
+	ch, err := h.svc.AnswerStream(c.Request.Context(), questionID, answer, CurrentUserID(c))
 	if err != nil {
 		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
 		return
@@ -255,7 +254,79 @@ func (h *ChatHandler) DeleteSessionsBatch(c *gin.Context) {
 // toServiceReq 把接口请求转换为服务层请求，用户 ID 一律取自登录令牌。
 func toServiceReq(req ChatRunRequest, userID string) services.ChatRequest {
 	return services.ChatRequest{
-		Message: req.Message, SessionID: req.SessionID, UserID: userID,
-		AgentID: req.AgentID, KnowledgeBaseIDs: req.KnowledgeBaseIDs, Stream: req.Stream,
+		ProviderKeyID: req.ProviderKeyID, ModelConfigID: req.ModelConfigID, Message: req.Message, SessionID: req.SessionID, UserID: userID,
+		AgentID: req.AgentID, DeepResearch: req.DeepResearch, KnowledgeAuto: req.KnowledgeAuto, KnowledgeBaseIDs: req.KnowledgeBaseIDs, Stream: req.Stream,
 	}
+}
+
+func (h *ChatHandler) State(c *gin.Context) {
+	if h.svc == nil {
+		c.JSON(503, gin.H{"detail": "LLM 未配置"})
+		return
+	}
+	state, err := h.svc.ChatState(c.Param("session_id"), CurrentUserID(c))
+	if err != nil {
+		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, state)
+}
+
+func (h *ChatHandler) Queue(c *gin.Context) {
+	if h.svc == nil {
+		c.JSON(503, gin.H{"detail": "LLM 未配置"})
+		return
+	}
+	var input ChatRunRequest
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(422, gin.H{"detail": "消息格式错误"})
+		return
+	}
+	input.SessionID = c.Param("session_id")
+	item, err := h.svc.QueuePrompt(toServiceReq(input, CurrentUserID(c)))
+	if err != nil {
+		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
+		return
+	}
+	c.JSON(http.StatusCreated, item)
+}
+
+func (h *ChatHandler) Control(c *gin.Context) {
+	if h.svc == nil {
+		c.JSON(503, gin.H{"detail": "LLM 未配置"})
+		return
+	}
+	var input struct {
+		Action string `json:"action" binding:"required,oneof=pause resume stop next withdraw dequeue hold release"`
+		RunID  string `json:"run_id"`
+		ID     int64  `json:"id"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(422, gin.H{"detail": "操作参数错误"})
+		return
+	}
+	session, user := c.Param("session_id"), CurrentUserID(c)
+	ctx := c.Request.Context()
+	var ch <-chan runner.StreamEvent
+	var err error
+	var text string
+	switch input.Action {
+	case "hold", "release":
+		err = h.svc.SetQueuePaused(session, user, input.Action == "hold")
+	case "withdraw", "dequeue":
+		text, err = h.svc.Withdraw(ctx, session, user, input.ID, input.Action == "dequeue")
+	case "next":
+		ch, err = h.svc.SendNext(ctx, session, user, input.ID)
+	default:
+		ch, err = h.svc.Control(ctx, session, user, input.RunID, input.Action)
+	}
+	if err != nil {
+		c.JSON(services.HTTPStatus(err), gin.H{"detail": err.Error()})
+		return
+	}
+	if ch != nil {
+		streamSSE(c, ch)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": text})
 }

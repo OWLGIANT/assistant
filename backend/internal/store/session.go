@@ -276,6 +276,11 @@ func (s *Store) DeleteChatSession(sessionID, userID string) (bool, error) {
 
 	// 使用事务删除会话和消息
 	err = s.db.Transaction(func(tx *gorm.DB) error {
+		for _, model := range []interface{}{&models.QueuedPrompt{}, &models.QuestionRun{}} {
+			if err := tx.Where("session_id = ?", sessionID).Delete(model).Error; err != nil {
+				return err
+			}
+		}
 		// 删除关联消息
 		if err := tx.Where("session_id = ?", sessionID).Delete(&models.ChatMessage{}).Error; err != nil {
 			return err
@@ -315,6 +320,11 @@ func (s *Store) DeleteChatSessionsBatch(sessionIDs []string, userID string) (int
 	// 使用事务批量删除
 	var deletedCount int64
 	err = s.db.Transaction(func(tx *gorm.DB) error {
+		for _, model := range []interface{}{&models.QueuedPrompt{}, &models.QuestionRun{}} {
+			if err := tx.Where("session_id IN ?", validIDs).Delete(model).Error; err != nil {
+				return err
+			}
+		}
 		// 删除关联消息
 		if err := tx.Where("session_id IN ?", validIDs).Delete(&models.ChatMessage{}).Error; err != nil {
 			return err

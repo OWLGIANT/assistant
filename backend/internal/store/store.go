@@ -5,6 +5,7 @@
 package store
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"strings"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/OWLGIANT/assistant/internal/config"
 	"github.com/OWLGIANT/assistant/internal/models"
+	"github.com/OWLGIANT/assistant/migrations"
 	"gorm.io/driver/postgres"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -93,6 +95,11 @@ func initDB(cfg *config.Settings) (*gorm.DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to get database instance: %w", err)
 	}
+	// 内存 SQLite 需要保持连接，避免换连接丢表和共享缓存表锁冲突。
+	if dialector.Name() == "sqlite" && (strings.Contains(dbURL, ":memory:") || strings.Contains(dbURL, "mode=memory")) {
+		sqlDB.SetMaxOpenConns(1)
+		return db, nil
+	}
 	sqlDB.SetMaxIdleConns(10)
 	sqlDB.SetMaxOpenConns(100)
 	sqlDB.SetConnMaxLifetime(time.Hour)
@@ -107,8 +114,11 @@ func (s *Store) InitDB() error {
 	log.Println("Initializing database tables...")
 	targets := []interface{}{
 		&models.User{},
+		&models.Notification{},
+		&models.EmailVerification{},
 		&models.ChatSession{},
 		&models.ChatMessage{},
+		&models.QueuedPrompt{},
 		&models.SessionMemory{},
 		&models.MessageAnalysis{},
 		&models.KnowledgeBase{},
@@ -128,10 +138,16 @@ func (s *Store) InitDB() error {
 		&models.QuestionRun{},
 		&models.AuthSession{},
 		&models.UserLLMKey{},
+		&models.ModelProvider{},
+		&models.ModelConfig{},
 		&models.ExecutionRecord{},
 		&models.BudgetReservation{},
 		&models.ExecutionAttempt{},
 		&models.BackgroundTask{},
+	}
+	// PostgreSQL 在基础表就绪后执行内嵌 SQL 迁移，本地 SQLite 直接建表。
+	if !s.IsPostgres() {
+		targets = append(targets, &EvaluationDataset{}, &EvaluationRun{}, &EvaluationReport{}, &EvaluationResult{})
 	}
 	var failures []string
 	for _, target := range targets {
@@ -150,6 +166,17 @@ func (s *Store) InitDB() error {
 			name := fmt.Sprintf("%T", target)
 			failures = append(failures, name)
 			log.Printf("Warning: AutoMigrate failed for %s: %v", name, err)
+		}
+	}
+	if s.IsPostgres() {
+		sqlDB, err := s.db.DB()
+		if err != nil {
+			return fmt.Errorf("get database for evaluation migration: %w", err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		if err := migrations.ApplyPostgres(ctx, sqlDB); err != nil {
+			return err
 		}
 	}
 	log.Printf("Database tables initialized (%d migrated, %d skipped)",

@@ -48,11 +48,11 @@ func (h *EvaluationHandler) UploadDataset(c *gin.Context) {
 	// 2. 获取其他参数
 	name := c.PostForm("name")
 	description := c.PostForm("description")
-	userID := c.PostForm("user_id")
+	userID := CurrentUserID(c)
 
 	// 3. 验证必填字段
-	if name == "" || userID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"detail": "缺少必需参数 name 或 user_id"})
+	if name == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"detail": "缺少必需参数 name"})
 		return
 	}
 
@@ -75,10 +75,13 @@ func (h *EvaluationHandler) UploadDataset(c *gin.Context) {
 		return
 	}
 	tempPath := tempFile.Name()
-	tempFile.Close()
+	defer os.Remove(tempPath)
+	if err := tempFile.Close(); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"detail": "关闭临时文件失败"})
+		return
+	}
 
 	if err := c.SaveUploadedFile(file, tempPath); err != nil {
-		os.Remove(tempPath)
 		c.JSON(http.StatusInternalServerError, gin.H{"detail": "保存上传文件失败"})
 		return
 	}
@@ -88,7 +91,6 @@ func (h *EvaluationHandler) UploadDataset(c *gin.Context) {
 	if kbIDStr := c.PostForm("knowledge_base_id"); kbIDStr != "" {
 		kbID, err := strconv.ParseInt(kbIDStr, 10, 64)
 		if err != nil {
-			os.Remove(tempPath)
 			c.JSON(http.StatusBadRequest, gin.H{"detail": "knowledge_base_id 格式错误"})
 			return
 		}
@@ -107,7 +109,6 @@ func (h *EvaluationHandler) UploadDataset(c *gin.Context) {
 
 	result, err := h.svc.UploadDataset(c.Request.Context(), req)
 	if err != nil {
-		os.Remove(tempPath)
 		c.JSON(http.StatusInternalServerError, gin.H{"detail": err.Error()})
 		return
 	}
@@ -122,7 +123,6 @@ func (h *EvaluationHandler) UploadDataset(c *gin.Context) {
 // @Description 获取用户的测评数据集列表
 // @Tags 测评
 // @Produce json
-// @Param user_id query string true "用户ID"
 // @Param knowledge_base_id query int false "知识库ID"
 // @Param limit query int false "分页大小" default(20)
 // @Param offset query int false "偏移量" default(0)
@@ -131,11 +131,7 @@ func (h *EvaluationHandler) UploadDataset(c *gin.Context) {
 // @Router /api/v1/evaluation/datasets [get]
 func (h *EvaluationHandler) ListDatasets(c *gin.Context) {
 	// 1. 解析查询参数
-	userID := c.Query("user_id")
-	if userID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"detail": "缺少必需参数 user_id"})
-		return
-	}
+	userID := CurrentUserID(c)
 
 	// 2. 解析可选参数
 	var knowledgeBaseID *int64
@@ -176,7 +172,6 @@ func (h *EvaluationHandler) ListDatasets(c *gin.Context) {
 // @Tags 测评
 // @Produce json
 // @Param id path int true "测评集ID"
-// @Param user_id query string true "用户ID"
 // @Success 204 "删除成功"
 // @Failure 400 {object} map[string]string
 // @Failure 403 {object} map[string]string
@@ -190,12 +185,8 @@ func (h *EvaluationHandler) DeleteDataset(c *gin.Context) {
 		return
 	}
 
-	// 2. 解析查询参数
-	userID := c.Query("user_id")
-	if userID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"detail": "缺少必需参数 user_id"})
-		return
-	}
+	// 2. 使用登录用户身份
+	userID := CurrentUserID(c)
 
 	// 3. 调用 service 层
 	if err := h.svc.DeleteDataset(c.Request.Context(), id, userID); err != nil {
@@ -222,7 +213,6 @@ func (h *EvaluationHandler) DeleteDataset(c *gin.Context) {
 // @Tags 测评
 // @Produce application/x-ndjson
 // @Param id path int true "测评集ID"
-// @Param user_id query string true "用户ID"
 // @Success 200 {file} binary
 // @Failure 400 {object} map[string]string
 // @Failure 403 {object} map[string]string
@@ -236,12 +226,8 @@ func (h *EvaluationHandler) DownloadDataset(c *gin.Context) {
 		return
 	}
 
-	// 2. 解析查询参数
-	userID := c.Query("user_id")
-	if userID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"detail": "缺少必需参数 user_id"})
-		return
-	}
+	// 2. 使用登录用户身份
+	userID := CurrentUserID(c)
 
 	// 3. 调用 service 层获取文件路径
 	filePath, err := h.svc.DownloadDataset(c.Request.Context(), id, userID)
@@ -287,7 +273,6 @@ func (h *EvaluationHandler) DownloadDataset(c *gin.Context) {
 func (h *EvaluationHandler) CreateRun(c *gin.Context) {
 	// 1. 解析 JSON body
 	var body struct {
-		UserID          string                 `json:"user_id" binding:"required"`
 		DatasetID       int64                  `json:"dataset_id" binding:"required"`
 		KnowledgeBaseID int64                  `json:"knowledge_base_id" binding:"required"`
 		ConfigOverride  map[string]interface{} `json:"config_override"`
@@ -300,7 +285,7 @@ func (h *EvaluationHandler) CreateRun(c *gin.Context) {
 
 	// 2. 调用 service 层
 	req := &services.CreateRunRequest{
-		UserID:          body.UserID,
+		UserID:          CurrentUserID(c),
 		DatasetID:       body.DatasetID,
 		KnowledgeBaseID: body.KnowledgeBaseID,
 		ConfigOverride:  body.ConfigOverride,
@@ -330,7 +315,6 @@ func (h *EvaluationHandler) CreateRun(c *gin.Context) {
 // @Description 获取测评任务列表
 // @Tags 测评
 // @Produce json
-// @Param user_id query string true "用户ID"
 // @Param dataset_id query int false "测评集ID"
 // @Param knowledge_base_id query int false "知识库ID"
 // @Param status query string false "状态" Enums(pending, running, completed, failed)
@@ -341,11 +325,7 @@ func (h *EvaluationHandler) CreateRun(c *gin.Context) {
 // @Router /api/v1/evaluation/runs [get]
 func (h *EvaluationHandler) ListRuns(c *gin.Context) {
 	// 1. 解析查询参数
-	userID := c.Query("user_id")
-	if userID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"detail": "缺少必需参数 user_id"})
-		return
-	}
+	userID := CurrentUserID(c)
 
 	// 2. 解析可选参数
 	var datasetID *int64
@@ -399,7 +379,6 @@ func (h *EvaluationHandler) ListRuns(c *gin.Context) {
 // @Tags 测评
 // @Produce json
 // @Param id path int true "测评任务ID"
-// @Param user_id query string true "用户ID"
 // @Success 200 {object} services.GetRunResponse
 // @Failure 400 {object} map[string]string
 // @Failure 403 {object} map[string]string
@@ -413,12 +392,8 @@ func (h *EvaluationHandler) GetRun(c *gin.Context) {
 		return
 	}
 
-	// 2. 解析查询参数
-	userID := c.Query("user_id")
-	if userID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"detail": "缺少必需参数 user_id"})
-		return
-	}
+	// 2. 使用登录用户身份
+	userID := CurrentUserID(c)
 
 	// 3. 调用 service 层
 	result, err := h.svc.GetRun(c.Request.Context(), id, userID)
@@ -447,7 +422,6 @@ func (h *EvaluationHandler) GetRun(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param id path int true "测评任务ID"
-// @Param request body map[string]string true "请求体（user_id）"
 // @Success 200 {object} map[string]string
 // @Failure 400 {object} map[string]string
 // @Failure 403 {object} map[string]string
@@ -461,18 +435,8 @@ func (h *EvaluationHandler) CancelRun(c *gin.Context) {
 		return
 	}
 
-	// 2. 解析 JSON body
-	var body struct {
-		UserID string `json:"user_id" binding:"required"`
-	}
-
-	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"detail": "请求参数错误: " + err.Error()})
-		return
-	}
-
-	// 3. 调用 service 层
-	if err := h.svc.CancelRun(c.Request.Context(), id, body.UserID); err != nil {
+	// 2. 使用登录用户身份取消任务
+	if err := h.svc.CancelRun(c.Request.Context(), id, CurrentUserID(c)); err != nil {
 		if strings.Contains(err.Error(), "无权") {
 			c.JSON(http.StatusForbidden, gin.H{"detail": err.Error()})
 			return
@@ -500,7 +464,6 @@ func (h *EvaluationHandler) CancelRun(c *gin.Context) {
 // @Tags 测评
 // @Produce json
 // @Param id path int true "测评任务ID"
-// @Param user_id query string true "用户ID"
 // @Success 204 "删除成功"
 // @Failure 400 {object} map[string]string
 // @Failure 403 {object} map[string]string
@@ -514,12 +477,8 @@ func (h *EvaluationHandler) DeleteRun(c *gin.Context) {
 		return
 	}
 
-	// 2. 解析查询参数
-	userID := c.Query("user_id")
-	if userID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"detail": "缺少必需参数 user_id"})
-		return
-	}
+	// 2. 使用登录用户身份
+	userID := CurrentUserID(c)
 
 	// 3. 调用 service 层
 	if err := h.svc.DeleteRun(c.Request.Context(), id, userID); err != nil {

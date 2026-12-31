@@ -32,7 +32,6 @@ type knowledgeRow struct {
 	Title             string
 	KnowledgeBaseName string
 	KnowledgeBaseID   int64
-	DomainType        string
 	GameVersion       string
 	GamePlatform      string
 	PublishedAt       *string
@@ -43,11 +42,11 @@ type knowledgeRow struct {
 
 func (r knowledgeRow) record(similarity float64, matchType string) KnowledgeChunkRecord {
 	return KnowledgeChunkRecord{
-		Content: r.Content, DocumentPath: r.DocumentPath, Title: r.Title,
+		Vector: r.Embedding.Slice(), Content: r.Content, DocumentPath: r.DocumentPath, Title: r.Title,
 		Section: r.Section, ChunkIndex: r.ChunkIndex, Similarity: similarity,
 		ChunkID: r.ID, DocumentID: r.DocumentID, KnowledgeBaseID: r.KnowledgeBaseID,
-		KnowledgeBaseName: r.KnowledgeBaseName, DomainType: r.DomainType,
-		GameVersion: r.GameVersion, GamePlatform: r.GamePlatform, PublishedAt: r.PublishedAt,
+		KnowledgeBaseName: r.KnowledgeBaseName,
+		GameVersion:       r.GameVersion, GamePlatform: r.GamePlatform, PublishedAt: r.PublishedAt,
 		MedicalSource: r.MedicalSource, MedicalReviewer: r.MedicalReviewer, MedicalReviewedAt: r.MedicalReviewedAt,
 		MatchType: matchType,
 	}
@@ -76,7 +75,7 @@ func (s *Store) SearchKeywordChunks(queryText string, embeddingModel, userID str
 		tsQuery = strings.Join(quoted, " | ")
 
 		baseSQL := `SELECT c.*, d.path AS document_path, d.title, kb.name AS knowledge_base_name,
-			        d.knowledge_base_id, kb.domain_type, d.game_version, d.game_platform, d.published_at,
+			        d.knowledge_base_id, d.game_version, d.game_platform, d.published_at,
 			        d.medical_source, d.medical_reviewer, d.medical_reviewed_at
 			 FROM knowledge_chunks c
 			 JOIN knowledge_documents d ON d.id = c.document_id
@@ -101,7 +100,7 @@ func (s *Store) SearchKeywordChunks(queryText string, embeddingModel, userID str
 		err = s.db.Raw(baseSQL, args...).Scan(&rows).Error
 	} else {
 		baseSQL := `SELECT c.*, d.path AS document_path, d.title, kb.name AS knowledge_base_name,
-			        d.knowledge_base_id, kb.domain_type, d.game_version, d.game_platform, d.published_at,
+			        d.knowledge_base_id, d.game_version, d.game_platform, d.published_at,
 			        d.medical_source, d.medical_reviewer, d.medical_reviewed_at
 			 FROM knowledge_chunks c
 			 JOIN knowledge_documents d ON d.id = c.document_id
@@ -201,7 +200,7 @@ func (s *Store) SearchGraphChunks(queryText string, embeddingModel, userID strin
 		Joins("JOIN knowledge_bases ON knowledge_bases.id = knowledge_graph_edges.knowledge_base_id").
 		Where("knowledge_chunks.embedding_model = ? AND knowledge_documents.status = 'ready' AND knowledge_bases.enabled = ? AND knowledge_documents.knowledge_base_id IN ?",
 			embeddingModel, s.enabledTrue(), knowledgeBaseIDs).
-		Where("knowledge_bases.owner_id = ? OR knowledge_bases.visibility = 'public'", userID)
+		Where("knowledge_bases.owner_id = ? OR knowledge_bases.visibility = 'public'", userID).Where("COALESCE(knowledge_bases.graph_mode,'inherit') <> 'off'")
 
 	// 应用元数据预过滤（第一步）
 	q = ApplyMetadataFilter(q, metadataFilter, "knowledge_documents")
@@ -250,16 +249,16 @@ func (s *Store) SearchGraphChunks(queryText string, embeddingModel, userID strin
 	}
 	q2 := s.db.Table("knowledge_graph_edges").
 		Select(`DISTINCT knowledge_chunks.*, knowledge_documents.path AS document_path, knowledge_documents.title,
-		        kb.name AS knowledge_base_name, knowledge_documents.knowledge_base_id, kb.domain_type,
+		        knowledge_bases.name AS knowledge_base_name, knowledge_documents.knowledge_base_id,
 		        knowledge_documents.game_version, knowledge_documents.game_platform, knowledge_documents.published_at,
 		        knowledge_documents.medical_source, knowledge_documents.medical_reviewer, knowledge_documents.medical_reviewed_at,
 		        knowledge_graph_edges.source_entity, knowledge_graph_edges.target_entity`).
 		Joins("JOIN knowledge_chunks ON knowledge_chunks.id = knowledge_graph_edges.chunk_id").
 		Joins("JOIN knowledge_documents ON knowledge_documents.id = knowledge_graph_edges.document_id").
-		Joins("JOIN knowledge_bases kb ON kb.id = knowledge_graph_edges.knowledge_base_id").
-		Where("knowledge_chunks.embedding_model = ? AND knowledge_documents.status = 'ready' AND kb.enabled = ? AND knowledge_documents.knowledge_base_id IN ?",
+		Joins("JOIN knowledge_bases ON knowledge_bases.id = knowledge_graph_edges.knowledge_base_id").
+		Where("knowledge_chunks.embedding_model = ? AND knowledge_documents.status = 'ready' AND knowledge_bases.enabled = ? AND knowledge_documents.knowledge_base_id IN ?",
 			embeddingModel, s.enabledTrue(), knowledgeBaseIDs).
-		Where("kb.owner_id = ? OR kb.visibility = 'public'", userID).
+		Where("knowledge_bases.owner_id = ? OR knowledge_bases.visibility = 'public'", userID).Where("COALESCE(knowledge_bases.graph_mode,'inherit') <> 'off'").
 		Where("knowledge_graph_edges.source_entity IN ? OR knowledge_graph_edges.target_entity IN ?", linkedKeys, linkedKeys)
 
 	// 应用元数据预过滤（第二步）
@@ -292,7 +291,7 @@ func (s *Store) SearchGraphChunks(queryText string, embeddingModel, userID strin
 			g = &grouped{
 				row:        er.knowledgeRow,
 				similarity: 1.0 - cosineDistance(queryEmbedding.Slice(), er.Embedding.Slice()),
-				coverage:   1.0,
+				coverage:   coverage,
 			}
 			byChunk[er.ID] = g
 		}
@@ -570,22 +569,6 @@ type HybridOptions struct {
 	RRFK               int             `json:"rrf_k"`
 	IncludeTrace       bool            `json:"include_trace,omitempty"`
 	MetadataFilter     *MetadataFilter `json:"metadata_filter,omitempty"` // 元数据预过滤
-}
-
-// MapKnowledgeBaseDomains 批量读取知识库领域。
-func (s *Store) MapKnowledgeBaseDomains(kbIDs []int64) map[int64]string {
-	out := make(map[int64]string)
-	if len(kbIDs) == 0 {
-		return out
-	}
-	var rows []models.KnowledgeBase
-	if err := s.db.Where("id IN ?", kbIDs).Find(&rows).Error; err != nil {
-		return out
-	}
-	for _, r := range rows {
-		out[r.ID] = r.DomainType
-	}
-	return out
 }
 
 // MapKnowledgeBaseNames 批量读取来源展示名称。

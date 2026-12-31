@@ -1,6 +1,7 @@
 package store
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -9,9 +10,11 @@ import (
 
 // MetadataFilter 文档元数据过滤条件（从 retrieve 包传入，避免循环依赖）。
 type MetadataFilter struct {
+	Attributes    map[string]string
+	AsOf          string
+	DocumentID    int64
 	GameVersion   *StringFilter
 	GamePlatform  *StringFilter
-	DomainType    *StringFilter
 	MedicalSource *StringFilter
 
 	PublishedAfter  *string
@@ -47,14 +50,14 @@ func ApplyMetadataFilter(db *gorm.DB, filter *MetadataFilter, docTableAlias stri
 	}
 
 	// 字符串类型过滤
+	if clause, args := scopeConditions(filter, docTableAlias); clause != "" {
+		db = db.Where(clause, args...)
+	}
 	if filter.GameVersion != nil {
 		db = applyStringFilter(db, docTableAlias+".game_version", filter.GameVersion)
 	}
 	if filter.GamePlatform != nil {
 		db = applyStringFilter(db, docTableAlias+".game_platform", filter.GamePlatform)
-	}
-	if filter.DomainType != nil {
-		db = applyStringFilter(db, docTableAlias+".domain_type", filter.DomainType)
 	}
 	if filter.MedicalSource != nil {
 		db = applyStringFilter(db, docTableAlias+".medical_source", filter.MedicalSource)
@@ -124,7 +127,10 @@ func buildMetadataFilterSQL(filter *MetadataFilter, docTableAlias string) (strin
 	}
 
 	var conditions []string
-	var args []interface{}
+	clause, args := scopeConditions(filter, docTableAlias)
+	if clause != "" {
+		conditions = append(conditions, clause)
+	}
 
 	// 字符串类型过滤
 	if filter.GameVersion != nil {
@@ -136,13 +142,6 @@ func buildMetadataFilterSQL(filter *MetadataFilter, docTableAlias string) (strin
 	}
 	if filter.GamePlatform != nil {
 		sql, vals := buildStringFilterSQL(docTableAlias+".game_platform", filter.GamePlatform)
-		if sql != "" {
-			conditions = append(conditions, sql)
-			args = append(args, vals...)
-		}
-	}
-	if filter.DomainType != nil {
-		sql, vals := buildStringFilterSQL(docTableAlias+".domain_type", filter.DomainType)
 		if sql != "" {
 			conditions = append(conditions, sql)
 			args = append(args, vals...)
@@ -206,4 +205,24 @@ func buildStringFilterSQL(column string, filter *StringFilter) (string, []interf
 		// 未知操作符不生成条件
 		return "", nil
 	}
+}
+
+// scopeConditions 在向量、关键词和图谱通道统一执行有效期和自定义属性限制。
+func scopeConditions(f *MetadataFilter, d string) (string, []any) {
+	var terms []string
+	var args []any
+	if f.DocumentID > 0 {
+		terms = append(terms, d+".id = ?")
+		args = append(args, f.DocumentID)
+	}
+	if f.AsOf != "" {
+		terms = append(terms, "(COALESCE("+d+".valid_from,'')='' OR "+d+".valid_from<=?)", "(COALESCE("+d+".valid_until,'')='' OR "+d+".valid_until>=?)")
+		args = append(args, f.AsOf, f.AsOf)
+	}
+	for k, v := range f.Attributes {
+		encoded, _ := json.Marshal(map[string]string{k: v})
+		terms = append(terms, d+".attributes LIKE ? ESCAPE '\\'")
+		args = append(args, "%"+escapeLike(string(encoded[1:len(encoded)-1]))+"%")
+	}
+	return strings.Join(terms, " AND "), args
 }

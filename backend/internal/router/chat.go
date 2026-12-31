@@ -11,6 +11,9 @@ func registerChatRoutes(v1 *gin.RouterGroup, h *handlers.ChatHandler) {
 	v1.POST("/chat/run", h.Run)
 
 	// 会话管理
+	v1.GET("/chat/sessions/:session_id/state", h.State)
+	v1.POST("/chat/sessions/:session_id/queue", h.Queue)
+	v1.POST("/chat/sessions/:session_id/control", h.Control)
 	v1.GET("/chat/sessions", h.ListSessions)
 	v1.GET("/chat/sessions/:session_id/messages", h.ListMessages)
 	v1.DELETE("/chat/sessions/:session_id", h.DeleteSession)

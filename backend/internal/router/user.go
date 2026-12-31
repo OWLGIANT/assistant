@@ -20,4 +20,7 @@ func registerAccountRoutes(authed *gin.RouterGroup, h *handlers.UserHandler) {
 	authed.PATCH("/user/me", h.UpdateMe)
 	authed.DELETE("/user/me", h.DeleteMe)
 	authed.POST("/user/logout", h.Logout)
+	authed.GET("/user/notifications", h.Notifications)
+	authed.GET("/user/notifications/unread", h.UnreadNotifications)
+	authed.POST("/user/notifications/read", h.ReadNotifications)
 }

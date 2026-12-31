@@ -20,8 +20,8 @@ import (
 // 兼容所有遵循 OpenAI Chat Completions API 格式的端点（如 vLLM、Together AI）。
 // 每个实例维护独立的 HTTP 客户端与连接池，支持并发调用。
 type OpenAIClient struct {
-	config     Config        // API 配置（BaseURL、APIKey、Model 等）
-	httpClient *http.Client  // 复用连接池的 HTTP 客户端
+	config     Config       // API 配置（BaseURL、APIKey、Model 等）
+	httpClient *http.Client // 复用连接池的 HTTP 客户端
 }
 
 // NewOpenAIClient 创建 OpenAI 兼容客户端。
@@ -39,29 +39,36 @@ func NewOpenAIClient(cfg Config) *OpenAIClient {
 
 // openAIRequest 对应 OpenAI Chat Completions API 的请求体。
 type openAIRequest struct {
-	Model       string            `json:"model"`               // 模型名称
-	Messages    []openAIMessage   `json:"messages"`            // 对话消息列表
-	Temperature float64           `json:"temperature,omitempty"` // 采样温度 [0, 2]
-	MaxTokens   int               `json:"max_tokens,omitempty"`  // 最大生成 token 数
-	Stream      bool              `json:"stream,omitempty"`      // 是否流式返回
-	Tools       []openAITool      `json:"tools,omitempty"`       // 工具定义列表（function calling）
+	Model         string               `json:"model"`                    // 模型名称
+	Messages      []openAIMessage      `json:"messages"`                 // 对话消息列表
+	Temperature   float64              `json:"temperature,omitempty"`    // 采样温度 [0, 2]
+	MaxTokens     int                  `json:"max_tokens,omitempty"`     // 最大生成 token 数
+	Stream        bool                 `json:"stream,omitempty"`         // 是否流式返回
+	StreamOptions *openAIStreamOptions `json:"stream_options,omitempty"` // 流式选项：请求返回 token 用量
+	Tools         []openAITool         `json:"tools,omitempty"`          // 工具定义列表（function calling）
+}
+
+// openAIStreamOptions 流式调用选项。
+// IncludeUsage=true 时，服务商会在最后一个 chunk（choices 为空数组）返回 usage 统计。
+type openAIStreamOptions struct {
+	IncludeUsage bool `json:"include_usage"`
 }
 
 // openAIMessage 单条消息。
 // 根据 role 不同，部分字段互斥：user/system 只有 content；assistant 可能带 tool_calls；tool 必须带 tool_call_id。
 type openAIMessage struct {
-	Role       string              `json:"role"`                  // 角色：system/user/assistant/tool
-	Content    string              `json:"content"`               // 消息文本内容
-	Name       string              `json:"name,omitempty"`        // 可选的发送者名称（用于多用户场景）
-	ToolCallID string              `json:"tool_call_id,omitempty"` // role=tool 时必填，对应 assistant 消息中的 tool_call.id
-	ToolCalls  []openAIToolCall    `json:"tool_calls,omitempty"`   // role=assistant 时可带的工具调用列表
+	Role       string           `json:"role"`                   // 角色：system/user/assistant/tool
+	Content    any              `json:"content"`                // 消息文本内容
+	Name       string           `json:"name,omitempty"`         // 可选的发送者名称（用于多用户场景）
+	ToolCallID string           `json:"tool_call_id,omitempty"` // role=tool 时必填，对应 assistant 消息中的 tool_call.id
+	ToolCalls  []openAIToolCall `json:"tool_calls,omitempty"`   // role=assistant 时可带的工具调用列表
 }
 
 // openAIToolCall assistant 发起的单次工具调用。
 type openAIToolCall struct {
-	ID       string            `json:"id"`       // 工具调用唯一 ID，tool 消息需引用此 ID
-	Type     string            `json:"type"`     // 类型，当前只支持 "function"
-	Function openAIFunction    `json:"function"` // 函数名与参数
+	ID       string         `json:"id"`       // 工具调用唯一 ID，tool 消息需引用此 ID
+	Type     string         `json:"type"`     // 类型，当前只支持 "function"
+	Function openAIFunction `json:"function"` // 函数名与参数
 }
 
 // openAIFunction 工具调用的函数部分。
@@ -85,8 +92,8 @@ type openAIResponse struct {
 	Choices []struct {
 		Index   int `json:"index"` // 候选索引（通常只有 1 个）
 		Message struct {
-			Role      string           `json:"role"`                // 角色，通常为 "assistant"
-			Content   string           `json:"content"`             // 生成的文本内容
+			Role      string           `json:"role"`                 // 角色，通常为 "assistant"
+			Content   string           `json:"content"`              // 生成的文本内容
 			ToolCalls []openAIToolCall `json:"tool_calls,omitempty"` // 工具调用列表
 		} `json:"message"`
 		FinishReason string `json:"finish_reason"` // 结束原因：stop/length/tool_calls/content_filter
@@ -108,12 +115,12 @@ type openAIStreamChunk struct {
 	Choices []struct {
 		Index int `json:"index"` // 候选索引
 		Delta struct {
-			Role      string           `json:"role,omitempty"`    // 首块带角色，后续块为空
-			Content   string           `json:"content,omitempty"` // 本块新增的文本片段
+			Role      string `json:"role,omitempty"`    // 首块带角色，后续块为空
+			Content   string `json:"content,omitempty"` // 本块新增的文本片段
 			ToolCalls []struct {
-				Index    int    `json:"index"`             // 工具调用在列表中的索引
-				ID       string `json:"id,omitempty"`      // 首次出现时带 ID
-				Type     string `json:"type,omitempty"`    // 首次出现时带类型
+				Index    int    `json:"index"`          // 工具调用在列表中的索引
+				ID       string `json:"id,omitempty"`   // 首次出现时带 ID
+				Type     string `json:"type,omitempty"` // 首次出现时带类型
 				Function struct {
 					Name      string `json:"name,omitempty"`      // 首次出现时带函数名
 					Arguments string `json:"arguments,omitempty"` // 参数 JSON 的增量片段（需拼接）
@@ -143,6 +150,9 @@ func (c *OpenAIClient) buildRequest(req Request) openAIRequest {
 			ToolCallID: msg.ToolCallID,
 		}
 
+		if msg.ImageDataURL != "" && msg.Role == RoleUser {
+			oaiMsg.Content = []map[string]any{{"type": "text", "text": msg.Content}, {"type": "image_url", "image_url": map[string]string{"url": msg.ImageDataURL}}}
+		}
 		// 转换工具调用（assistant 消息带 tool_calls 时）
 		if len(msg.ToolCalls) > 0 {
 			oaiMsg.ToolCalls = make([]openAIToolCall, len(msg.ToolCalls))
@@ -275,6 +285,7 @@ func (c *OpenAIClient) parseResponse(apiResp openAIResponse) *Response {
 func (c *OpenAIClient) Stream(ctx context.Context, req Request) (<-chan StreamEvent, error) {
 	apiReq := c.buildRequest(req)
 	apiReq.Stream = true
+	apiReq.StreamOptions = &openAIStreamOptions{IncludeUsage: true}
 
 	body, err := json.Marshal(apiReq)
 	if err != nil {
@@ -335,6 +346,17 @@ func (c *OpenAIClient) readStream(body io.ReadCloser, ch chan<- StreamEvent) {
 		}
 
 		if len(chunk.Choices) == 0 {
+			// 开启 include_usage 后，最后一块只带 usage、choices 为空数组，不能跳过
+			if chunk.Usage != nil {
+				ch <- StreamEvent{
+					Model: chunk.Model,
+					Usage: &Usage{
+						InputTokens:  chunk.Usage.PromptTokens,
+						OutputTokens: chunk.Usage.CompletionTokens,
+						TotalTokens:  chunk.Usage.TotalTokens,
+					},
+				}
+			}
 			continue
 		}
 
@@ -427,37 +449,22 @@ func (c *OpenAIClient) Close() error {
 	return nil
 }
 
-// ---------- Anthropic 客户端（占位） ----------
-
-// AnthropicClient Anthropic Claude 客户端占位实现。
-// 当前未实现，所有方法返回 "not implemented" 错误。
-type AnthropicClient struct {
-	config Config
-}
-
-// NewAnthropicClient 创建 Anthropic 客户端（占位）。
-func NewAnthropicClient(cfg Config) *AnthropicClient {
-	return &AnthropicClient{config: cfg}
-}
-
-// Invoke 占位方法，当前未实现。
-func (c *AnthropicClient) Invoke(ctx context.Context, req Request) (*Response, error) {
-	return nil, fmt.Errorf("Anthropic client not implemented yet")
-}
-
-// Stream 占位方法，当前未实现。
-func (c *AnthropicClient) Stream(ctx context.Context, req Request) (<-chan StreamEvent, error) {
-	return nil, fmt.Errorf("Anthropic client not implemented yet")
-}
-
-// Complete 占位方法，当前未实现。
-func (c *AnthropicClient) Complete(ctx context.Context, prompt string, system string) (*Response, error) {
-	return nil, fmt.Errorf("Anthropic client not implemented yet")
-}
-
-// Close 占位方法，无需清理。
-func (c *AnthropicClient) Close() error {
-	return nil
+// ---------- 协议工厂 ----------
+//
+// 模型管理模块按 API 协议（而非服务商名）创建客户端：
+// 同一协议的端点（官方 API / 各家网关 / BigModel 的 anthropic 兼容端点等）行为一致。
+// protocol 取值：openai | openai_responses | anthropic | gemini
+func NewProtocolClient(protocol string, cfg Config) (Client, error) {
+	switch strings.ToLower(strings.ReplaceAll(protocol, "-", "_")) {
+	case "openai", "openai_chat", "openai_compatible", "":
+		return NewOpenAIClient(cfg), nil
+	case "anthropic", "anthropic_messages":
+		return NewAnthropicClient(cfg), nil
+	case "gemini":
+		return NewGeminiClient(cfg), nil
+	default:
+		return nil, fmt.Errorf("unsupported api protocol: %s", protocol)
+	}
 }
 
 // ---------- Gemini 客户端（占位） ----------

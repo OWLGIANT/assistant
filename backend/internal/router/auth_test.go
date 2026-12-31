@@ -2,7 +2,9 @@ package router
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -184,4 +186,81 @@ func userIDOf(t *testing.T, db *store.Store, token string) string {
 		t.Fatal("令牌未对应的用户不存在")
 	}
 	return userID
+}
+
+func TestEvaluationSessionAndReport(t *testing.T) {
+	r, db := newTestServer(t)
+	token := registerAndLogin(t, r, "evaluation@example.com")
+	_, me := doJSON(r, http.MethodGet, "/api/v1/user/me", token, nil)
+	userID := me["id"].(string)
+	ctx := context.Background()
+	dataset := &store.EvaluationDataset{UserID: userID, Name: "示例", FilePath: "private.jsonl"}
+	if err := db.CreateDataset(ctx, dataset); err != nil {
+		t.Fatal(err)
+	}
+	const base = "/api/v1/evaluation"
+	code, body := doJSON(r, http.MethodGet, base+"/datasets", token, nil)
+	if code != http.StatusOK || body["total"] != float64(1) {
+		t.Fatalf("获取测评集失败: %d %v", code, body)
+	}
+	item := body["items"].([]interface{})[0].(map[string]interface{})
+	if item["name"] != dataset.Name || item["file_path"] != nil || item["FilePath"] != nil {
+		t.Fatalf("测评集返回字段错误: %v", item)
+	}
+	other := registerAndLogin(t, r, "another@example.com")
+	code, body = doJSON(r, http.MethodGet, base+"/datasets?user_id="+userID, other, nil)
+	if code != http.StatusOK || body["total"] != float64(0) {
+		t.Fatalf("测评集未按登录用户隔离: %d %v", code, body)
+	}
+	run := &store.EvaluationRun{UserID: userID, DatasetID: dataset.ID, Status: "completed", ConfigSnapshot: datatypes.JSON(`{"top_k":5}`)}
+	if err := db.CreateRun(ctx, run); err != nil {
+		t.Fatal(err)
+	}
+	report := &store.EvaluationReport{RunID: run.ID, Cases: 1}
+	if err := db.SaveReport(ctx, report); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.CreateResults(ctx, report.ID, []*store.EvaluationResult{{
+		Query: "示例", RetrievedKeys: []string{"doc:1"}, RetrievedDocIDs: []int64{1},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	path := fmt.Sprintf("%s/runs/%d", base, run.ID)
+	code, body = doJSON(r, http.MethodGet, path, token, nil)
+	if code != http.StatusOK || body["report"] == nil || body["results"] == nil {
+		t.Fatalf("获取报告失败: %d %v", code, body)
+	}
+	result := body["results"].([]interface{})[0].(map[string]interface{})
+	if result["retrieved_keys"].([]interface{})[0] != "doc:1" || result["retrieved_doc_ids"].([]interface{})[0] != float64(1) {
+		t.Fatalf("测评结果错误: %v", result)
+	}
+	code, _ = doJSON(r, http.MethodPost, path+"/cancel", other, map[string]string{"user_id": userID})
+	if code != http.StatusForbidden {
+		t.Fatalf("应拒绝其他用户取消任务，实际 %d", code)
+	}
+}
+
+func TestTaskStatsByStatus(t *testing.T) {
+	r, db := newTestServer(t)
+	token := registerAndLogin(t, r, "stats@example.com")
+	_, me := doJSON(r, http.MethodGet, "/api/v1/user/me", token, nil)
+	userID := me["id"].(string)
+	for _, task := range []models.BackgroundTask{
+		{UserID: userID, TemplateID: "a", Status: models.TaskStatusDraft},
+		{UserID: userID, TemplateID: "a", Status: models.TaskStatusPending},
+		{UserID: userID, TemplateID: "b", Status: models.TaskStatusPending},
+		{UserID: userID, TemplateID: "b", Status: models.TaskStatusPending, IsRecurring: true, Enabled: true, ConfirmStatus: models.ConfirmConfirmed},
+		{UserID: "other", TemplateID: "b", Status: models.TaskStatusDraft},
+	} {
+		if err := db.CreateTask(&task); err != nil {
+			t.Fatal(err)
+		}
+	}
+	code, body := doJSON(r, http.MethodGet, "/api/v1/tasks/stats", token, nil)
+	if code != http.StatusOK || body["total"] != float64(4) || body["draft"] != float64(1) || body["pending"] != float64(2) || body["running"] != float64(1) {
+		t.Fatalf("任务统计错误: %d %v", code, body)
+	}
+	if body["by_type"].(map[string]interface{})["a"] != float64(2) {
+		t.Fatalf("模板统计错误: %v", body)
+	}
 }

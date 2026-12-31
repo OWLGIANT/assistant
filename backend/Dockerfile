@@ -2,9 +2,8 @@ FROM golang:1.23-alpine AS builder
 
 WORKDIR /app
 
-# 安装必要的构建工具（apk 使用阿里云镜像，服务器直连 alpine CDN 慢）
-RUN sed -i 's#https://dl-cdn.alpinelinux.org#https://mirrors.aliyun.com#g' /etc/apk/repositories \
-	&& apk add --no-cache git gcc musl-dev sqlite-dev
+# 安装必要的构建工具，使用已验证可达的 Alpine 官方源。
+RUN apk add --no-cache git gcc musl-dev sqlite-dev
 
 # 复制 go.mod 和 go.sum
 COPY go.mod go.sum ./
@@ -28,7 +27,7 @@ RUN CGO_ENABLED=1 GOOS=linux go build -a -installsuffix cgo \
 # 运行阶段
 FROM alpine:latest
 
-RUN apk --no-cache add ca-certificates sqlite-libs
+RUN apk --no-cache add ca-certificates sqlite-libs poppler-utils tesseract-ocr tesseract-ocr-data-eng tesseract-ocr-data-chi_sim
 
 WORKDIR /root/
 

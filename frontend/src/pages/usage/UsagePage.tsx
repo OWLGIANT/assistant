@@ -64,19 +64,25 @@ function formatDay(day: string): string {
 }
 
 /** 自定义 Tooltip */
-function CustomTooltip({ active, payload, label }: any) {
+function CustomTooltip({ active, payload, label }: {
+  active?: boolean
+  label?: string | number
+  payload?: readonly { dataKey?: string; value?: number }[]
+}) {
   if (active && payload && payload.length) {
-    const total = payload[0].value + payload[1].value
+    const input = payload.find((item) => item.dataKey === '输入')?.value ?? 0
+    const output = payload.find((item) => item.dataKey === '输出')?.value ?? 0
+    const total = input + output
     return (
       <div className="usage-tooltip">
         <div className="usage-tooltip-label">{label}</div>
         <div className="usage-tooltip-row">
           <span className="usage-tooltip-key">输入</span>
-          <span className="usage-tooltip-value">{formatTokens(payload[0].value)}</span>
+          <span className="usage-tooltip-value">{formatTokens(input)}</span>
         </div>
         <div className="usage-tooltip-row">
           <span className="usage-tooltip-key">输出</span>
-          <span className="usage-tooltip-value">{formatTokens(payload[1].value)}</span>
+          <span className="usage-tooltip-value">{formatTokens(output)}</span>
         </div>
         <div className="usage-tooltip-total">
           总计 {formatTokens(total)}
@@ -87,7 +93,7 @@ function CustomTooltip({ active, payload, label }: any) {
   return null
 }
 
-export function UsagePage() {
+export function UsagePage({ embedded = false }: { embedded?: boolean } = {}) {
   const navigate = useNavigate()
   const [days, setDays] = useState<number>(7)
   const [daily, setDaily] = useState<UsageDayRow[]>([])
@@ -142,14 +148,16 @@ export function UsagePage() {
       {/* 页头 */}
       <div className="usage-header">
         <Space size="middle">
-          <Button
-            icon={<ArrowLeftOutlined />}
-            onClick={() => navigate('/hub')}
-            type="text"
-          >
-            返回
-          </Button>
-          <h1 className="usage-header-title">用量统计</h1>
+          {!embedded && (
+            <Button
+              icon={<ArrowLeftOutlined />}
+              onClick={() => navigate('/hub')}
+              type="text"
+            >
+              返回
+            </Button>
+          )}
+          {!embedded && <h1 className="usage-header-title">用量统计</h1>}
         </Space>
         <Button
           icon={<ReloadOutlined />}

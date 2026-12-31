@@ -25,9 +25,9 @@ export interface ExecutionRecord {
   run_id?: string
   status: ExecutionStatus
   progress: number
-  input?: Record<string, any>
-  output?: Record<string, any>
-  metadata?: Record<string, any>
+  input?: Record<string, unknown>
+  output?: Record<string, unknown>
+  metadata?: Record<string, unknown>
   input_tokens: number
   output_tokens: number
   cache_read_tokens: number

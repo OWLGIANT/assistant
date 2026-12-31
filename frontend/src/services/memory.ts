@@ -25,8 +25,7 @@ export async function listMemories(options?: {
 export async function createMemory(content: string, memoryType: string): Promise<MemoryItem> {
   return request<MemoryItem>(BASE, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content, memory_type: memoryType }),
+    body: { content, memory_type: memoryType },
   })
 }
 
@@ -34,8 +33,7 @@ export async function createMemory(content: string, memoryType: string): Promise
 export async function updateMemory(id: number, content: string, memoryType: string): Promise<void> {
   await request(`${BASE}/${id}`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content, memory_type: memoryType }),
+    body: { content, memory_type: memoryType },
   })
 }
 
@@ -53,8 +51,7 @@ export async function getUserProfile(): Promise<UserProfile> {
 export async function updateUserProfile(profile: UserProfile): Promise<UserProfile> {
   return request<UserProfile>(PROFILE_BASE, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(profile),
+    body: profile,
   })
 }
 

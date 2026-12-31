@@ -15,10 +15,11 @@ func (s *Store) CreateUser(email, passwordHash, lang string) (*models.User, erro
 		lang = "zh"
 	}
 	user := &models.User{
-		ID:       uuid.NewString(),
-		Email:    email,
-		Password: passwordHash,
-		Lang:     lang,
+		ID:                   uuid.NewString(),
+		Email:                email,
+		Password:             passwordHash,
+		Lang:                 lang,
+		ContentSafetyEnabled: true,
 	}
 	if err := s.db.Create(user).Error; err != nil {
 		return nil, err
@@ -46,6 +47,38 @@ func (s *Store) GetUserByEmail(email string) (*models.User, error) {
 	return &user, nil
 }
 
+// SaveUserSettings 原子更新设置、密码及其他会话状态。
+func (s *Store) SaveUserSettings(user *models.User, values map[string]interface{}, keepToken string) (*models.User, error) {
+	if len(values) == 0 {
+		return user, nil
+	}
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		query := tx.Model(&models.User{}).Where("id = ?", user.ID)
+		_, changingPassword := values["password"]
+		if changingPassword {
+			query = query.Where("password = ?", user.Password)
+		}
+		result := query.Updates(values)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected != 1 {
+			return ErrChatChanged
+		}
+		if changingPassword {
+			if err := (&Store{db: tx}).DeleteAuthSessionsForUserExcept(user.ID, keepToken); err != nil {
+				return err
+			}
+			return tx.Create(&models.Notification{UserID: user.ID, Kind: "password_changed"}).Error
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.GetUserByID(user.ID)
+}
+
 // UpdateUser 只更新传入的字段。
 func (s *Store) UpdateUser(userID string, passwordHash, lang *string) (*models.User, error) {
 	values := map[string]interface{}{}
@@ -71,6 +104,9 @@ func (s *Store) DeleteUser(userID string) (bool, error) {
 		if err := tx.Where("user_id = ?", userID).Delete(&models.AuthSession{}).Error; err != nil {
 			return err
 		}
+		if err := tx.Where("user_id = ?", userID).Delete(&models.Notification{}).Error; err != nil {
+			return err
+		}
 		result := tx.Where("id = ?", userID).Delete(&models.User{})
 		deleted = result.RowsAffected > 0
 		return result.Error
@@ -81,6 +117,6 @@ func (s *Store) DeleteUser(userID string) (bool, error) {
 // EmailExists 判断邮箱是否已注册。
 func (s *Store) EmailExists(email string) bool {
 	var count int64
-	s.db.Model(&models.User{}).Where("email = ?", email).Count(&count)
+	s.db.Model(&models.User{}).Where("LOWER(email) = LOWER(?)", email).Count(&count)
 	return count > 0
 }

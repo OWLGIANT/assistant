@@ -20,6 +20,9 @@ interface ChatState {
   removeConversation: (conversationId: string) => void
   removeConversations: (conversationIds: string[]) => void
   replaceConversationsFromBackend: (sessions: ChatSessionSummary[]) => void
+  patchConversation: (id: string, patch: Partial<Pick<Conversation,
+    'draft' | 'control' | 'streaming' | 'toolHint' | 'queueHeld' | 'controlError'
+  >>) => void
   setConversationMessages: (
     conversationId: string,
     messages: ChatMessage[],
@@ -59,6 +62,7 @@ export const useChatStore = create<ChatState>()((set) => ({
     const conversation: Conversation = {
       id,
       title: '新会话',
+      historyLoaded: true,
       messages: [],
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -142,6 +146,10 @@ export const useChatStore = create<ChatState>()((set) => ({
       return { conversations, activeConversationId }
     })
   },
+
+  patchConversation: (id, patch) => set((state) => ({
+    conversations: state.conversations.map((item) => item.id === id ? { ...item, ...patch } : item),
+  })),
 
   setConversationMessages: (conversationId, messages) => {
     set((state) => ({

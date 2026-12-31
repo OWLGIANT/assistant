@@ -34,7 +34,7 @@ DEPLOY_USER ?= root
 DEPLOY_HOST ?= $(DEPLOY_USER)@$(REMOTE_HOST)
 DEPLOY_DIR  ?= /root/assistant
 
-# 版本信息(构建时注入二进制;部署时写入服务器 .env 供镜像构建引用)
+# 版本信息通过构建参数注入，不写入或覆盖线上 .env。
 GIT_COMMIT := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 GIT_TAG    := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 BUILD_TIME := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -43,7 +43,7 @@ LDFLAGS    := -X github.com/OWLGIANT/assistant/internal/version.GitCommit=$(GIT_
               -X github.com/OWLGIANT/assistant/internal/version.BuildTime=$(BUILD_TIME)
 
 .PHONY: help setup backend frontend dev dev-local dev-remote build build-frontend \
-        test test-coverage fmt lint clean deploy deploy-backend deploy-frontend \
+        test test-coverage test-deploy fmt lint clean deploy deploy-backend deploy-frontend \
         deploy-logs deploy-logs-backend deploy-logs-frontend deploy-status \
         env-info env-check env-local env-remote \
         eval eval-compare eval-sample eval-help
@@ -204,6 +204,9 @@ build-frontend:
 test:
 	go test ./...
 
+test-deploy:
+	python3 scripts/test_deploy.py
+
 test-coverage:
 	go test -coverprofile=coverage.out ./...
 	go tool cover -html=coverage.out -o coverage.html
@@ -268,11 +271,10 @@ clean:
 
 # ---------- 线上发布(Go 后端直接替换 Python) ----------
 
-# 流程:rsync 同步 backend-go 到服务器 /root/assistant/backend-go → docker compose up -d --build backend
-# 环境配置直接使用本地 ../backend/.env,发布时上传合并(服务器侧保留 POSTGRES_PASSWORD),
-# 并写入 GIT_COMMIT/GIT_TAG/BUILD_TIME 供镜像构建注入版本信息(前端左上角展示)
-
-
+# 发布同步源码与版本管理的 Compose/Nginx 配置。
+# backend/.env 是生产配置来源，单独上传并备份替换线上 .env。
+# 环境备份、数据库、上传资料和运行数据不随源码同步。
+# 版本信息仅作为镜像构建参数传入；只更新指定服务，不重启 Ollama 或清理模型卷。
 
 # 查看线上日志: make deploy-logs(全部) / deploy-logs-backend / deploy-logs-frontend
 deploy-logs:
@@ -288,35 +290,35 @@ deploy-status:
 	ssh $(DEPLOY_HOST) "cd $(DEPLOY_DIR) && docker compose ps"
 
 
-deploy: deploy-backend deploy-frontend
+# 即使使用 make -j deploy，也按后端、前端顺序发布。
+deploy: deploy-backend
+	$(MAKE) deploy-frontend
 
 deploy-backend:
+	@test -s .env || { echo '本地 backend/.env 不存在或为空，停止发布'; exit 1; }
+	@chmod 600 .env
+	@ssh $(DEPLOY_HOST) "mkdir -p '$(DEPLOY_DIR)/backend'"
 	@rsync -az --delete \
-		--exclude '.env' --exclude 'bin' \
+		--exclude '.env*' --exclude '/bin/' --exclude '/data/' \
+		--exclude '/uploads/' --exclude '/eval_results/' --exclude '/logs/' \
+		--exclude '*.db*' --exclude '*.log' --exclude '/server' --exclude '/assistant' \
 		./ $(DEPLOY_HOST):$(DEPLOY_DIR)/backend/
 	@rsync -az ../deploy/docker-compose.yml $(DEPLOY_HOST):$(DEPLOY_DIR)/docker-compose.yml
-	@rsync -az ./.env $(DEPLOY_HOST):$(DEPLOY_DIR)/.env.uploaded
-	@ssh $(DEPLOY_HOST) "cd $(DEPLOY_DIR) && \
-		grep '^POSTGRES_PASSWORD=' .env 2>/dev/null | head -1 > .env.pg; \
-		awk '!/^POSTGRES_PASSWORD=/' .env.uploaded > .env && cat .env.pg >> .env && rm .env.uploaded .env.pg && chmod 600 .env && \
-		grep -v '^GIT_COMMIT=' .env > .env.tmp && mv .env.tmp .env && \
-		grep -v '^GIT_TAG=' .env > .env.tmp && mv .env.tmp .env && \
-		grep -v '^BUILD_TIME=' .env > .env.tmp && mv .env.tmp .env && \
-		echo 'GIT_COMMIT=$(GIT_COMMIT)' >> .env && \
-		echo 'GIT_TAG=$(GIT_TAG)' >> .env && \
-		echo 'BUILD_TIME=$(BUILD_TIME)' >> .env"
-	@ssh $(DEPLOY_HOST) "cd $(DEPLOY_DIR) && \
-		if docker ps -a --format '{{.Names}}' | grep -qx assistant-backend && \
-		   ! docker inspect -f '{{index .Config.Labels \"com.docker.compose.project.working_dir\"}}' assistant-backend 2>/dev/null | grep -qx '$(DEPLOY_DIR)'; then \
-			echo '检测到不属于当前 compose 项目的同名容器 assistant-backend，先改名备份'; \
-			docker rename assistant-backend assistant-backend-old-\$$(date +%s); \
-		fi; \
-		docker compose up -d --build backend && \
-		docker ps -aq --filter 'name=^assistant-backend-old-' | xargs -r docker rm -f"
+	@rsync -az .env $(DEPLOY_HOST):$(DEPLOY_DIR)/.env.uploaded
+	@ssh $(DEPLOY_HOST) 'set -eu; cd "$(DEPLOY_DIR)"; test -s .env.uploaded; if [ -f .env ]; then backup=$$(mktemp .env.backup.XXXXXX); cp -p .env "$$backup"; chmod 600 "$$backup"; fi; chmod 600 .env.uploaded; mv -f .env.uploaded .env'
+	@ssh $(DEPLOY_HOST) "cd '$(DEPLOY_DIR)' && \
+		docker compose build \
+			--build-arg GIT_COMMIT='$(GIT_COMMIT)' \
+			--build-arg GIT_TAG='$(GIT_TAG)' \
+			--build-arg BUILD_TIME='$(BUILD_TIME)' backend && \
+		docker compose up -d --no-deps --no-build backend"
 
 deploy-frontend:
+	@ssh $(DEPLOY_HOST) "test -f '$(DEPLOY_DIR)/.env' || { echo '线上 .env 不存在，请先在服务器初始化配置'; exit 1; }"
 	cd $(FRONTEND) && rsync -az --delete \
-		--exclude 'node_modules' --exclude 'dist' \
-		Dockerfile nginx.conf index.html vite.config.ts tsconfig*.json package.json \
-		.env.production public src $(DEPLOY_HOST):$(DEPLOY_DIR)/frontend/
-	ssh $(DEPLOY_HOST) "cd $(DEPLOY_DIR) && docker compose up -d --build frontend"
+		--exclude '.env*' --exclude 'node_modules' --exclude 'dist' \
+		Dockerfile nginx.conf index.html vite.config.ts tsconfig*.json package.json package-lock.json \
+		public src $(DEPLOY_HOST):$(DEPLOY_DIR)/frontend/
+	@ssh $(DEPLOY_HOST) "cd '$(DEPLOY_DIR)' && \
+		docker compose build frontend && \
+		docker compose up -d --no-deps --no-build frontend"

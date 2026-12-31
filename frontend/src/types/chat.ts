@@ -5,6 +5,8 @@ export type ChatRole = 'system' | 'user' | 'assistant'
 export type ChatMessageStatus =
   | 'pending'
   | 'streaming'
+  | 'paused'
+  | 'stopped'
   | 'completed'
   | 'error'
 
@@ -19,7 +21,6 @@ export interface ChatCitation {
   chunk_index: number
   score: number
   match_type: 'vector' | 'keyword' | 'hybrid' | 'graph'
-  domain_type?: 'general' | 'product_support' | 'medical_health' | 'game_guide'
   game_version?: string
   game_platform?: string
   published_at?: string | null
@@ -39,10 +40,32 @@ export interface ChatMessage {
   error?: string
   /** Agent 向用户提问时挂载;与该条 assistant 消息关联 */
   question?: QuestionState
+  isAnswer?: boolean
   citations?: ChatCitation[]
 }
 
+export interface QueuedPrompt {
+  id: number
+  message: string
+}
+
+export interface ChatControl {
+  status: 'idle' | 'running' | 'paused' | 'waiting_input'
+  run_id?: string
+  last_message_id?: number
+  queue: QueuedPrompt[]
+  queue_paused?: boolean
+  partial?: string
+  question?: QuestionState['data']
+}
+
 export interface Conversation {
+  draft?: string
+  control?: ChatControl
+  streaming?: boolean
+  toolHint?: string
+  queueHeld?: boolean
+  controlError?: string
   id: string
   title: string
   /** 后端 ChatRun session_id;首次 RunStarted 后回填 */
@@ -72,7 +95,8 @@ export interface ChatRunOutput {
   session_id: string
   agent_id: string
   content: string
-  status: 'completed' | 'error'
+  status: 'completed' | 'error' | 'waiting_input'
+  question?: QuestionState['data']
   citations?: ChatCitation[]
 }
 

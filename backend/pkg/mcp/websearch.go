@@ -20,10 +20,10 @@ type MCPStreamableClient struct {
 }
 
 type mcpRPCRequest struct {
-	JSONRPC string        `json:"jsonrpc"`
-	ID      int64         `json:"id"`
-	Method  string        `json:"method"`
-	Params  interface{}   `json:"params,omitempty"`
+	JSONRPC string      `json:"jsonrpc"`
+	ID      int64       `json:"id,omitempty"`
+	Method  string      `json:"method"`
+	Params  interface{} `json:"params,omitempty"`
 }
 
 type mcpRPCResponse struct {
@@ -60,6 +60,9 @@ func (c *MCPStreamableClient) post(ctx context.Context, sessionID string, payloa
 	}
 	defer resp.Body.Close()
 	newSession := resp.Header.Get("Mcp-Session-Id")
+	if resp.StatusCode == 202 || resp.StatusCode == 204 {
+		return nil, newSession, nil
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, newSession, fmt.Errorf("MCP HTTP %d", resp.StatusCode)
 	}
@@ -98,8 +101,7 @@ func readAll(r interface{ Read([]byte) (int, error) }) ([]byte, error) {
 	}
 }
 
-// CallTool 调用远端 MCP 工具并返回文本结果。
-func (c *MCPStreamableClient) CallTool(ctx context.Context, toolName string, arguments map[string]interface{}) (string, error) {
+func (c *MCPStreamableClient) start(ctx context.Context) (string, error) {
 	// 1. initialize
 	initResult, sessionID, err := c.post(ctx, "", mcpRPCRequest{
 		JSONRPC: "2.0", ID: 1, Method: "initialize",
@@ -114,9 +116,53 @@ func (c *MCPStreamableClient) CallTool(ctx context.Context, toolName string, arg
 	}
 	_ = initResult
 	// 2. initialized 通知（无响应体）
-	_, _, _ = c.post(ctx, sessionID, mcpRPCRequest{
+	_, _, err = c.post(ctx, sessionID, mcpRPCRequest{
 		JSONRPC: "2.0", ID: 0, Method: "notifications/initialized",
 	})
+
+	return sessionID, err
+}
+
+type RemoteTool struct {
+	Name        string
+	Description string
+	InputSchema map[string]interface{}
+}
+
+func (c *MCPStreamableClient) ListTools(ctx context.Context) ([]RemoteTool, error) {
+	session, err := c.start(ctx)
+	if err != nil {
+		return nil, err
+	}
+	params := map[string]string{}
+	var tools []RemoteTool
+	for id := int64(2); id < 1026; id++ {
+		raw, _, err := c.post(ctx, session, mcpRPCRequest{JSONRPC: "2.0", ID: id, Method: "tools/list", Params: params})
+		if err != nil {
+			return nil, err
+		}
+		var page struct {
+			Tools      []RemoteTool
+			NextCursor string
+		}
+		if err := json.Unmarshal(raw, &page); err != nil {
+			return nil, err
+		}
+		tools = append(tools, page.Tools...)
+		if page.NextCursor == "" {
+			return tools, nil
+		}
+		params["cursor"] = page.NextCursor
+	}
+	return nil, fmt.Errorf("MCP 工具分页超限")
+}
+
+// CallTool 调用远端 MCP 工具并返回文本结果。
+func (c *MCPStreamableClient) CallTool(ctx context.Context, toolName string, arguments map[string]interface{}) (string, error) {
+	sessionID, err := c.start(ctx)
+	if err != nil {
+		return "", err
+	}
 	// 3. tools/call
 	result, _, err := c.post(ctx, sessionID, mcpRPCRequest{
 		JSONRPC: "2.0", ID: 2, Method: "tools/call",

@@ -1,5 +1,23 @@
 /** 知识库测评相关类型定义 */
 
+// 测评集中的多跳检索步骤
+export interface EvaluationHop {
+  query: string
+  keys: string[]
+}
+
+// 测评集中的标注样本
+export interface EvaluationCase {
+  hops?: EvaluationHop[]
+  query: string
+  relevant_chunk_keys?: string[]
+  relevant_document_ids?: number[]
+  relevant_document_keys?: string[]
+  expected_intent?: string
+  expected_no_answer?: boolean
+  notes?: string
+}
+
 // 测评集
 export interface EvaluationDataset {
   id: number
@@ -73,6 +91,7 @@ export interface EvaluationReport {
 
 // 单条查询测评结果
 export interface QueryEvaluationResult {
+  hop_hits?: boolean[]
   query: string
   intent: string
   retrieved_keys: string[]
@@ -94,6 +113,12 @@ export interface QueryEvaluationResult {
   expected_intent_hit: boolean
 
   error: string | null
+
+  // 原始标注信息，用于详细展示
+  relevant_chunk_keys?: string[]
+  relevant_document_ids?: number[]
+  relevant_document_keys?: string[]
+  hops?: { query: string; keys: string[] }[]
 }
 
 // API请求/响应
@@ -139,6 +164,9 @@ export interface ListRunsResponse {
 
 export interface GetRunResponse {
   run: EvaluationRun
+  report?: EvaluationReport
+  results?: QueryEvaluationResult[]
+  cases?: EvaluationCase[]
 }
 
 // 对比结果

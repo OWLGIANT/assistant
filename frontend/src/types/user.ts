@@ -1,9 +1,16 @@
 /** 用户模块类型:与后端 schemas/user.py 一一对应 */
 
+export type ThemePreference = 'light' | 'dark' | 'system'
+export type SendKeyPreference = 'enter' | 'modifier'
+
 export interface User {
   id: string
   email: string
   lang: string
+  theme?: ThemePreference
+  send_key?: SendKeyPreference
+  content_safety_enabled?: boolean
+  default_model_id?: number
   created_at: string
   updated_at: string
 }
@@ -26,6 +33,13 @@ export interface EmailCodeResult {
 /** 用户侧公开配置：感知可选功能是否启用 */
 export interface UserConfig {
   email_verification_enabled: boolean
+  email_delivery_available?: boolean
+  /** 服务端默认模型（LLM_PROVIDER/LLM_MODEL），聊天选择器的"默认"项展示用 */
+  default_model?: {
+    configured: boolean
+    provider?: string
+    model?: string
+  }
 }
 
 export interface LoginPayload {
@@ -42,6 +56,11 @@ export interface LoginResult {
 }
 
 export interface UpdateUserPayload {
+  current_password?: string
+  theme?: ThemePreference
+  send_key?: SendKeyPreference
+  content_safety_enabled?: boolean
+  default_model_id?: number
   password?: string
   lang?: string
 }

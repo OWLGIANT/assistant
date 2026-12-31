@@ -27,7 +27,6 @@ type RetrievedChunk struct {
 	DocumentTitle     string   `json:"document_title"`
 	KnowledgeBaseID   int64    `json:"knowledge_base_id"`
 	KnowledgeBaseName string   `json:"knowledge_base_name"`
-	DomainType        string   `json:"domain_type"`
 	GameVersion       string   `json:"game_version"`
 	GamePlatform      string   `json:"game_platform"`
 	PublishedAt       *string  `json:"published_at"`
@@ -59,12 +58,12 @@ type PipelineStats struct {
 
 // KnowledgeRetrieval 完整检索结果。
 type KnowledgeRetrieval struct {
-	Status       RetrievalStatus
-	ErrorMessage string
-	Chunks       []RetrievedChunk
-	Pipeline     PipelineStats
-	BoundDomains []string
-	Trace        *RetrievalTrace
+	Status            RetrievalStatus
+	ErrorMessage      string
+	Chunks            []RetrievedChunk
+	Pipeline          PipelineStats
+	HasKnowledgeScope bool
+	Trace             *RetrievalTrace
 	// ContextUnits 父子检索扩展后、真正送给模型的上下文；为空时直接使用 Chunks。
 	ContextUnits []ContextUnit `json:"context_units,omitempty"`
 }
@@ -199,6 +198,9 @@ type FinalSelectionTrace struct {
 
 // RetrievalOverrides 临时覆盖检索参数，用于测试和调试。
 type RetrievalOverrides struct {
+	Settings       *UserRAGSettings `json:"-"`
+	Subqueries     []string         `json:"-"`
+	QueryVector    []float32        `json:"-"`
 	TopK           int
 	MinSimilarity  *float64
 	RerankMinScore *float64

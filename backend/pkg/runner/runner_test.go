@@ -124,7 +124,7 @@ func TestStreamUntilPauseDirectAnswer(t *testing.T) {
 	events := drainEvents(out)
 	assertContains(t, eventNames(events), EventRunCompleted)
 
-	if rc.Status != "completed" {
+	if rc.Status != RunStatusCompleted {
 		t.Fatalf("状态 = %s, 期望 completed", rc.Status)
 	}
 	if rc.FinalText != "这是最终答案" {
@@ -195,7 +195,7 @@ func TestStreamUntilPauseAskUser(t *testing.T) {
 	rn.StreamWithErrors(context.Background(), rc, out, "模型调用失败")
 	drainEvents(out)
 
-	if rc.Status != "waiting_input" {
+	if rc.Status != RunStatusWaitingInput {
 		t.Fatalf("状态 = %s, 期望 waiting_input", rc.Status)
 	}
 	if rc.PendingQuestion == nil {
@@ -226,7 +226,7 @@ func TestStreamUntilPauseAskUser(t *testing.T) {
 	events := drainEvents(out2)
 	assertContains(t, eventNames(events), EventRunCompleted)
 
-	if rc.Status != "completed" {
+	if rc.Status != RunStatusCompleted {
 		t.Fatalf("恢复后状态 = %s, 期望 completed", rc.Status)
 	}
 	if rc.FinalText != "好的，按 2.0 版本回答" {
@@ -281,7 +281,7 @@ func TestStreamUntilPauseToolLoopExhausted(t *testing.T) {
 	events := drainEvents(out)
 	assertContains(t, eventNames(events), EventRunCompleted)
 
-	if rc.Status != "completed" {
+	if rc.Status != RunStatusCompleted {
 		t.Fatalf("状态 = %s, 期望 completed", rc.Status)
 	}
 	if rc.FinalText != "基于已有信息的最终回答" {
@@ -321,7 +321,7 @@ func TestRunErrorEvent(t *testing.T) {
 	events := drainEvents(out)
 	assertContains(t, eventNames(events), EventRunError)
 
-	if rc.Status != "error" {
+	if rc.Status != RunStatusError {
 		t.Fatalf("状态 = %s, 期望 error", rc.Status)
 	}
 	trace, err := db.GetAgentTrace(rc.RunID)
@@ -330,5 +330,67 @@ func TestRunErrorEvent(t *testing.T) {
 	}
 	if trace.Status != "error" {
 		t.Fatalf("轨迹状态 = %s, 期望 error", trace.Status)
+	}
+}
+
+func TestDynamicDiscovery(t *testing.T) {
+	tool.RegisterBuiltin(nil)
+	client := &scriptedClient{responses: make([]llm.Response, 2)}
+	rn := NewRunner(client, nil, &config.Settings{})
+	rc := newRunContext("discovery")
+	rc.ToolPolicy = tool.NewPolicy()
+	ctx := context.Background()
+	if _, err := rn.invokeModel(ctx, rc, nil, true); err != nil {
+		t.Fatal(err)
+	}
+	if !rc.declared[tool.SearchName] || rc.declared["sandbox_status"] {
+		t.Fatal(rc.declared)
+	}
+	call := llm.ToolCall{Function: llm.ToolFunction{Name: tool.SearchName, Arguments: map[string]interface{}{"query": "沙箱状态"}}}
+	_, msg, _, _ := rn.runTool(ctx, rc, call)
+	if msg != "" || len(rc.discovered) == 0 || rc.discovered[0].Name != "sandbox_status" {
+		t.Fatalf("搜索失败 %s %v", msg, rc.discovered)
+	}
+	if rc.declared["sandbox_status"] {
+		t.Fatal("补查工具不应在同一轮生效")
+	}
+	if _, err := rn.invokeModel(ctx, rc, nil, true); err != nil {
+		t.Fatal(err)
+	}
+	if !rc.declared["sandbox_status"] {
+		t.Fatal(rc.declared)
+	}
+	rc.ToolPolicy.Overrides[[2]string{"service", "sandbox"}] = false
+	if rc.ToolPolicy.AllowsName("sandbox_status") {
+		t.Fatal("停用后仍允许调用")
+	}
+	for _, spec := range rc.ToolPolicy.SelectSpecs(nil, rc.discovered) {
+		if spec.Name == "sandbox_status" {
+			t.Fatal("停用后仍加载")
+		}
+	}
+}
+
+func TestKnowledgeToolBudgetAndCitations(t *testing.T) {
+	rc := newRunContext("hops")
+	rc.ToolPolicy = tool.NewPolicy()
+	calls := 0
+	rc.ToolPolicy.KnowledgeSearch = func(ctx context.Context, args map[string]any) (string, []map[string]any, bool) {
+		calls++
+		return "新证据", []map[string]any{{"document_id": 12}}, true
+	}
+	rn := NewRunner(&scriptedClient{responses: make([]llm.Response, 2)}, nil, &config.Settings{})
+	ctx := context.Background()
+	if _, err := rn.invokeModel(ctx, rc, nil, true); err != nil {
+		t.Fatal(err)
+	}
+	call := llm.ToolCall{Function: llm.ToolFunction{Name: tool.KnowledgeName, Arguments: map[string]any{"query": "公司负责人"}}}
+	rn.runTool(ctx, rc, call)
+	rn.runTool(ctx, rc, call)
+	if _, err := rn.invokeModel(ctx, rc, nil, true); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 1 || len(rc.KnowledgeCitations) != 1 || rc.declared[tool.KnowledgeName] {
+		t.Fatalf("calls=%d refs=%v", calls, rc.KnowledgeCitations)
 	}
 }

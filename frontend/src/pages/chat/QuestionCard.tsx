@@ -1,184 +1,98 @@
-/** Agent 结构化问题卡片:单选/多选/自定义输入/跳过,提交后锁定。 */
-
-import { useState } from 'react'
+import { useEffect, useRef } from 'react'
+import { Check, CornerDownLeft, MessageCircleQuestion } from 'lucide-react'
+import { useLanguage } from '@/services/preferences'
 import type { QuestionAnswer, QuestionState } from '@/types/question'
 
 interface QuestionCardProps {
   question: QuestionState
-  /** 提交期间禁用所有控件 */
   disabled: boolean
-  onChange: (patch: Pick<QuestionState, 'selectedValues' | 'customText'>) => void
+  onChange: (patch: Partial<QuestionState>) => void
   onSubmit: (answer: QuestionAnswer) => Promise<void>
 }
 
-/** 当前答案是否满足最低选择规则;自定义文本可替代“未选任何选项”。 */
-function canSubmitAnswer(question: QuestionState): boolean {
-  const selectedCount = question.selectedValues.length
-  const hasCustom = question.customText.trim().length > 0
-  const customCount = hasCustom ? 1 : 0
-  const answerCount = selectedCount + customCount
-  if (answerCount === 0) return false
-  return answerCount >= question.data.min_selections
-}
+export function QuestionCard({ question, disabled, onChange, onSubmit }: QuestionCardProps) {
+  const t = useLanguage()
+  const { data, selectedValues, customText, status } = question
+  const root = useRef<HTMLDivElement>(null)
+  const multiple = data.selection_mode === 'multiple'
+  const textOnly = data.selection_mode === 'none'
+  const locked = disabled || status === 'submitting'
+  const count = selectedValues.length
+  const total = count + Number(Boolean(customText.trim()))
+  const valid = total > 0 && total >= data.min_selections && count <= data.max_selections
+  useEffect(() => {
+    root.current?.focus({ preventScroll: true })
+  }, [data.question_id])
 
-export function QuestionCard({
-  question,
-  disabled,
-  onChange,
-  onSubmit,
-}: QuestionCardProps) {
-  const { data } = question
-  const [showCustom, setShowCustom] = useState(() => Boolean(question.customText))
-  const locked = ['answered', 'skipped', 'expired'].includes(question.status)
-  const submitting = question.status === 'submitting'
-  const editable = !locked && !submitting && !disabled
-  const showActions = !locked && !submitting
-  const selected = new Set(question.selectedValues)
-  const canSubmit = canSubmitAnswer(question) && editable
-
-  function toggleOption(value: string) {
-    if (!editable) return
-    const current = question.selectedValues
-
-    if (data.selection_mode === 'single') {
-      onChange({
-        selectedValues: selected.has(value) ? [] : [value],
-        customText: question.customText,
-      })
-      return
-    }
-
-    const next = selected.has(value)
-      ? current.filter((item) => item !== value)
-      : [...current, value]
-    if (next.length > data.max_selections) return
-    onChange({ selectedValues: next, customText: question.customText })
+  function toggle(value: string) {
+    if (locked) return
+    const next = selectedValues.includes(value)
+      ? selectedValues.filter((item) => item !== value)
+      : multiple ? [...selectedValues, value] : [value]
+    if (next.length <= data.max_selections) onChange({ selectedValues: next, error: undefined })
   }
 
-  function updateCustom(customText: string) {
-    onChange({ selectedValues: question.selectedValues, customText })
+  function submit(skip = false) {
+    if (locked || (skip ? !data.allow_skip : !valid)) return
+    void onSubmit({ selected_values: skip ? [] : selectedValues, custom_text: skip ? '' : customText.trim(), skipped: skip })
   }
-
-  async function handleSubmit(skipped: boolean) {
-    if (!editable || (!skipped && !canSubmitAnswer(question))) return
-    await onSubmit({
-      selected_values: skipped ? [] : question.selectedValues,
-      custom_text: skipped ? '' : question.customText.trim(),
-      skipped,
-    })
-  }
-
-  const showInput = data.allow_custom && (showCustom || data.selection_mode === 'none')
 
   return (
-    <div className="as-question">
+    <div ref={root} className="as-question" role="group" tabIndex={-1} aria-label={data.title}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey) return
+        if (event.key === 'Enter' && !event.shiftKey && !(event.target instanceof HTMLButtonElement)) {
+          event.preventDefault()
+          submit()
+        } else if (!(event.target instanceof HTMLTextAreaElement) && /^[1-9]$/.test(event.key)) {
+          const option = data.options[Number(event.key) - 1]
+          if (option) toggle(option.value)
+        }
+      }}>
       <div className="as-question-head">
+        <div className="as-question-kind">
+          <MessageCircleQuestion size={15} />{t('需要你确认', 'Your input is needed')}
+          <span>{textOnly ? t('文字回答', 'Text response') : multiple ? t(`多选 · 已选 ${count}/${data.max_selections}`, `Multiple choice · ${count}/${data.max_selections}`) : t('单选', 'Single choice')}</span>
+        </div>
         <div className="as-question-title">{data.title}</div>
         {data.description && <div className="as-question-desc">{data.description}</div>}
       </div>
-
-      {data.options.length > 0 && (
-        <div className="as-question-options">
-          {data.options.map((option, index) => {
-            const checked = selected.has(option.value)
-            return (
-              <button
-                type="button"
-                key={option.value}
-                className={`as-question-option${checked ? ' is-selected' : ''}`}
-                onClick={() => toggleOption(option.value)}
-                disabled={!editable}
-                aria-pressed={checked}
-              >
-                <span className={`as-question-mark is-${data.selection_mode}`}>
-                  {data.selection_mode === 'multiple'
-                    ? checked ? '✓' : ''
-                    : index + 1}
+      <div className="as-question-options">
+        {data.options.map((option, index) => {
+          const checked = selectedValues.includes(option.value)
+          return (
+            <button type="button" key={option.value} aria-pressed={checked}
+              className={`as-question-option${checked ? ' is-selected' : ''}`}
+              disabled={locked || (multiple && !checked && count >= data.max_selections)}
+              onClick={() => toggle(option.value)}>
+              <span aria-hidden className={`as-question-mark is-${data.selection_mode}`}>{checked ? <Check size={14} /> : index + 1}</span>
+              <span className="as-question-option-text">
+                <span className="as-question-option-label">{option.label}
+                  {data.recommended_value === option.value && <small>{t('推荐', 'Recommended')}</small>}
                 </span>
-                <span className="as-question-option-text">
-                  <span className="as-question-option-label">{option.label}</span>
-                  {option.description && (
-                    <span className="as-question-option-desc">{option.description}</span>
-                  )}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      )}
-
-      {data.allow_custom && data.selection_mode !== 'none' && (
-        <button
-          type="button"
-          className={`as-question-other${showInput ? ' is-selected' : ''}`}
-          onClick={() => editable && setShowCustom((value) => !value)}
-          disabled={!editable}
-        >
-          <span className="as-question-mark">✎</span>
-          <span>其他</span>
-          {!showInput && <span className="as-question-other-hint">请输入</span>}
-        </button>
-      )}
-
-      {showInput && (
-        <div className="as-question-input-wrap">
-          <textarea
-            className="as-question-input"
-            value={question.customText}
-            maxLength={data.max_custom_length}
-            onChange={(event) => updateCustom(event.target.value)}
-            disabled={!editable}
-            placeholder="请输入你的回答"
-            rows={Math.min(5, Math.max(2, question.customText.split('\n').length))}
-          />
-          <span className="as-question-count">
-            {question.customText.length}/{data.max_custom_length}
-          </span>
-        </div>
-      )}
-
-      {question.error && <div className="as-question-error">{question.error}</div>}
-
-      {locked ? (
-        <div className="as-question-result">
-          {question.status === 'skipped'
-            ? '已跳过'
-            : question.status === 'expired'
-              ? '问题已过期，请重新发起对话'
-              : `已提交：${answerSummary(question)}`}
-        </div>
-      ) : showActions ? (
-        <div className="as-question-actions">
-          {data.allow_skip && (
-            <button
-              type="button"
-              className="as-question-skip"
-              onClick={() => void handleSubmit(true)}
-              disabled={!editable}
-            >
-              跳过
+                {option.description && <span className="as-question-option-desc">{option.description}</span>}
+              </span>
             </button>
-          )}
-          <button
-            type="button"
-            className="as-question-submit"
-            onClick={() => void handleSubmit(false)}
-            disabled={!canSubmit}
-          >
-            提交
-          </button>
+          )
+        })}
+      </div>
+      {data.allow_custom && (
+        <div className="as-question-input-wrap">
+          <textarea className="as-question-input" rows={textOnly ? 2 : 1} aria-label={t('自定义回答', 'Custom response')}
+            placeholder={textOnly ? t('输入回答，Enter 提交', 'Enter your answer') : t('也可以直接回答，或补充说明…', 'Type a response or add details…')}
+            value={customText} disabled={locked}
+            onChange={(e) => onChange({ customText: Array.from(e.target.value).slice(0, data.max_custom_length).join(''), error: undefined })} />
+          {customText && <span className="as-question-count">{Array.from(customText).length}/{data.max_custom_length}</span>}
         </div>
-      ) : null}
+      )}
+      {question.error && <div role="alert" className="as-question-error">{question.error}</div>}
+      <div className="as-question-actions">
+        <span>{multiple && data.min_selections > 1 ? t(`至少回答 ${data.min_selections} 项`, `At least ${data.min_selections} answers`) : textOnly ? t('Shift + Enter 换行', 'Shift + Enter for a new line') : t('数字键选择', 'Number keys to select')}</span>
+        {data.allow_skip && <button type="button" className="as-question-skip" disabled={locked} onClick={() => submit(true)}>{t('跳过', 'Skip')}</button>}
+        <button type="button" className="as-question-submit" disabled={locked || !valid} onClick={() => submit()}>
+          {status === 'submitting' ? t('提交中…', 'Submitting…') : status === 'failed' ? t('重新提交', 'Retry') : t('确认并继续', 'Confirm and continue')} <CornerDownLeft size={14} />
+        </button>
+      </div>
     </div>
   )
-}
-
-function answerSummary(question: QuestionState): string {
-  const values = question.submittedAnswer?.selected_values ?? question.selectedValues
-  const labels = values
-    .map((value) => question.data.options.find((option) => option.value === value)?.label)
-    .filter((label): label is string => Boolean(label))
-  const custom = question.submittedAnswer?.custom_text ?? question.customText.trim()
-  if (custom) labels.push(custom)
-  return labels.join('、') || '已提交'
 }

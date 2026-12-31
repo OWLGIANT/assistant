@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/OWLGIANT/assistant/internal/config"
@@ -45,12 +46,12 @@ func (r *Retriever) RetrieveKnowledgeWithOverrides(ctx context.Context, query, u
 
 // retrievalPrep 一次检索的预处理产物：生效配置、查询画像、管线统计与追踪。
 type retrievalPrep struct {
-	userID       string
-	settings     UserRAGSettings
-	profile      QueryProfile
-	pipeline     PipelineStats
-	trace        *RetrievalTrace
-	boundDomains []string
+	userID            string
+	settings          UserRAGSettings
+	profile           QueryProfile
+	pipeline          PipelineStats
+	trace             *RetrievalTrace
+	hasKnowledgeScope bool
 }
 
 // retrieveKnowledge 检索主流程：前置校验 → 向量化 → 混合召回 → 重排 → 组装。
@@ -60,7 +61,24 @@ func (r *Retriever) retrieveKnowledge(ctx context.Context, query, userID string,
 	if failure != nil {
 		return failure
 	}
-	queryVector, failure := r.vectorizeQuery(ctx, query, prep, knowledgeBaseIDs)
+	if knowledgeBaseIDs == nil {
+		ids, err := r.store.ListSearchableKnowledgeBaseIDs(prep.userID)
+		if err != nil {
+			return &KnowledgeRetrieval{Status: StatusError, ErrorMessage: "读取可检索知识库失败：" + truncateStr(err.Error(), 500)}
+		}
+		if len(ids) == 0 {
+			return &KnowledgeRetrieval{Status: StatusEmpty, Pipeline: prep.pipeline, Trace: prep.trace}
+		}
+		knowledgeBaseIDs = ids
+	}
+	prep.hasKnowledgeScope = len(knowledgeBaseIDs) > 0
+	queryVector := overrides.QueryVector
+	if queryVector == nil {
+		queryVector, failure = r.vectorizeQuery(ctx, query, prep, knowledgeBaseIDs)
+	}
+	if queryVector != nil && len(queryVector) == 0 {
+		return &KnowledgeRetrieval{Status: StatusError}
+	}
 	if failure != nil {
 		return failure
 	}
@@ -87,11 +105,20 @@ func (r *Retriever) prepareRetrieval(query, userID string, knowledgeBaseIDs []in
 	if r.cfg == nil || !r.cfg.KnowledgeEnabled {
 		return nil, &KnowledgeRetrieval{Status: StatusDisabled}
 	}
-	settings := applyRetrievalOverrides(r.GetRetrievalSettings(actorID(userID)), overrides)
+	var settings UserRAGSettings
+	if overrides.Settings != nil {
+		settings = *overrides.Settings
+	} else {
+		settings = r.GetRetrievalSettings(actorID(userID))
+	}
+	settings = applyRetrievalOverrides(settings, overrides)
 	if settings.RerankCandidateK < settings.TopK {
 		settings.RerankCandidateK = settings.TopK
 	}
 	profile := AnalyzeQueryProfile(query)
+	if len(overrides.Subqueries) > 0 && settings.AdaptiveRetrievalEnabled {
+		profile.Identifiers = overrides.Subqueries
+	}
 	prep := &retrievalPrep{
 		userID:   actorID(userID),
 		settings: settings,
@@ -100,14 +127,14 @@ func (r *Retriever) prepareRetrieval(query, userID string, knowledgeBaseIDs []in
 			RerankEnabled: settings.RerankEnabled && strings.TrimSpace(settings.RerankModel) != "",
 			RerankModel:   settings.RerankModel,
 		},
-		boundDomains: r.resolveBoundDomains(actorID(userID), knowledgeBaseIDs),
 	}
+	prep.hasKnowledgeScope = len(knowledgeBaseIDs) > 0
 	if overrides.IncludeTrace {
 		prep.trace = newRetrievalTrace(query, settings, profile)
 	}
 	if !settings.KnowledgeEnabled {
 		return nil, &KnowledgeRetrieval{
-			Status: StatusDisabled, BoundDomains: prep.boundDomains,
+			Status: StatusDisabled, HasKnowledgeScope: prep.hasKnowledgeScope,
 			Pipeline: prep.pipeline, Trace: prep.trace,
 		}
 	}
@@ -120,12 +147,12 @@ func (r *Retriever) vectorizeQuery(ctx context.Context, query string, prep *retr
 	if err != nil {
 		return nil, &KnowledgeRetrieval{
 			Status: StatusError, ErrorMessage: "检查知识库片段失败：" + truncateStr(err.Error(), 500),
-			BoundDomains: prep.boundDomains, Pipeline: prep.pipeline, Trace: prep.trace,
+			HasKnowledgeScope: prep.hasKnowledgeScope, Pipeline: prep.pipeline, Trace: prep.trace,
 		}
 	}
 	if !hasChunks {
 		return nil, &KnowledgeRetrieval{
-			Status: StatusEmpty, BoundDomains: prep.boundDomains,
+			Status: StatusEmpty, HasKnowledgeScope: prep.hasKnowledgeScope,
 			Pipeline: prep.pipeline, Trace: prep.trace,
 		}
 	}
@@ -134,7 +161,7 @@ func (r *Retriever) vectorizeQuery(ctx context.Context, query string, prep *retr
 		log.Printf("知识库检索向量化失败，降级为普通聊天: %v", err)
 		return nil, &KnowledgeRetrieval{
 			Status: StatusError, ErrorMessage: truncateStr(err.Error(), 600),
-			BoundDomains: prep.boundDomains, Pipeline: prep.pipeline, Trace: prep.trace,
+			HasKnowledgeScope: prep.hasKnowledgeScope, Pipeline: prep.pipeline, Trace: prep.trace,
 		}
 	}
 	return queryVector, nil
@@ -142,6 +169,14 @@ func (r *Retriever) vectorizeQuery(ctx context.Context, query string, prep *retr
 
 // searchHybrid 主通道混合检索，并在比较型查询时按实体追加自适应召回。
 func (r *Retriever) searchHybrid(ctx context.Context, query string, queryVector []float32, knowledgeBaseIDs []int64, overrides RetrievalOverrides, prep *retrievalPrep) []store.KnowledgeChunkRecord {
+	if overrides.MetadataFilter == nil {
+		overrides.MetadataFilter = &MetadataFilter{}
+	}
+	filter := *overrides.MetadataFilter
+	if filter.AsOf == "" {
+		filter.AsOf = time.Now().Format("2006-01-02")
+	}
+	overrides.MetadataFilter = &filter
 	opts := hybridOptions(overrides, prep.settings)
 	result := r.store.HybridSearchKnowledgeChunks(
 		toVector(queryVector), query, r.cfg.EmbeddingModel, prep.userID, knowledgeBaseIDs, opts,
@@ -156,7 +191,7 @@ func (r *Retriever) searchHybrid(ctx context.Context, query string, queryVector 
 	}
 
 	adaptiveTrace := buildAdaptiveTrace(prep.settings, prep.profile)
-	if prep.settings.AdaptiveRetrievalEnabled && prep.profile.Compare && len(prep.profile.Identifiers) > 0 {
+	if prep.settings.AdaptiveRetrievalEnabled && (prep.profile.Compare || len(overrides.Subqueries) > 0) && len(prep.profile.Identifiers) > 0 {
 		rows = r.mergeAdaptiveLanes(ctx, query, knowledgeBaseIDs, opts, prep, adaptiveTrace, rows)
 	}
 	if prep.trace != nil {
@@ -185,31 +220,49 @@ func hybridOptions(overrides RetrievalOverrides, settings UserRAGSettings) store
 		GraphMinCoverage:   settings.GraphMinCoverage,
 		RRFK:               settings.RRFK,
 		IncludeTrace:       overrides.IncludeTrace,
-		MetadataFilter:     toStoreMetadataFilter(overrides.MetadataFilter),
+		MetadataFilter:     StoreFilter(overrides.MetadataFilter),
 	}
 }
 
 // mergeAdaptiveLanes 对比较型查询按实体追加多路召回并合并去重。
 func (r *Retriever) mergeAdaptiveLanes(ctx context.Context, query string, knowledgeBaseIDs []int64, opts store.HybridOptions, prep *retrievalPrep, adaptiveTrace *AdaptiveRetrievalTrace, rows []store.KnowledgeChunkRecord) []store.KnowledgeChunkRecord {
 	extraLanes := make([][]store.KnowledgeChunkRecord, 0, 3)
+	var queries []string
+	seen := map[string]bool{strings.TrimSpace(query): true}
 	for _, entity := range prep.profile.Identifiers {
-		if len(adaptiveTrace.Queries) >= 3 {
+		q := strings.TrimSpace(entity)
+		if q != "" && !seen[q] {
+			queries = append(queries, q)
+			seen[q] = true
+		}
+		if len(queries) == 3 {
 			break
 		}
-		adaptiveQuery := strings.TrimSpace(entity)
-		if adaptiveQuery == "" {
-			continue
-		}
-		entityVector, embedErr := r.embClient.Embed(ctx, adaptiveQuery)
-		if embedErr != nil {
-			log.Printf("自适应实体召回向量化失败，跳过 %q: %v", adaptiveQuery, embedErr)
-			continue
-		}
-		adaptiveOpts := opts
-		adaptiveOpts.IncludeTrace = false
-		entityResult := r.store.HybridSearchKnowledgeChunks(
-			toVector(entityVector), adaptiveQuery, r.cfg.EmbeddingModel, prep.userID, knowledgeBaseIDs, adaptiveOpts,
-		)
+	}
+	if len(queries) == 0 {
+		return rows
+	}
+	vectors, err := r.embClient.EmbedBatch(ctx, queries)
+	if err != nil {
+		log.Print("子查询向量化失败，保留原查询结果")
+		return rows
+	}
+	opts.IncludeTrace = false
+	results := make([]store.HybridSearchResult, len(queries))
+	var wg sync.WaitGroup
+	for i, q := range queries {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if ctx.Err() != nil {
+				return
+			}
+			results[i] = r.store.HybridSearchKnowledgeChunks(toVector(vectors[i]), q, r.cfg.EmbeddingModel, prep.userID, knowledgeBaseIDs, opts)
+		}()
+	}
+	wg.Wait()
+	for i, entityResult := range results {
+		adaptiveQuery := queries[i]
 		extraLanes = append(extraLanes, entityResult.Rows)
 		adaptiveTrace.Queries = append(adaptiveTrace.Queries, adaptiveQuery)
 		adaptiveTrace.ExtraSearches++
@@ -316,19 +369,14 @@ func (r *Retriever) assembleResult(rows []store.KnowledgeChunkRecord, prep *retr
 		prep.trace.Final = finalSelectionTrace(rows, selection, prep)
 	}
 
-	domainMap := r.store.MapKnowledgeBaseDomains(kbIDsFromRows(rows))
 	chunks := make([]RetrievedChunk, 0, len(rows))
 	for _, row := range rows {
-		d := domainMap[row.KnowledgeBaseID]
-		if d == "" {
-			d = "general"
-		}
-		chunks = append(chunks, toChunk(row, d))
+		chunks = append(chunks, toChunk(row))
 	}
 	if len(chunks) == 0 {
 		return &KnowledgeRetrieval{
 			Status: StatusNoMatch, Pipeline: prep.pipeline,
-			BoundDomains: prep.boundDomains, Trace: prep.trace,
+			HasKnowledgeScope: prep.hasKnowledgeScope, Trace: prep.trace,
 		}
 	}
 
@@ -346,7 +394,7 @@ func (r *Retriever) assembleResult(rows []store.KnowledgeChunkRecord, prep *retr
 	}
 	return &KnowledgeRetrieval{
 		Status: StatusHits, Chunks: chunks, Pipeline: prep.pipeline,
-		BoundDomains: prep.boundDomains, Trace: prep.trace, ContextUnits: units,
+		HasKnowledgeScope: prep.hasKnowledgeScope, Trace: prep.trace, ContextUnits: units,
 	}
 }
 
@@ -369,34 +417,6 @@ func finalSelectionTrace(rows []store.KnowledgeChunkRecord, selection SelectionR
 		DeduplicatedCount: selection.DeduplicatedCount,
 		Strategy:          selection.Strategy,
 	}
-}
-
-func (r *Retriever) resolveBoundDomains(userID string, knowledgeBaseIDs []int64) []string {
-	var boundDomains []string
-	scopeIDs := knowledgeBaseIDs
-	if scopeIDs == nil {
-		if bases, err := r.store.ListVisibleKnowledgeBases(userID); err == nil {
-			scopeIDs = make([]int64, 0, len(bases))
-			for _, b := range bases {
-				scopeIDs = append(scopeIDs, b.ID)
-			}
-		}
-	}
-	if len(scopeIDs) > 0 {
-		domainMap := r.store.MapKnowledgeBaseDomains(scopeIDs)
-		seen := make(map[string]struct{})
-		for _, id := range scopeIDs {
-			d := domainMap[id]
-			if d == "" {
-				d = "general"
-			}
-			if _, dup := seen[d]; !dup {
-				seen[d] = struct{}{}
-				boundDomains = append(boundDomains, d)
-			}
-		}
-	}
-	return boundDomains
 }
 
 func newRetrievalTrace(query string, settings UserRAGSettings, profile QueryProfile) *RetrievalTrace {

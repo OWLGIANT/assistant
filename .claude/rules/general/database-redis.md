@@ -1,3 +1,10 @@
+---
+paths:
+  - "backend/**/redis/**/*"
+  - "backend/**/*redis*.go"
+  - "backend/migrations/**/*redis*.sql"
+---
+
 # Redis 设计与开发规范
 
 > 参考来源：[Redis Best Practices](https://redis.io/docs/manual/), [阿里云 Redis 开发规范](https://github.com/alibaba/), [Redis 设计与实现](https://github.com/huangz1990/redis-3.0-annotated)

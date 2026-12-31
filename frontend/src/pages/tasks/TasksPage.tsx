@@ -3,6 +3,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { request } from '@/services/http'
 import './TasksPage.css'
 
+interface TaskOutput {
+  status?: string
+  exit_code?: number | null
+  detail?: string
+  stdout_tail?: string
+  stderr_tail?: string
+}
+
 interface BackgroundTask {
   id: string
   user_id: string
@@ -13,7 +21,7 @@ interface BackgroundTask {
   code?: string
   mode?: 'one_shot' | 'recurring' | 'service'
   preflight_status?: string
-  preflight_output?: Record<string, any>
+  preflight_output?: TaskOutput
   fix_count: number
   runtime: 'docker' | 'k3s'
   image?: string
@@ -21,7 +29,7 @@ interface BackgroundTask {
   cpu: number
   timeout_minutes: number
   confirm_status: string
-  output?: Record<string, any>
+  output?: TaskOutput
   progress: number
   progress_message?: string
   logs?: string
@@ -39,6 +47,7 @@ interface BackgroundTask {
 
 interface TaskStats {
   total: number
+  draft: number
   pending: number
   running: number
   completed: number
@@ -79,11 +88,26 @@ function statusLabel(status: string) {
 }
 
 export default function TasksPage() {
-  const [tasks, setTasks] = useState<BackgroundTask[]>([])
+  const [allTasks, setTasks] = useState<BackgroundTask[]>([])
   const [stats, setStats] = useState<TaskStats | null>(null)
   const [filter, setFilter] = useState<TaskFilter>('all')
   const [loading, setLoading] = useState(true)
-  const [selectedTask, setSelectedTask] = useState<BackgroundTask | null>(null)
+  const [linkedTaskId] = useState(() => new URLSearchParams(window.location.search).get('task'))
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(linkedTaskId)
+  const [linkedTask, setLinkedTask] = useState<BackgroundTask | null>(null)
+  const [linkedError, setLinkedError] = useState('')
+  useEffect(() => {
+    if (!linkedTaskId) return
+    let cancelled = false
+    void request<BackgroundTask>(`/v1/tasks/${encodeURIComponent(linkedTaskId)}`).then((task) => {
+      if (!cancelled) setLinkedTask(task)
+    }).catch((error) => {
+      if (!cancelled) setLinkedError(error instanceof Error ? error.message : '任务详情加载失败')
+    })
+    return () => { cancelled = true }
+  }, [linkedTaskId])
+  const selectedTask = allTasks.find((task) => task.id === selectedTaskId) ?? (linkedTask?.id === selectedTaskId ? linkedTask : null)
+  const tasks = filter === 'all' ? allTasks : allTasks.filter((task) => displayStatus(task) === filter)
   const [showCreateModal, setShowCreateModal] = useState(false)
 
   const loadTasks = useCallback(async () => {
@@ -91,12 +115,11 @@ export default function TasksPage() {
       const queryParams = new URLSearchParams({ limit: '50' })
       const url = `/v1/tasks?${queryParams.toString()}`
       const res = await request<{ total: number; items: BackgroundTask[] }>(url)
-      const items = res.items || []
-      setTasks(filter === 'all' ? items : items.filter((task) => displayStatus(task) === filter))
+      setTasks(res.items ?? [])
     } catch (err) {
       console.error('加载任务失败:', err)
     }
-  }, [filter])
+  }, [])
 
   const loadStats = useCallback(async () => {
     try {
@@ -113,32 +136,30 @@ export default function TasksPage() {
   }, [loadTasks, loadStats])
 
   useEffect(() => {
-    const hasActive = tasks.some((task) => displayStatus(task) === 'running' || task.status === 'pending')
+    const hasActive = allTasks.some((task) => ['running', 'pending'].includes(displayStatus(task)))
     if (!hasActive) return
     const timer = setInterval(() => {
       loadTasks()
       loadStats()
     }, 3000)
     return () => clearInterval(timer)
-  }, [tasks, loadTasks, loadStats])
+  }, [allTasks, loadTasks, loadStats])
 
   const cancelTask = async (id: string) => {
     try {
       await request(`/v1/tasks/${id}/cancel`, { method: 'POST' })
-      await loadTasks()
-      await loadStats()
-    } catch (err: any) {
-      alert(err.message || '取消失败')
+      await Promise.all([loadTasks(), loadStats()])
+    } catch (err) {
+      alert(err instanceof Error && err.message ? err.message : '取消失败')
     }
   }
 
   const retryTask = async (id: string) => {
     try {
       await request(`/v1/tasks/${id}/retry`, { method: 'POST' })
-      await loadTasks()
-      await loadStats()
-    } catch (err: any) {
-      alert(err.message || '重试失败')
+      await Promise.all([loadTasks(), loadStats()])
+    } catch (err) {
+      alert(err instanceof Error && err.message ? err.message : '重试失败')
     }
   }
 
@@ -146,21 +167,19 @@ export default function TasksPage() {
   const fixTask = async (id: string) => {
     try {
       await request(`/v1/tasks/${id}/fix`, { method: 'POST' })
-      await loadTasks()
-      await loadStats()
+      await Promise.all([loadTasks(), loadStats()])
       alert('AI 已生成修复后的新草稿，请确认后执行')
-    } catch (err: any) {
-      alert(err.message || '修复失败')
+    } catch (err) {
+      alert(err instanceof Error && err.message ? err.message : '修复失败')
     }
   }
 
   const confirmTask = async (id: string) => {
     try {
       await request(`/v1/tasks/${id}/confirm`, { method: 'POST' })
-      await loadTasks()
-      await loadStats()
-    } catch (err: any) {
-      alert(err.message || '确认失败')
+      await Promise.all([loadTasks(), loadStats()])
+    } catch (err) {
+      alert(err instanceof Error && err.message ? err.message : '确认失败')
     }
   }
 
@@ -168,19 +187,18 @@ export default function TasksPage() {
     if (!confirm('确定删除此任务吗？')) return
     try {
       await request(`/v1/tasks/${id}`, { method: 'DELETE' })
-      await loadTasks()
-      await loadStats()
-    } catch (err: any) {
-      alert(err.message || '删除失败')
+      await Promise.all([loadTasks(), loadStats()])
+    } catch (err) {
+      alert(err instanceof Error && err.message ? err.message : '删除失败')
     }
   }
 
   const toggleTask = async (id: string, enabled: boolean) => {
     try {
       await request(`/v1/tasks/${id}/${enabled ? 'enable' : 'disable'}`, { method: 'POST' })
-      await loadTasks()
-    } catch (err: any) {
-      alert(err.message || (enabled ? '启用失败' : '停用失败'))
+      await Promise.all([loadTasks(), loadStats()])
+    } catch (err) {
+      alert(err instanceof Error && err.message ? err.message : (enabled ? '启用失败' : '停用失败'))
     }
   }
 
@@ -236,7 +254,7 @@ export default function TasksPage() {
           </div>
           <div className="stat-item">
             <span className="stat-label">待确认</span>
-            <span className="stat-value stat-draft">{stats.pending}</span>
+            <span className="stat-value stat-draft">{stats.draft}</span>
           </div>
           <div className="stat-item">
             <span className="stat-label">运行中</span>
@@ -311,7 +329,7 @@ export default function TasksPage() {
                 {task.error && <div className="task-error">❌ {task.error}</div>}
 
                 <div className="task-actions">
-                  <button className="btn-secondary" onClick={() => setSelectedTask(task)}>
+                  <button className="btn-secondary" onClick={() => setSelectedTaskId(task.id)}>
                     查看详情
                   </button>
                   {task.status === 'draft' && (
@@ -354,7 +372,8 @@ export default function TasksPage() {
         )}
       </div>
 
-      {selectedTask && <TaskDetailModal task={selectedTask} onClose={() => setSelectedTask(null)} />}
+      {linkedError && <p role="alert">{linkedError}</p>}
+      {selectedTask && <TaskDetailModal task={selectedTask} onClose={() => setSelectedTaskId(null)} />}
 
       {showCreateModal && (
         <CreateTaskModal
@@ -451,7 +470,7 @@ function CreateTaskModal({ onClose, onSuccess }: { onClose: () => void; onSucces
   const [timeoutMinutes, setTimeoutMinutes] = useState(30)
   const [generated, setGenerated] = useState<BackgroundTask | null>(null)
   const [editableCode, setEditableCode] = useState('')
-  const [preflightResult, setPreflightResult] = useState<Record<string, any> | null>(null)
+  const [preflightResult, setPreflightResult] = useState<TaskOutput | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
@@ -470,7 +489,7 @@ function CreateTaskModal({ onClose, onSuccess }: { onClose: () => void; onSucces
     if (!selectedTemplate) return
     setSubmitting(true)
     try {
-      const payload: Record<string, any> = {
+      const payload = {
         template_id: selectedTemplate.id,
         name: name || selectedTemplate.name,
         requirement,
@@ -481,12 +500,12 @@ function CreateTaskModal({ onClose, onSuccess }: { onClose: () => void; onSucces
       }
       const task = await request<BackgroundTask>('/v1/tasks/generate', {
         method: 'POST',
-        body: JSON.stringify(payload),
+        body: payload,
       })
       setGenerated(task)
       setEditableCode(task.code || '')
-    } catch (err: any) {
-      alert(err.message || '生成失败')
+    } catch (err) {
+      alert(err instanceof Error && err.message ? err.message : '生成失败')
     } finally {
       setSubmitting(false)
     }
@@ -500,13 +519,13 @@ function CreateTaskModal({ onClose, onSuccess }: { onClose: () => void; onSucces
       if (editableCode && editableCode !== generated.code) {
         await request(`/v1/tasks/${generated.id}/code`, {
           method: 'PUT',
-          body: JSON.stringify({ code: editableCode }),
+          body: { code: editableCode },
         })
       }
       await request(`/v1/tasks/${generated.id}/confirm`, { method: 'POST' })
       onSuccess()
-    } catch (err: any) {
-      alert(err.message || '确认失败')
+    } catch (err) {
+      alert(err instanceof Error && err.message ? err.message : '确认失败')
     } finally {
       setSubmitting(false)
     }
@@ -520,15 +539,15 @@ function CreateTaskModal({ onClose, onSuccess }: { onClose: () => void; onSucces
       if (editableCode !== generated.code) {
         await request(`/v1/tasks/${generated.id}/code`, {
           method: 'PUT',
-          body: JSON.stringify({ code: editableCode }),
+          body: { code: editableCode },
         })
         setGenerated({ ...generated, code: editableCode, preflight_status: '' })
       }
-      const result = await request<Record<string, any>>(`/v1/tasks/${generated.id}/preflight`, { method: 'POST' })
+      const result = await request<TaskOutput>(`/v1/tasks/${generated.id}/preflight`, { method: 'POST' })
       setPreflightResult(result)
       setGenerated({ ...generated, code: editableCode, preflight_status: result.status === 'completed' && result.exit_code === 0 ? 'passed' : 'failed' })
-    } catch (err: any) {
-      alert(err.message || '预检失败')
+    } catch (err) {
+      alert(err instanceof Error && err.message ? err.message : '预检失败')
     } finally {
       setSubmitting(false)
     }
@@ -609,7 +628,7 @@ function CreateTaskModal({ onClose, onSuccess }: { onClose: () => void; onSucces
                 </div>
               </div>
               <div className="modal-footer">
-                <button className="btn-secondary" onClick={() => setSelectedTemplate(null)}>返回</button>
+                <button className="btn-secondary" disabled={submitting} onClick={() => setSelectedTemplate(null)}>返回</button>
                 <button className="btn-primary" disabled={submitting || !requirement.trim()} onClick={handleGenerate}>
                   {submitting ? 'AI 生成中...' : '🤖 生成代码'}
                 </button>
@@ -628,6 +647,7 @@ function CreateTaskModal({ onClose, onSuccess }: { onClose: () => void; onSucces
                   className="code-editor"
                   rows={16}
                   value={editableCode}
+                  disabled={submitting}
                   onChange={(e) => { setEditableCode(e.target.value); setPreflightResult(null); setGenerated({ ...generated, preflight_status: '' }) }}
                   spellCheck={false}
                 />
@@ -641,7 +661,7 @@ function CreateTaskModal({ onClose, onSuccess }: { onClose: () => void; onSucces
                 </div>
               )}
               <div className="modal-footer">
-                <button className="btn-secondary" onClick={() => setGenerated(null)}>重新生成</button>
+                <button className="btn-secondary" disabled={submitting} onClick={() => { setGenerated(null); setPreflightResult(null) }}>重新生成</button>
                 <button className="btn-secondary" disabled={submitting || !editableCode.trim()} onClick={handlePreflight}>
                   {submitting ? '检查中...' : '🧪 试运行检查'}
                 </button>

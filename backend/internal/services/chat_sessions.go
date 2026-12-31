@@ -52,6 +52,9 @@ func (s *ChatService) DeleteSession(sessionID, userID string) (bool, error) {
 	if userID == "" {
 		return false, errNotFound("会话不存在")
 	}
+	if err := s.closeChatRun(sessionID, userID); err != nil {
+		return false, err
+	}
 	return s.store.DeleteChatSession(sessionID, userID)
 }
 
@@ -63,5 +66,36 @@ func (s *ChatService) DeleteSessionsBatch(sessionIDs []string, userID string) (i
 	if len(sessionIDs) == 0 {
 		return 0, nil
 	}
+	for _, sessionID := range sessionIDs {
+		if err := s.closeChatRun(sessionID, userID); err != nil {
+			return 0, err
+		}
+	}
 	return s.store.DeleteChatSessionsBatch(sessionIDs, userID)
+}
+
+// 删除会话前停止对应用户的运行，避免暂停过期后重新写入孤立消息。
+func (s *ChatService) closeChatRun(session, user string) error {
+	for {
+		value, ok := s.runs.Load(session)
+		if !ok {
+			return nil
+		}
+		run := value.(*chatRun)
+		if run.user != user {
+			return nil
+		}
+		if run.paused != nil {
+			if s.runs.CompareAndDelete(session, run) {
+				run.timer.Stop()
+				return nil
+			}
+			continue
+		}
+		if run.id == "" {
+			return busy()
+		}
+		run.cancel(errStop)
+		<-run.done
+	}
 }

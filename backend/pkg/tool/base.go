@@ -52,10 +52,11 @@ var (
 func RegisterTool(def *ToolDefinition) error {
 	registryMu.Lock()
 	defer registryMu.Unlock()
-	if _, exists := registry[def.Spec.Name]; exists {
+	if _, exists := registry[def.Spec.Name]; exists || def.Spec.Name == KnowledgeName || def.Spec.Name == SearchName {
 		return fmt.Errorf("工具已注册: %s", def.Spec.Name)
 	}
 	registry[def.Spec.Name] = def
+
 	return nil
 }
 
