@@ -48,13 +48,25 @@
 .notification-body i { display: inline-block; background: var(--spark-gold); border-radius: 50%; width: 7px; height: 7px; margin-left: 8px; }
 .notification-empty { text-align: center; color: var(--spark-text-secondary); padding: 55px 10px; }
 .notification-empty p { color: var(--spark-text-primary); font-weight: 550; }
-@media (max-width: 650px) {
+@media (max-width: 768px) {
   .account-container { display: block; padding: 16px 14px 32px; }
-  .account-nav { flex-direction: row; flex-wrap: wrap; margin-bottom: 25px; }
+  .account-nav {
+    --adm-color-primary: var(--spark-text-primary);
+    --adm-color-text-secondary: var(--spark-text-secondary);
+    --adm-font-size-2: 12px;
+    margin-bottom: 20px;
+  }
+  .account-nav .adm-tab-bar-item-active { background: var(--spark-panel-bg-hover); border-radius: 10px; }
+  .account-form input, .account-row select { font-size: 16px; min-height: 44px; }
+  .account-form label { min-width: 0; }
   .account-header { padding: 0 16px; }
   .account-section { padding: 14px; }
   .account-row { gap: 8px; }
+  div.account-row { flex-direction: column; align-items: flex-start; gap: 10px; }
+  div.account-row > * { max-width: 100%; }
+  .account-button, .account-primary, .account-danger { min-height: 44px; white-space: normal; padding: 10px 16px; }
+  .account-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
   .notification-row { gap: 8px; }
-  .notification-row .account-button { font-size: 11px; padding: 6px; }
+  .notification-row .account-button { font-size: 11px; padding: 6px; min-height: auto; }
   .account-content h1 { font-size: 24px; }
 }

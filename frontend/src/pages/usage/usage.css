@@ -249,6 +249,14 @@
 
 /* 响应式 */
 @media (max-width: 768px) {
+  .usage-page .execution-filters {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 4px;
+  }
+
+  .execution-filters .ant-select { max-width: 100%; }
+
   .usage-content {
     padding: 16px;
   }

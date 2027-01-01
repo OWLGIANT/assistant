@@ -98,12 +98,9 @@ export async function listEvaluationRuns(
 
 /** 获取测评任务详情（含报告） */
 export async function getEvaluationRun(runId: number, userId: string): Promise<GetRunResponse> {
-  const response = await request<GetRunResponse>(`${BASE}/runs/${runId}?user_id=${userId}`)
-  // 将 report 和 results 合并到 run.report 中（保持兼容性）
-  if (response.report && response.results) {
-    response.run.report = { ...response.report, results: response.results }
-  }
-  return response
+  const { run, report, results, ...rest } = await request<GetRunResponse>(`${BASE}/runs/${runId}?user_id=${userId}`)
+  if (!report) return { ...rest, run, results }
+  return { ...rest, run: { ...run, report: { ...report, results: results ?? report.results ?? [] } } }
 }
 
 /** 取消测评任务 */

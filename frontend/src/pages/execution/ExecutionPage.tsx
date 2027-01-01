@@ -257,7 +257,7 @@ export function ExecutionPage({ embedded = false }: { embedded?: boolean } = {})
         <Spin spinning={loading}>
           {/* 筛选器 */}
           <Card style={{ marginBottom: 16 }}>
-            <Space size="middle">
+            <Space className="execution-filters" size="middle">
               <span>类型：</span>
               <Select
                 style={{ width: 150 }}
@@ -337,6 +337,7 @@ export function ExecutionPage({ embedded = false }: { embedded?: boolean } = {})
           {/* 执行记录表格 */}
           <Card title={`执行记录（共 ${total} 条）`}>
             <Table
+              scroll={{ x: 'max-content' }}
               columns={columns}
               dataSource={executions}
               rowKey="id"

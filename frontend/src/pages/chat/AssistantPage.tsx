@@ -3,6 +3,8 @@
  * 会话列表与历史消息从后端加载；当前对话的流式状态保存在本地 chatStore。
  */
 import { useEffect, useRef, useState } from 'react'
+import Popup from 'antd-mobile/es/components/popup'
+import { useMobile } from '@/lib/useMobile'
 import { useNavigate } from 'react-router-dom'
 import { StickToBottom } from 'use-stick-to-bottom'
 import { useChatStore } from '@/store/chatStore'
@@ -70,7 +72,27 @@ export function AssistantPage() {
   const [previousConversationId, setPreviousConversationId] = useState(
     activeConversationId,
   )
+  const mobile = useMobile()
   const [sideOpen, setSideOpen] = useState(false)
+  const burgerRef = useRef<HTMLButtonElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!mobile) setSideOpen(false)
+  }, [mobile])
+
+  // Escape 键关闭抽屉
+  useEffect(() => {
+    if (!mobile || !sideOpen) return
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setSideOpen(false)
+      }
+    }
+    document.addEventListener('keydown', handleEscape)
+    return () => document.removeEventListener('keydown', handleEscape)
+  }, [mobile, sideOpen])
+
   const [kbPickerOpen, setKbPickerOpen] = useState(false)
   const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[]>([])
   const [newChatKbIds, setNewChatKbIds] = useState<number[]>([])
@@ -416,14 +438,18 @@ export function AssistantPage() {
 
   if (!user) return null
 
-  return (
-    <div className="as-root">
-      {sideOpen && (
-        <div className="as-mask" onClick={() => setSideOpen(false)} />
-      )}
-
-      {/* 左侧栏:新对话 + 会话列表 */}
-      <aside className={`as-side${sideOpen ? ' as-side-open' : ''}`}>
+  const sidebar = (
+      <aside className="as-side">
+        {mobile && (
+          <button
+            ref={closeRef}
+            className="as-side-close"
+            onClick={() => setSideOpen(false)}
+            aria-label={t('关闭侧栏', 'Close sidebar')}
+          >
+            <X size={20} />
+          </button>
+        )}
         <button className="as-new" onClick={handleNewChat}>
           <MessageSquarePlus size={18} className="as-new-plus" />
           <span>{t('新建对话', 'New chat')}</span>
@@ -545,17 +571,31 @@ export function AssistantPage() {
 
         <AccountMenu user={user} />
       </aside>
+  )
+
+  return (
+    <div className="as-root">
+      {mobile ? (
+        <Popup position="left" visible={sideOpen} closeOnMaskClick
+          afterShow={() => closeRef.current?.focus()}
+          afterClose={() => burgerRef.current?.focus()}
+          onClose={() => setSideOpen(false)} bodyStyle={{ width: 'min(85vw, 320px)' }}>
+          {sidebar}
+        </Popup>
+      ) : sidebar}
 
       {/* 主对话区 */}
-      <main className="as-main">
+      <main className="as-main" inert={mobile && sideOpen}>
         <header className="as-header">
-          <button
+          {mobile && <button
+            ref={burgerRef}
+            aria-expanded={sideOpen}
             className="as-burger"
             onClick={() => setSideOpen(true)}
             aria-label={t('打开会话列表', 'Open chats')}
           >
             <MoreVertical size={20} />
-          </button>
+          </button>}
           <Logo size={24} showText={true} />
           <VersionBadge />
           <div className="as-kb-picker">

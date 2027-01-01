@@ -4,12 +4,14 @@
  * 明细 Tab：LLM 调用与任务执行的筛选表格 + 详情（原 ExecutionPage）
  * 两份数据同源（execution_records），合并避免功能重复。
  */
+import { lazy, Suspense } from 'react'
+import './usage.css'
 import { useNavigate } from 'react-router-dom'
 import { Button, Space, Tabs } from 'antd'
 import { ArrowLeftOutlined } from '@ant-design/icons'
 
-import { UsagePage } from './UsagePage'
-import { ExecutionPage } from '../execution/ExecutionPage'
+const UsagePage = lazy(() => import('./UsagePage').then(m => ({ default: m.UsagePage })))
+const ExecutionPage = lazy(() => import('../execution/ExecutionPage').then(m => ({ default: m.ExecutionPage })))
 
 export function UsageCenterPage({ initialTab = 'overview' }: { initialTab?: 'overview' | 'executions' } = {}) {
   const navigate = useNavigate()
@@ -30,12 +32,12 @@ export function UsageCenterPage({ initialTab = 'overview' }: { initialTab?: 'ove
             {
               key: 'overview',
               label: '概览',
-              children: <UsagePage embedded />,
+              children: <Suspense fallback={<div role="status">加载中…</div>}><UsagePage embedded /></Suspense>,
             },
             {
               key: 'executions',
               label: '执行明细',
-              children: <ExecutionPage embedded />,
+              children: <Suspense fallback={<div role="status">加载中…</div>}><ExecutionPage embedded /></Suspense>,
             },
           ]}
         />

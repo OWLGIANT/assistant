@@ -18,6 +18,7 @@ export function AccountPage() {
   const [deleting, setDeleting] = useState(false)
   const [deleteEmail, setDeleteEmail] = useState('')
   if (!user) return null
+  const joined = Date.parse(user.created_at)
 
   async function changePassword(event: React.FormEvent) {
     event.preventDefault()
@@ -60,7 +61,7 @@ export function AccountPage() {
         <h2>{t('账户信息', 'Account information')}</h2>
         <div className="account-row"><span>{t('邮箱', 'Email')}</span><strong>{user.email}</strong></div>
         <div className="account-row"><span>{t('用户 ID', 'User ID')}</span><code>{user.id}</code></div>
-        <div className="account-row"><span>{t('注册时间', 'Joined')}</span><span>{new Date(user.created_at).toLocaleString(user.lang === 'en' ? 'en-US' : 'zh-CN')}</span></div>
+        <div className="account-row"><span>{t('注册时间', 'Joined')}</span><span>{Number.isFinite(joined) ? new Date(joined).toLocaleString(user.lang === 'en' ? 'en-US' : 'zh-CN') : '—'}</span></div>
       </section>
 
       <section className="account-section">

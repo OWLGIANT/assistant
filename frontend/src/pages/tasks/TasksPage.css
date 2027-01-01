@@ -459,6 +459,15 @@
 
 /* 响应式 */
 @media (max-width: 768px) {
+  .tasks-page { padding: 16px; }
+  .tasks-header h1 { font-size: 21px; }
+  .tasks-filters, .task-actions, .task-meta, .modal-footer { flex-wrap: wrap; }
+  .filter-btn { flex: 1 0 28%; min-height: 44px; padding: 8px; white-space: nowrap; }
+  .task-name { overflow-wrap: anywhere; }
+  .modal-content { max-height: 90dvh; }
+  .modal-body, .modal-footer { padding: 14px; }
+  .form-group { min-width: 0; }
+
   .tasks-stats {
     flex-wrap: wrap;
   }
@@ -512,8 +521,8 @@
   resize: vertical;
 }
 
-.form-row:has(> :nth-child(4)) {
-  grid-template-columns: repeat(4, 1fr);
+@media (min-width: 769px) {
+  .form-row:has(> :nth-child(4)) { grid-template-columns: repeat(4, 1fr); }
 }
 .preflight-result {
   margin: 12px 0;

@@ -1,12 +1,21 @@
 import type { ReactNode } from 'react'
 import { ArrowLeft, Bell, Settings, UserRound } from 'lucide-react'
-import { NavLink, useNavigate } from 'react-router-dom'
+import TabBar from 'antd-mobile/es/components/tab-bar'
+import { useMobile } from '@/lib/useMobile'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useLanguage } from '@/services/preferences'
 import '@/styles/account.css'
 
 export function AccountLayout({ title, children }: { title: string; children: ReactNode }) {
   const navigate = useNavigate()
   const t = useLanguage()
+  const mobile = useMobile()
+  const { pathname } = useLocation()
+  const links = [
+    { path: '/account', icon: UserRound, label: t('我的账户', 'My account') },
+    { path: '/notifications', icon: Bell, label: t('消息', 'Notifications') },
+    { path: '/settings', icon: Settings, label: t('设置', 'Settings') },
+  ]
   return (
     <div className="account-shell">
       <header className="account-header">
@@ -15,9 +24,15 @@ export function AccountLayout({ title, children }: { title: string; children: Re
       </header>
       <div className="account-container">
         <nav className="account-nav" aria-label={t('账户与设置', 'Account and settings')}>
-          <NavLink to="/account"><UserRound size={17} />{t('我的账户', 'My account')}</NavLink>
-          <NavLink to="/notifications"><Bell size={17} />{t('消息', 'Notifications')}</NavLink>
-          <NavLink to="/settings"><Settings size={17} />{t('设置', 'Settings')}</NavLink>
+          {mobile ? (
+            <TabBar activeKey={pathname} onChange={(path) => navigate(path)}>
+              {links.map(({ path, icon: Icon, label }) => (
+                <TabBar.Item key={path} icon={<Icon size={21} />} title={label} />
+              ))}
+            </TabBar>
+          ) : links.map(({ path, icon: Icon, label }) => (
+            <NavLink key={path} to={path}><Icon size={17} />{label}</NavLink>
+          ))}
         </nav>
         <main className="account-content">
           <h1>{title}</h1>
