@@ -502,13 +502,24 @@ export function EvaluationSection({ userId, knowledgeBaseId, knowledgeBaseName, 
                         <span>{run.current_case} / {run.total_cases}</span>
                       </div>
                     )}
-                    {run.status === 'completed' && (run.report || run.avg_recall_at_10 != null) && (
-                      <div className="kb-eval-run-metrics">
-                        <span>Recall@10: {formatPercent(run.report?.avg_recall_at_10 ?? run.avg_recall_at_10 ?? 0)}</span>
-                        <span>nDCG@10: {formatPercent(run.report?.avg_ndcg_at_10 ?? run.avg_ndcg_at_10 ?? 0)}</span>
-                        <span>文档命中: {formatPercent(run.report?.document_hit_rate ?? run.document_hit_rate ?? 0)}</span>
-                      </div>
-                    )}
+                    {run.status === 'completed' && (run.report || run.avg_recall_at_10 != null) && (() => {
+                      const recall = run.report?.avg_recall_at_10 ?? run.avg_recall_at_10 ?? 0
+                      const ndcg = run.report?.avg_ndcg_at_10 ?? run.avg_ndcg_at_10 ?? 0
+                      const hit = run.report?.document_hit_rate ?? run.document_hit_rate ?? 0
+                      // 文档级标注的测评集没有 chunk 级标注，chunk 的 Recall/nDCG 恒为 0，不应显示成"0.0%"误导
+                      const chunkMetricsApplicable = !(hit > 0 && recall === 0 && ndcg === 0)
+                      return (
+                        <div className="kb-eval-run-metrics">
+                          <span title={chunkMetricsApplicable ? undefined : '该测评集为文档级标注，未标注 chunk，因此不计算片段级 Recall / nDCG'}>
+                            Recall@10: {chunkMetricsApplicable ? formatPercent(recall) : '—'}
+                          </span>
+                          <span title={chunkMetricsApplicable ? undefined : '该测评集为文档级标注，未标注 chunk，因此不计算片段级 Recall / nDCG'}>
+                            nDCG@10: {chunkMetricsApplicable ? formatPercent(ndcg) : '—'}
+                          </span>
+                          <span>文档命中: {formatPercent(hit)}</span>
+                        </div>
+                      )
+                    })()}
                     {run.error_message && (
                       <div className="kb-eval-run-error">{run.error_message}</div>
                     )}
