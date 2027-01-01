@@ -35,8 +35,9 @@ function LoginForm() {
   const [countdown, setCountdown] = useState(0)
   const [config, setConfig] = useState<UserConfig | null>(null)
   const [configError, setConfigError] = useState('')
-  const needEmailCode = config?.email_verification_enabled !== false
-  const deliveryUnavailable = needEmailCode && config?.email_delivery_available === false
+  const deliveryUnavailable = config?.email_delivery_available === false
+  // 邮件服务不可用时后端会降级为免验证码注册，此时隐藏验证码输入。
+  const needEmailCode = config?.email_verification_enabled === true && !deliveryUnavailable
   const setSession = useAuthStore((s) => s.setSession)
   async function refreshConfig() {
     setConfigError('')
@@ -90,10 +91,6 @@ function LoginForm() {
     setError('')
     setNotice('')
 
-    if (mode === 'register' && (!config || deliveryUnavailable)) {
-      setError('邮箱验证服务暂不可用，请稍后重试')
-      return
-    }
     if (mode === 'register' && password !== confirm) {
       setError('两次输入的密码不一致')
       return
@@ -276,9 +273,14 @@ function LoginForm() {
             </div>
           )}
 
-          {mode === 'register' && (configError || deliveryUnavailable) && (
+          {mode === 'register' && deliveryUnavailable && (
+            <div className="lg-notice" role="status">
+              <span className="lg-notice-text">✓ 邮箱服务未配置：注册暂不要求邮箱验证码，直接填写邮箱和密码即可。</span>
+            </div>
+          )}
+          {mode === 'register' && configError && !deliveryUnavailable && (
             <div className="lg-error" role="alert">
-              <span className="lg-error-text">{configError || '邮箱验证服务未就绪，请联系管理员配置发件服务。'}</span>
+              <span className="lg-error-text">{configError}</span>
               <button type="button" className="lg-reg-link" onClick={() => void refreshConfig()}>重试</button>
             </div>
           )}
@@ -293,7 +295,7 @@ function LoginForm() {
             </div>
           )}
 
-          <button className="lg-submit" type="submit" disabled={loading || sending || (mode === 'register' && (!config || deliveryUnavailable))}>
+          <button className="lg-submit" type="submit" disabled={loading || sending}>
             {loading
               ? '处理中…'
               : mode === 'login'

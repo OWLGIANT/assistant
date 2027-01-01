@@ -1,0 +1,591 @@
+[
+  {
+    "query": "X100 Pro 电池能用几天",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "X100-PRO 电池容量 420mAh，典型续航约 10 天，重度使用约 5 天。具体续航：日常使用 5-7 天，开启全天心率+GPS 运动 2-3 天，仅时间显示 15 天。",
+    "oracle_answer": "正常续航：日常使用5-7天，开启全天心率+GPS运动2-3天，仅时间显示15天。",
+    "score": 1,
+    "judge_reason": "检索答案完整包含参照答案的所有关键续航数据（5-7天/2-3天/15天），并额外提供了电池容量等补充信息",
+    "expected": [
+      "x100-pro-troubleshooting"
+    ],
+    "hit_docs": [
+      "x100-pro-manual",
+      "x100-pro-troubleshooting",
+      "x100-pro-manual",
+      "x100-pro-troubleshooting",
+      "x100-pro-troubleshooting"
+    ]
+  },
+  {
+    "query": "手表充不进电怎么办",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "X100 Pro 充不进电可按以下步骤排查：1. 清洁手表背面和充电底座的金属触点，确保对齐；2. 更换USB接口或充电头，使用原装充电器（5V 1A）；3. 若长时间未用完全没电，连接充电器静置30分钟等待激活；4. 若屏幕黑屏但发热，长按侧边键10秒强制重启；5. 仍无反应需联系售后检测电池。",
+    "oracle_answer": "检查四个方面：1)用酒精棉片清洁手表背面和充电底座的金属触点，确保对齐；2)更换USB接口或充电头，使用原装充电器(5V 1A)；3)若长时间未用(\u003e1个月)，连接充电器静置30分钟等待激活；4)屏幕黑屏但发热，长按侧边键10秒强制重启。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案的4个关键步骤（清洁触点、更换充电器、静置激活、强制重启），事实一致，额外提供的售后建议属合理补充",
+    "expected": [
+      "x100-pro-troubleshooting"
+    ],
+    "hit_docs": [
+      "x100-pro-troubleshooting",
+      "x100-pro-troubleshooting",
+      "x100-pro-troubleshooting",
+      "x100-pro-manual",
+      "x200-lite-manual"
+    ]
+  },
+  {
+    "query": "X100 和 X300 的区别",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "X100-PRO 是智能手表，1.43 英寸 AMOLED 屏幕，420mAh 电池续航约 10 天，重 42 克，支持蓝牙 5.2。X300 Ultra 是智能音箱，2.1 声道 60W 功率，频响 50Hz-20kHz，重 2.8kg，铝合金机身。两者是完全不同品类的产品。",
+    "oracle_answer": "文档未覆盖",
+    "judge_reason": "参照答案明确为'文档未覆盖'，检索答案却给出了详细的产品对比信息，属于编造内容",
+    "expected": [
+      "x100-pro-manual",
+      "x300-ultra-manual"
+    ],
+    "hit_docs": [
+      "05-rerank",
+      "x100-pro-manual",
+      "x300-ultra-manual",
+      "06-query-planning-decomposition",
+      "x100-pro-manual"
+    ]
+  },
+  {
+    "query": "我买的音箱听不到我说话",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "检查以下四点：1. 是否按了顶部静音键（麦克风被关闭）；2. 环境噪音是否超过70dB（会导致识别率下降）；3. 距离是否超过5米（建议在5米内）；4. 尝试重启音箱。",
+    "oracle_answer": "检查：1) 是否按了顶部静音键（麦克风被关闭）；2) 环境噪音是否\u003e70dB导致识别率下降；3) 距离是否太远（建议5米内）；4) 尝试重启音箱。若问题持续，可联系客服400-888-9999。",
+    "score": 0.5,
+    "judge_reason": "核心排查步骤完整，但缺少客服联系方式400-888-9999这一关键信息",
+    "expected": [
+      "x300-ultra-manual"
+    ],
+    "hit_docs": [
+      "x300-ultra-manual",
+      "x300-ultra-manual",
+      "x300-ultra-manual",
+      "subscription-vip-plan",
+      "subscription-vip-plan"
+    ]
+  },
+  {
+    "query": "会员一年多少钱",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "X 会员年付 328 元/年（相当于 27.3 元/月），另有月付 39 元/月、季付 99 元/季可选。基础 X 会员年付为 168 元。",
+    "oracle_answer": "X会员年付168元，X超级会员年付328元，X尊享会员年付988元（限量10000名额，不支持月付）。",
+    "score": 0.5,
+    "judge_reason": "部分正确：基础会员168元和超级会员328元价格正确，但缺少尊享会员988元信息，且将超级会员误作为主要答案",
+    "expected": [
+      "subscription-vip-plan"
+    ],
+    "hit_docs": [
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "membership-benefits",
+      "membership-benefits"
+    ]
+  },
+  {
+    "query": "尊享会员送视频会员吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "是的。尊享会员可在爱奇艺黄金VIP年卡或腾讯视频VIP年卡中二选一，通过APP会员中心的联名权益入口绑定账号后，系统自动发放年卡，每年1次且不可更换平台。",
+    "oracle_answer": "是的。尊享会员可在爱奇艺黄金VIP年卡和腾讯视频VIP年卡中二选一，每年1次，在APP会员中心联名权益处绑定激活，不可更换。",
+    "score": 1,
+    "judge_reason": "检索答案完整准确回答了问题，关键事实（送视频会员、二选一、每年1次、不可更换、绑定激活方式）均与参照答案一致",
+    "expected": [
+      "subscription-vip-plan"
+    ],
+    "hit_docs": [
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "membership-benefits",
+      "remote-work-guide"
+    ]
+  },
+  {
+    "query": "家庭成员可以看我的歌单吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "不能。每个成员有独立的歌单、收藏、播放记录，互不可见。",
+    "oracle_answer": "不能。每个成员有独立的歌单、收藏、播放记录，互不可见。",
+    "score": 1,
+    "judge_reason": "检索答案与参照答案完全一致，准确回答了家庭成员无法看到个人歌单的问题",
+    "expected": [
+      "subscription-vip-plan"
+    ],
+    "hit_docs": [
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "x300-ultra-manual",
+      "x300-ultra-manual"
+    ]
+  },
+  {
+    "query": "会员过期了我的云音乐还在吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "会员到期后，之前的收藏、歌单、云存储内容会保留 30 天。30 天内续费可恢复，超过 30 天云存储内容将被清空。",
+    "oracle_answer": "会员到期后云存储内容会保留30天。30天内续费可恢复，超过30天云存储内容将被清空。收藏和歌单也会保留30天。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖了参照答案的所有关键信息：云存储保留30天、续费可恢复、超过30天清空、收藏和歌单也保留30天",
+    "expected": [
+      "subscription-vip-plan"
+    ],
+    "hit_docs": [
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "membership-benefits",
+      "x300-ultra-manual"
+    ]
+  },
+  {
+    "query": "游侠怎么玩",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "",
+    "expected": [
+      "starfall-classes",
+      "starfall-newbie-guide"
+    ],
+    "hit_docs": [
+      "starfall-newbie-guide",
+      "starfall-pvp-guide",
+      "starfall-newbie-guide",
+      "starfall-classes",
+      "starfall-crafting-system"
+    ],
+    "error": "生成答案失败: JSON 解析失败: invalid character 'è' after object key:value pair: \n{\n  \"answerable\": true,\n  \"answer\": \"游侠是远程物理输出职业，新手首选（难度⭐⭐，推荐⭐⭐⭐⭐⭐）。核心机制是\"蓄势射击\"：长按蓄力1.5秒伤害最高。主流Build为风怒套装4件套配合攻速。输出循环：起手蓄势射击，穿插快速射击填充，Boss战保持侧向走位避免打断蓄力。装备属性优先级..."
+  },
+  {
+    "query": "法师点燃持续几秒",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "在当前版本 v2.3 中，法师点燃持续时间为 5 秒（从 v2.2 的 4 秒延长而来）。",
+    "oracle_answer": "文档未覆盖",
+    "judge_reason": "参照答案明确为'文档未覆盖'，检索答案却给出了具体数值和版本信息，属于编造内容",
+    "expected": [
+      "starfall-classes"
+    ],
+    "hit_docs": [
+      "starfall-classes",
+      "starfall-patch-notes",
+      "starfall-patch-notes",
+      "starfall-equipment",
+      "x300-ultra-manual"
+    ]
+  },
+  {
+    "query": "刺客打法师胜率多少",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "刺客打法师具有极大优势，胜率约 75%。法师脆皮无法承受刺客爆发伤害，唯一机会是预判隐身位置用冰环控制，但实战中刺客胜率仍然很高。",
+    "oracle_answer": "刺客对法师极大优势，实战胜率约75%。刺客隐身爆发可秒杀脆皮法师，法师唯一机会是预判隐身位置用冰环控制。",
+    "score": 1,
+    "judge_reason": "关键数字75%胜率准确，核心事实（极大优势、隐身爆发、秒杀脆皮、冰环控制）完整匹配",
+    "expected": [
+      "starfall-pvp-guide"
+    ],
+    "hit_docs": [
+      "starfall-pvp-guide",
+      "starfall-pvp-guide",
+      "starfall-patch-notes",
+      "starfall-newbie-guide",
+      "starfall-classes"
+    ]
+  },
+  {
+    "query": "新手应该学什么生活职业",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "",
+    "expected": [
+      "starfall-crafting-system",
+      "starfall-newbie-guide"
+    ],
+    "hit_docs": [
+      "starfall-crafting-system",
+      "starfall-crafting-system",
+      "starfall-crafting-system",
+      "starfall-newbie-guide",
+      "starfall-newbie-guide"
+    ],
+    "error": "生成答案失败: JSON 解析失败: invalid character 'ç' after object key:value pair: \n{\"answerable\": true, \"answer\": \"建议30级后开始学生活职业。若自给自足选锻造/制皮/裁缝制作自己职业装备；若以赚钱为主选炼金或附魔（消耗品需求大）。最赚钱组合是\"炼金+附魔\"，采集技能配合学\"采药+采矿\"。先学采集技能，边练级边采集材料可卖钱。\"}\n"
+  },
+  {
+    "query": "公会满级有什么福利",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "公会满级（10级）福利包括：成员上限500人，公会银行6个标签页共588格，每日福利为经验+25%、金币+15%、商店折扣20%、副本掉落率+5%，并解锁公会战、公会坐骑、专属外观功能。",
+    "oracle_answer": "公会10级满级福利：成员上限500人，公会银行6个标签页（588格），每日经验+25%、金币+15%、商店折扣20%、副本掉落率+5%，解锁公会战、公会坐骑、专属外观。",
+    "score": 1,
+    "judge_reason": "检索答案完整准确覆盖了参照答案的所有关键信息：满级等级、成员上限、银行容量、各项加成数值、解锁功能，表述清晰无误",
+    "expected": [
+      "starfall-guild-system"
+    ],
+    "hit_docs": [
+      "starfall-guild-system",
+      "starfall-guild-system",
+      "starfall-guild-system",
+      "membership-benefits",
+      "membership-benefits"
+    ]
+  },
+  {
+    "query": "怎么快速赚金币",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "快速赚金币的方法：1. 卖材料：将采集的矿石、草药在拍卖行出售；2. 做日常任务：每日奖励300-500金币；3. 刷副本：野猪王巢穴单刷金币掉落稳定；4. 领新手福利：连续登录7天获5000金币，20级奖励1000金币。注意不要在拍卖行买绿装，装备耐久低于20%再修理，把钱花在技能书和背包扩容上。",
+    "oracle_answer": "赚金币方法：1)卖材料到拍卖行(采集矿石/草药)；2)做日常任务奖励300-500金币；3)刷野猪王巢穴副本金币掉落稳定；4)30级后学炼金术制作消耗品出售，约2周回本。避免乱买绿装和频繁修理装备。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案的4个核心方法（卖材料、日常任务、刷野猪王副本、炼金术），并补充新手福利和省钱技巧，事实一致且更详细",
+    "expected": [
+      "starfall-newbie-guide",
+      "starfall-crafting-system"
+    ],
+    "hit_docs": [
+      "starfall-newbie-guide",
+      "starfall-guild-system",
+      "starfall-crafting-system",
+      "starfall-newbie-guide",
+      "19-ann-vector-index"
+    ]
+  },
+  {
+    "query": "30级之后干什么",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "30级之后可以：1)继续主线任务前往北境雪原；2)挑战古代遗迹团队副本（需10人）；3)开始1v1竞技场排位赛；4)冲生活职业制造装备出售；5)加入公会参与活动。另外建议完成30级史诗任务【职业觉醒】，解锁天赋树和专属技能。",
+    "oracle_answer": "30级后可以：1.继续主线前往北境雪原（30-40级地图）2.挑战古代遗迹团队副本（需10人）3.参加1v1竞技场排位赛 4.生活职业冲级制造装备出售 5.加入公会参与公会活动和公会战",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案全部5点内容，关键信息一致，额外补充的职业觉醒内容不影响正确性",
+    "expected": [
+      "starfall-newbie-guide"
+    ],
+    "hit_docs": [
+      "starfall-newbie-guide",
+      "starfall-newbie-guide",
+      "starfall-newbie-guide",
+      "lumbar-disc-herniation"
+    ]
+  },
+  {
+    "query": "什么坐骑最快",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "starfall-guild-system",
+      "starfall-newbie-guide"
+    ],
+    "hit_docs": [
+      "starfall-guild-system",
+      "starfall-newbie-guide",
+      "starfall-pvp-guide",
+      "remote-work-guide",
+      "07-offline-evaluation"
+    ]
+  },
+  {
+    "query": "装备强化失败会碎吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "装备强化失败不会碎。+10以上强化有失败风险，失败后会降低一级强化等级，但装备本身不会消失。+12以上建议使用保护符来避免失败降级。",
+    "oracle_answer": "不会碎。+10以上强化失败会降低一级强化等级，不会导致装备损毁。",
+    "score": 1,
+    "judge_reason": "检索答案核心事实（不会碎、+10以上失败降级、装备不损毁）与参照答案完全一致，额外的+12保护符建议属于合理补充",
+    "expected": [
+      "starfall-equipment"
+    ],
+    "hit_docs": [
+      "starfall-equipment",
+      "starfall-pvp-guide",
+      "starfall-newbie-guide",
+      "starfall-dungeon",
+      "starfall-classes"
+    ]
+  },
+  {
+    "query": "孩子发烧38.5度要吃药吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "腋温达到或超过38.5℃时可以考虑使用退热药。对乙酰氨基酚适用于3个月以上儿童（15mg/kg/次），布洛芬适用于6个月以上儿童（10mg/kg/次），需按体重对照说明书给药。若孩子明显不适也可用药，但不推荐两种退热药交替或同时使用。",
+    "oracle_answer": "38.5℃是用药临界点。文档指出发热≥38.5℃时使用退热药，可选布洛芬（6个月以上儿童10mg/kg/次）或对乙酰氨基酚（3个月以上婴儿15mg/kg/次），每4-6小时一次。同时配合物理降温和多喝水。",
+    "score": 1,
+    "judge_reason": "检索答案准确回答了38.5℃用药标准，药物种类、适用年龄和剂量与参照答案一致，还补充了合理的用药建议",
+    "expected": [
+      "common-cold-care"
+    ],
+    "hit_docs": [
+      "child-fever",
+      "gastroenteritis-guide",
+      "common-cold-care",
+      "common-cold-care",
+      "common-cold-care"
+    ]
+  },
+  {
+    "query": "布洛芬和泰诺能一起吃吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "不能同时服用。泰诺含对乙酰氨基酚成分，片段明确指出布洛芬和对乙酰氨基酚不可同时服用，但可间隔2-3小时交替使用。同时儿童发热处理指南也提到不推荐两种退热药交替或同时使用。",
+    "oracle_answer": "不能。泰诺（日用）含对乙酰氨基酚，文档明确指出布洛芬和对乙酰氨基酚不可同时服用，可间隔2-3小时交替使用。同时服用存在重复用药风险。",
+    "score": 1,
+    "judge_reason": "关键事实完全一致：不能同时服用、泰诺含对乙酰氨基酚、可间隔2-3小时交替使用，检索答案还补充了儿童用药指南佐证",
+    "expected": [
+      "common-cold-care"
+    ],
+    "hit_docs": [
+      "common-cold-care",
+      "common-cold-care",
+      "common-cold-care",
+      "child-fever",
+      "starfall-crafting-system"
+    ]
+  },
+  {
+    "query": "感冒了能喝牛奶吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "感冒时建议避免喝牛奶。检索片段明确指出牛奶可能加重痰多症状，建议感冒期间饮食以白开水、淡盐水、温蜂蜜水以及清淡的粥、面条、蔬菜汤为主。",
+    "oracle_answer": "文档未覆盖",
+    "judge_reason": "参照答案为'文档未覆盖'，检索答案却给出了明确建议，属于编造内容",
+    "expected": [
+      "gastroenteritis-guide"
+    ],
+    "hit_docs": [
+      "common-cold-care",
+      "common-cold-care",
+      "common-cold-care",
+      "gastroenteritis-guide",
+      "otc-med-safety"
+    ]
+  },
+  {
+    "query": "拉肚子要吃消炎药吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "普通病毒性肠胃炎不需要抗生素（消炎药），滥用会导致耐药和菌群紊乱。仅在明确细菌感染（大便白细胞\u003e15个/HP）、血便或高热持续\u003e3天时，才需医生处方使用抗生素如诺氟沙星、头孢类。建议先用蒙脱石散等止泻药，必要时就医检查。",
+    "oracle_answer": "不一定。仅当明确细菌感染（大便白细胞\u003e15个/HP）、血便或高热持续\u003e3天时才需抗生素（需医生处方）。普通病毒性肠胃炎不需要抗生素，滥用会导致耐药和菌群紊乱。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案核心要点：不一定需要、仅特定情况需要（细菌感染指标、血便、持续高热）、需医生处方、普通病毒性腹泻不需要、滥用危害，关键事实一致",
+    "expected": [
+      "gastroenteritis-guide"
+    ],
+    "hit_docs": [
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "common-cold-care",
+      "otc-med-safety"
+    ]
+  },
+  {
+    "query": "诺如病毒怎么消毒",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "诺如病毒消毒要点：呕吐物用吸水纸巾覆盖后喷洒5000mg/L含氯消毒液（84消毒液:水=1:10），静置30分钟后清理；污染衣物单独清洗并用含氯消毒液浸泡；餐具煮沸15分钟；厕所使用后立即消毒；处理时需戴口罩和手套。",
+    "oracle_answer": "诺如病毒消毒要点：呕吐物用5000mg/L含氯消毒液（84消毒液:水=1:10）喷洒，静置30分钟后清理；污染衣物用含氯消毒液浸泡；餐具煮沸15分钟；患者需单独隔离，厕所使用后立即消毒；恢复后3天仍可排毒需持续做好手卫生。",
+    "score": 1,
+    "judge_reason": "检索答案涵盖参照答案的核心消毒要点（呕吐物处理浓度配比、静置时间、衣物浸泡、餐具煮沸、厕所消毒），关键数字和操作步骤均正确一致",
+    "expected": [
+      "gastroenteritis-guide"
+    ],
+    "hit_docs": [
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "common-cold-care",
+      "common-cold-care"
+    ]
+  },
+  {
+    "query": "腰疼能做小燕飞吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "需要根据病情分期判断。小燕飞属于缓解期的核心训练动作，适用于疼痛减轻阶段。动作要领是俯卧同时抬起头胸双臂双腿保持5秒，每组10次每天3组。初期可能做不起来需循序渐进。如果处于急性疼痛期则不适合，应遵医嘱选择合适康复阶段的锻炼。",
+    "oracle_answer": "急性期疼痛明显时不建议做小燕飞，应以卧床休息为主。缓解期（疼痛减轻）后可开始小燕飞锻炼腰背肌，每组10次、每天3组，需循序渐进。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案的核心信息：急性期不建议做、缓解期可开始、每组10次每天3组、需循序渐进，且补充了动作要领",
+    "expected": [
+      "lumbar-disc-herniation"
+    ],
+    "hit_docs": [
+      "lumbar-disc-herniation",
+      "lumbar-disc-herniation",
+      "lumbar-disc-herniation",
+      "acute-chest-pain",
+      "child-fever"
+    ]
+  },
+  {
+    "query": "腰突了还能搬东西吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "腰椎间盘突出患者可以搬东西，但需采用正确姿势：下蹲保持腰背挺直，双手抱紧物体，用腿部力量站起（蹲起式），物体尽量靠近身体。禁忌弯腰直接搬（腰椎受力大）。原则是能用手推车就不要搬。",
+    "oracle_answer": "可以搬，但要用正确方式：下蹲保持腰背挺直，双手抱紧物体，用腿部力量站起（蹲起式），物体靠近身体。禁止弯腰直接搬（腰椎受力大）。原则是能用手推车就不要搬。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案所有关键要点：可以搬、正确姿势（下蹲、挺直、腿部发力、物体靠近）、禁忌动作（弯腰）、优先原则（用推车），事实准确一致",
+    "expected": [
+      "lumbar-disc-herniation"
+    ],
+    "hit_docs": [
+      "lumbar-disc-herniation",
+      "lumbar-disc-herniation",
+      "lumbar-disc-herniation",
+      "acute-chest-pain",
+      "remote-work-guide"
+    ]
+  },
+  {
+    "query": "腰椎间盘突出必须手术吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "不一定。约90%患者保守治疗有效，包括卧床休息、物理治疗（牵引、热敷、电疗）等。仅在保守治疗3-6个月无效、出现马尾综合征、肌力明显减退（2级以下）或严重影响生活质量时才需手术。",
+    "oracle_answer": "不是。文档明确指出90%患者通过保守治疗（卧床、药物、物理治疗、康复锻炼）可缓解。仅在保守治疗3-6个月无效、出现马尾综合征、肌力明显减退或严重影响生活质量时才需手术。",
+    "score": 1,
+    "judge_reason": "关键事实完全一致：90%保守治疗有效、保守治疗方法、手术指征（3-6个月无效、马尾综合征、肌力减退、影响生活质量）均与参照答案吻合",
+    "expected": [
+      "lumbar-disc-herniation"
+    ],
+    "hit_docs": [
+      "lumbar-disc-herniation",
+      "lumbar-disc-herniation",
+      "lumbar-disc-herniation",
+      "gastroenteritis-guide",
+      "acute-chest-pain"
+    ]
+  },
+  {
+    "query": "手冲咖啡用多少度的水",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "手冲咖啡的水温根据烘焙度不同而异：浅烘焙用90-93℃，中烘焙用88-90℃，深烘焙用85-88℃。",
+    "oracle_answer": "手冲咖啡水温根据烘焙度调整：浅烘焙90-93℃，中烘焙88-90℃，深烘焙85-88℃。",
+    "score": 1,
+    "judge_reason": "温度区间与参照答案完全一致，正确回答了不同烘焙度对应的水温",
+    "expected": [
+      "coffee-brewing-guide"
+    ],
+    "hit_docs": [
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "19-ann-vector-index"
+    ]
+  },
+  {
+    "query": "意式咖啡萃取时间多久",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "意式浓缩咖啡的标准萃取时间为 25-30 秒。具体流程：0-5 秒咖啡液缓慢滴出，5-25 秒呈金黄色细流，25-30 秒颜色变浅后停止萃取。若流速太快（\u003c20 秒）需调细研磨，太慢（\u003e35 秒）则调粗研磨。",
+    "oracle_answer": "意式浓缩咖啡的萃取时间为25-30秒。具体流程：0-5秒咖啡液缓慢滴出，5-25秒呈金黄色细流，25-30秒颜色变浅后停止萃取。",
+    "score": 1,
+    "judge_reason": "检索答案完整包含参照答案的所有关键信息（25-30秒萃取时间及各阶段流程），并补充了实用的研磨调整建议",
+    "expected": [
+      "coffee-brewing-guide"
+    ],
+    "hit_docs": [
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "coffee-brewing-guide"
+    ]
+  },
+  {
+    "query": "拿铁和卡布奇诺有什么区别",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "拿铁和卡布奇诺的主要区别在于牛奶和奶泡的比例：拿铁是 1 份 Espresso + 多牛奶 + 约 1cm 薄奶泡（1:3:1），口感更顺滑；卡布奇诺是 1 份 Espresso + 中等牛奶 + 约 2cm 厚奶泡（1:1:1），奶泡更厚重，咖啡味更浓。",
+    "oracle_answer": "主要区别在奶泡厚度和比例：拿铁奶泡薄约1cm，比例1:3:1（Espresso:牛奶:奶泡）；卡布奇诺奶泡厚约2cm，比例1:1:1。拿铁牛奶多、口感更顺滑，卡布奇诺奶泡厚、口感更绵密。",
+    "score": 1,
+    "judge_reason": "关键事实完全一致：奶泡厚度(1cm vs 2cm)、比例(1:3:1 vs 1:1:1)、口感差异描述均正确",
+    "expected": [
+      "coffee-brewing-guide"
+    ],
+    "hit_docs": [
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "common-cold-care",
+      "17-parent-child-retrieval"
+    ]
+  },
+  {
+    "query": "咖啡豆开封后能放多久",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "咖啡豆开封后保存时长：常温条件下2周内最佳；冷藏密封良好可保存1个月；冷冻分装小包装可保存3个月（需避免反复冷冻解冻）。建议少量多次购买以保持新鲜。",
+    "oracle_answer": "开封后常温2周内最佳，冷藏密封良好可保存1个月，冷冻分装可保存3个月（需避免反复冷冻解冻）。建议少量多次购买保持新鲜。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案的所有关键信息：常温2周、冷藏1个月、冷冻3个月及注意事项，表述准确一致",
+    "expected": [
+      "coffee-brewing-guide"
+    ],
+    "hit_docs": [
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "after-sales-policy"
+    ]
+  },
+  {
+    "query": "远程工作容易孤独怎么办",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "应对孤独感的方法：1) 加入共享办公空间（Coworking Space）；2) 参加本地社群活动；3) 与同事视频闲聊非工作话题；4) 团队可组织虚拟咖啡聊天（随机配对15分钟）、线上团建（在线游戏、远程桌游）或定期线下见面（如季度Offsite）。",
+    "oracle_answer": "应对孤独感：1)加入共享办公空间(Coworking Space)；2)参加本地社群活动；3)与同事视频闲聊非工作话题；4)参与虚拟咖啡聊天(团队成员随机配对闲聊15分钟)；5)定期线下见面(如季度Offsite)。",
+    "score": 1,
+    "judge_reason": "检索答案涵盖参照答案的所有5个要点，并补充了线上团建等额外方法，关键事实完全一致",
+    "expected": [
+      "remote-work-guide"
+    ],
+    "hit_docs": [
+      "remote-work-guide",
+      "remote-work-guide",
+      "remote-work-guide",
+      "starfall-pvp-guide"
+    ]
+  }
+]

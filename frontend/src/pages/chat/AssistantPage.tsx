@@ -47,12 +47,21 @@ import {
   Book,
   MoreVertical,
 } from 'lucide-react'
+// 空会话示例提示：点击直接填入输入框，降低新用户上手成本。
+const SUGGESTED_PROMPTS = [
+  { zh: '总结知识库里的重点内容', en: 'Summarize key points from my knowledge base' },
+  { zh: '对比两款产品的差异', en: 'Compare two products' },
+  { zh: '帮我写一份周报初稿', en: 'Draft a weekly report for me' },
+  { zh: '创建一个定时任务', en: 'Create a scheduled task' },
+]
+
 export function AssistantPage() {
   const {
     conversations,
     activeConversationId,
     createConversation,
     setActiveConversation,
+    patchConversation,
     removeConversation,
     removeConversations,
     setConversationKnowledgeBases,
@@ -672,6 +681,22 @@ export function AssistantPage() {
                     : historyLoading
                       ? t('正在加载历史消息…', 'Loading messages…')
                       : t('对话、数据分析、任务执行与定时调度。它随时待命，只等你开口。', 'Chat, analyze data, and run or schedule tasks.')}
+                </div>
+                <div className="as-empty-suggest">
+                  {(SUGGESTED_PROMPTS as Array<{ zh: string; en: string }>).map((p) => (
+                    <button
+                      key={p.en}
+                      type="button"
+                      className="as-empty-chip"
+                      onClick={() => {
+                        const id = activeConversationId ?? createConversation()
+                        if (!activeConversationId) setActiveConversation(id)
+                        patchConversation(id, { draft: t(p.zh, p.en) })
+                      }}
+                    >
+                      {t(p.zh, p.en)}
+                    </button>
+                  ))}
                 </div>
               </div>
             ) : (

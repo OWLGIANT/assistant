@@ -77,8 +77,8 @@
 {"query": "X100能接电话吗", "expected": [], "challenge": "知识库外问题：手表功能未提及"}
 {"query": "明天杭州天气怎么样", "expected": [], "challenge": "实时查询：超出静态知识库范围"}
 {"query": "星陨大陆服务器维护到几点", "expected": [], "challenge": "动态信息：需要官方公告"}
-{"query": "今年双十一会员有优惠吗", "expected": [], "challenge": "未来事件：知识库无法预测"}
-{"query": "怎么退订X会员自动续费", "expected": [], "challenge": "操作流程：文档中未详述"}
+{"query": "今年双十一会员有优惠吗", "expected": ["subscription-vip-plan"], "challenge": "部分相关：语料说明自动续费9折且可与双十一促销叠加，非具体活动信息（原误标无答案）"}
+{"query": "怎么退订X会员自动续费", "expected": ["subscription-vip-plan"], "challenge": "标注修正：'续费与取消'章节明确覆盖 APP 内取消自动续费（原误标无答案）"}
 {"query": "公司食堂今天吃什么", "expected": [], "challenge": "知识库外细节"}
 {"query": "新冠阳了吃什么药", "expected": [], "challenge": "特定疾病：知识库未覆盖"}
 {"query": "Python怎么连接数据库", "expected": [], "challenge": "技术问题：完全不在领域内"}
@@ -100,7 +100,7 @@
 {"query": "腹痛原因", "expected": ["gastroenteritis-guide"], "challenge": "负样本干扰：多种疾病都有腹痛症状"}
 {"query": "咖啡机清洁", "expected": [], "challenge": "负样本干扰：有咖啡冲泡但无咖啡机文档"}
 {"query": "X300音质评测", "expected": ["x300-ultra-manual"], "challenge": "口碑vs说明书：需返回官方文档"}
-{"query": "星陨大陆剧情", "expected": [], "challenge": "内容类型差异：游戏机制vs剧情故事"}
+{"query": "星陨大陆剧情", "expected": ["starfall-newbie-guide", "starfall-quests"], "challenge": "标注修正：主线剧情任务分布在新手指南与任务链文档中（原误标无答案）"}
 {"query": "急性肠胃炎诊断标准", "expected": ["gastroenteritis-guide"], "challenge": "专业术语vs科普：医学标准在科普文档"}
 {"query": "手冲咖啡详细步骤", "expected": ["coffee-brewing-guide"], "challenge": "步骤序列完整性：操作流程不能被截断"}
 {"query": "公会创建流程", "expected": ["starfall-guild-system"], "challenge": "多步骤操作：创建-命名-招募完整流程"}
@@ -120,6 +120,75 @@
 {"query": "什么情况不能做CT", "expected": ["lumbar-disc-herniation"], "challenge": "禁忌症查询：在腰突诊断章节"}
 {"query": "免费会员有什么", "expected": ["subscription-vip-plan"], "challenge": "对比推理：从付费权益反推免费范围"}
 {"query": "装备能交易吗", "expected": ["starfall-equipment"], "challenge": "系统限制buried：绑定机制说明"}
-{"query": "会员自动续费在哪关", "expected": [], "challenge": "操作UI：知识库无界面操作步骤"}
+{"query": "会员自动续费在哪关", "expected": ["subscription-vip-plan"], "challenge": "标注修正：'续费与取消'章节覆盖 APP 内关闭自动续费（原误标无答案）"}
 {"query": "腰突能治愈吗", "expected": ["lumbar-disc-herniation"], "challenge": "预后判断：长期管理vs治愈"}
 {"query": "发烧到40度还能在家吗", "expected": ["common-cold-care"], "challenge": "临界判断：超过39.5需就医"}
+{"query": "胸口像压了块石头一样疼还出冷汗，能自己打车去医院吗", "expected": ["acute-chest-pain"], "challenge": "高危识别+行为禁忌：命中高危信号与不建议自行打车"}
+{"query": "老人突然说上腹不舒服、浑身没力气，但没有胸痛，要不要紧", "expected": ["acute-chest-pain"], "challenge": "不典型表现：老年人症状不典型也按可疑心脏事件对待"}
+{"query": "胸痛发作时可以先含一片硝酸甘油吗", "expected": ["acute-chest-pain"], "challenge": "用药前提：处方药不可自行首次使用"}
+{"query": "刚收到的手机不想要了，七天无理由退货需要满足什么条件", "expected": ["after-sales-policy"], "challenge": "条件查询：商品完好、不影响二次销售"}
+{"query": "七天无理由退货的运费由谁承担", "expected": ["after-sales-policy"], "challenge": "费用归属：区分质量问题和无理由退货"}
+{"query": "主板和屏幕保修多长时间", "expected": ["after-sales-policy"], "expected_intent": "comparison", "challenge": "部件保修期：主要部件保修两年；含'和'触发对比意图"}
+{"query": "下单后商品降价了能补差价吗", "expected": ["after-sales-policy"], "challenge": "价保规则：十五天内可申请差价补还"}
+{"query": "孩子腋温38.9℃算高热吗，要不要吃退烧药", "expected": ["child-fever"], "challenge": "阈值判断：39℃为高热、38.5℃以上考虑用药"}
+{"query": "给宝宝物理降温能用酒精擦身吗", "expected": ["child-fever"], "challenge": "明确禁忌：酒精擦浴不推荐"}
+{"query": "几个月大的新生儿发烧必须马上送医院吗", "expected": ["child-fever"], "challenge": "就医指征：3个月以下婴儿任何发热立即就医"}
+{"query": "工作满十年年假有几天", "expected": ["company-handbook"], "challenge": "工龄分档：满10年10天"}
+{"query": "一笔报销超过一万块需要谁审批", "expected": ["company-handbook"], "challenge": "审批层级：超1万需财务负责人加签"}
+{"query": "公司笔记本用几年可以换新", "expected": ["company-handbook"], "challenge": "设备周期：每3年更换"}
+{"query": "诊室血压多少算高血压", "expected": ["hypertension-care"], "challenge": "诊断标准：140/90 mmHg，需非同日三次"}
+{"query": "高血压患者每天盐的摄入上限是多少", "expected": ["hypertension-care"], "challenge": "生活方式：每日不超过5克"}
+{"query": "吃降压药后血压正常了能不能自己停药", "expected": ["hypertension-care"], "challenge": "常见误区：自行停药风险"}
+{"query": "在家量血压怎样测才准确", "expected": ["hypertension-care"], "expected_intent": "how-to", "challenge": "操作规范：静坐5分钟、手臂与心脏同高"}
+{"query": "消费满多少可以升级铂金会员", "expected": ["membership-benefits"], "challenge": "等级门槛：近12个月满5000元"}
+{"query": "积分什么时候过期，过期了能补发吗", "expected": ["membership-benefits"], "challenge": "积分时效：当年12月31日过期清零"}
+{"query": "钻石会员生日有什么福利", "expected": ["membership-benefits"], "challenge": "权益查询：生日礼包价值约199元"}
+{"query": "满减券能跟折扣券一起用吗", "expected": ["membership-benefits"], "expected_intent": "comparison", "challenge": "叠加规则：不可叠加，含'跟'触发对比意图"}
+{"query": "复方感冒药和退烧药能一起吃吗", "expected": ["otc-med-safety"], "expected_intent": "comparison", "challenge": "重复用药风险：对乙酰氨基酚叠加过量"}
+{"query": "布洛芬应该饭前吃还是饭后吃", "expected": ["otc-med-safety"], "challenge": "服药时机：建议随餐或餐后"}
+{"query": "吃药期间能喝酒吗", "expected": ["otc-med-safety"], "challenge": "相互作用：加重肝损伤和胃肠出血风险"}
+{"query": "现货商品付款后多久必须发货", "expected": ["shipping-rules"], "challenge": "发货时效：48小时内"}
+{"query": "寄到新疆运费和时间上有什么特殊安排", "expected": ["shipping-rules"], "challenge": "偏远地区：加收运费、时效增加约3天"}
+{"query": "物流信息一直不更新超过72小时该怎么处理", "expected": ["shipping-rules"], "expected_intent": "how-to", "challenge": "物流异常：可申请物流异常处理"}
+{"query": "包裹放在驿站最多可以放几天", "expected": ["shipping-rules"], "challenge": "自提点保管：3天超时退回"}
+{"query": "几月份去杭州旅游最舒服", "expected": ["travel-hangzhou"], "challenge": "季节推荐：3-5月和9-11月"}
+{"query": "灵隐寺需要门票吗，坐地铁能到吗", "expected": ["travel-hangzhou"], "challenge": "景点+交通：需购飞来峰门票"}
+{"query": "杭州有哪些本地特色小吃街", "expected": ["travel-hangzhou"], "expected_intent": "list", "challenge": "列举意图：河坊街、胜利河美食街"}
+{"query": "深渊回廊最终Boss腐化守望者怎么打", "expected": ["starfall-dungeon"], "expected_intent": "how-to", "challenge": "Boss机制：三阶段攻略"}
+{"query": "星陨神殿团队副本建议什么配置", "expected": ["starfall-dungeon"], "challenge": "配置建议：2坦3奶5输出"}
+{"query": "风怒套装的部件在哪里掉落", "expected": ["starfall-dungeon"], "challenge": "掉落查询：回廊与神殿各掉部分部件"}
+{"query": "失落的矿灯支线任务流程是什么", "expected": ["starfall-quests"], "challenge": "任务流程：矿工日记3页加三座灯塔"}
+{"query": "主线任务全部通关后解锁什么能力", "expected": ["starfall-quests"], "challenge": "解锁查询：飞行能力"}
+{"query": "日常任务每天几点刷新", "expected": ["starfall-quests"], "challenge": "刷新时间：每日05:00"}
+{"query": "X200-LITE 死机了如何强制重启", "expected": ["x200-lite-manual"], "expected_intent": "identifier", "challenge": "型号限定：侧键+下键15秒，与X100-PRO复位路径不同"}
+{"query": "X200 Lite 能戴着游泳吗", "expected": ["x200-lite-manual"], "expected_intent": "identifier", "challenge": "防水限制：IP68不可游泳"}
+{"query": "X200-LITE 支持磁吸充电吗", "expected": ["x200-lite-manual", "accessories-price"], "expected_intent": "identifier", "challenge": "跨文档：配件表明确两者接口不同不可互用"}
+{"query": "为什么召回之后还需要重排这一步", "expected": ["05-rerank"], "challenge": "技术语料：召回求全、重排求准"}
+{"query": "重排模型是怎么给候选项打分的", "expected": ["05-rerank"], "expected_intent": "how-to", "challenge": "技术语料：交叉编码精细打分"}
+{"query": "HyDE 的基本思路是什么", "expected": ["10-hyde"], "challenge": "技术语料：假想答案当查询去检索"}
+{"query": "数据量大了之后向量检索会变慢吗，业界怎么解决", "expected": ["19-ann-vector-index"], "expected_intent": "how-to", "challenge": "技术语料：ANN近似最近邻索引"}
+{"query": "项目里关键词召回是怎么实现的", "expected": ["02-keyword-recall-bm25"], "expected_intent": "how-to", "challenge": "技术语料：tsvector全文检索与BM25"}
+{"query": "BM25 和 ts_rank 是什么关系", "expected": ["02-keyword-recall-bm25"], "expected_intent": "comparison", "challenge": "技术语料：SQLite退化实现与PG实现"}
+{"query": "RRF 融合里 k 值起什么作用", "expected": ["04-rrf-fusion"], "challenge": "技术语料：平滑参数k默认60"}
+{"query": "最终送给大模型的内容是怎样筛选出来的", "expected": ["08-context-budget-selection"], "expected_intent": "how-to", "challenge": "技术语料：分数过滤、去重、配额"}
+{"query": "父子检索解决什么问题", "expected": ["17-parent-child-retrieval"], "challenge": "技术语料：小块找得准、大块答得全"}
+{"query": "图谱召回的实现原理是什么", "expected": ["03-graph-recall"], "challenge": "技术语料：实体关系单跳匹配"}
+{"query": "图谱检索能不能走多跳，有哪些主流做法", "expected": ["14-graph-multi-hop"], "expected_intent": "list", "challenge": "技术语料：多跳图谱检索方法"}
+{"query": "复杂问题怎么拆成子问题再分别检索", "expected": ["06-query-planning-decomposition"], "expected_intent": "how-to", "challenge": "技术语料：查询规划与分路"}
+{"query": "多轮追问时检索怎么把问题补全成独立问题", "expected": ["09-query-rewriting-multi-turn"], "expected_intent": "how-to", "challenge": "技术语料：多轮改写消解指代"}
+{"query": "按文档属性过滤检索是什么意思", "expected": ["12-metadata-filtering"], "challenge": "技术语料：检索前先缩小范围"}
+{"query": "RAPTOR 摘要层召回是什么", "expected": ["13-summary-level-recall-raptor"], "challenge": "技术语料：摘要层与主题层索引"}
+{"query": "一个分块可以建立多个检索入口吗", "expected": ["15-multi-representation-indexing"], "challenge": "技术语料：多种索引表示"}
+{"query": "加权融合相比 RRF 增加了什么能力", "expected": ["16-weighted-fusion"], "challenge": "技术语料：通道权重分配"}
+{"query": "分块入库时补充上下文说明是什么做法", "expected": ["18-contextual-retrieval"], "challenge": "技术语料：入库时上下文增强"}
+{"query": "跨语言检索要解决什么问题", "expected": ["11-cross-lingual-retrieval"], "challenge": "技术语料：一种语言提问找到另一种语言内容"}
+{"query": "让大模型自己决定查什么、读多少，这种检索方式叫什么", "expected": ["20-agentic-retrieval"], "challenge": "技术语料：自主检索agentic retrieval"}
+{"query": "向量召回是按什么排序取候选的", "expected": ["01-vector-recall"], "challenge": "技术语料：余弦距离排序"}
+{"query": "这份检索能力语料建议按什么顺序学习", "expected": ["00-overview"], "challenge": "技术语料：总览与学习路线"}
+{"query": "离线评测常用的指标有哪些", "expected": ["07-offline-evaluation"], "expected_intent": "list", "challenge": "技术语料：Recall、MRR、nDCG等指标"}
+{"query": "X100 Pro 和 X200 Lite 的表带能通用吗", "expected": ["accessories-price"], "expected_intent": "comparison", "challenge": "跨文档对比：两者均为20mm标准接口"}
+{"query": "孩子发烧能参考成人的退烧药剂量吗", "expected": ["child-fever", "otc-med-safety"], "challenge": "跨文档：儿童按体重给药，两篇均有相关内容"}
+{"query": "退货时优惠券和积分怎么返还", "expected": ["after-sales-policy", "membership-benefits"], "challenge": "跨文档：售后讲优惠券返还、会员体系讲积分规则"}
+{"query": "公司下午茶报销标准是多少", "expected": [], "challenge": "知识库外：员工手册未涉及"}
+{"query": "今天上证指数收盘多少点", "expected": [], "challenge": "实时数据：超出静态知识库范围"}
+{"query": "杭州西湖附近哪家酒店性价比高", "expected": [], "challenge": "推荐类：知识库无住宿信息"}

@@ -64,7 +64,7 @@ export function HubPage() {
 
         {/* Agents 列表 */}
         <div className="hub-section">Agents</div>
-        <div className="hub-empty">暂无 Agent（后端 Agent 管理接口就绪后展示）</div>
+        <div className="hub-empty">暂无自定义 Agent。可以直接在对话页使用内置助手，Agent 管理功能即将上线。</div>
 
         {/* 能力宫格 */}
         <div className="hub-section">能力面</div>

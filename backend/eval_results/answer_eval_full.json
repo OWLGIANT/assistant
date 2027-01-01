@@ -1,0 +1,3680 @@
+[
+  {
+    "query": "X100 Pro 电池能用几天",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "X100-PRO 典型续航约 10 天，重度使用约 5 天。日常使用 5-7 天，开启全天心率+GPS 运动 2-3 天，仅时间显示 15 天。电池容量 420mAh。",
+    "oracle_answer": "正常续航：日常使用5-7天，开启全天心率+GPS运动2-3天，仅时间显示15天。",
+    "score": 1,
+    "judge_reason": "检索答案完整包含参照答案的所有关键续航数据（日常5-7天、运动2-3天、仅时间15天），且提供了额外有用信息",
+    "expected": [
+      "x100-pro-troubleshooting"
+    ],
+    "hit_docs": [
+      "x100-pro-manual",
+      "x100-pro-troubleshooting",
+      "x100-pro-manual",
+      "x100-pro-troubleshooting",
+      "x100-pro-troubleshooting"
+    ]
+  },
+  {
+    "query": "手表充不进电怎么办",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "X100 Pro 充不进电可尝试：1) 用酒精棉片清洁手表背面和充电底座的金属触点，确保对齐；2) 更换USB接口或使用原装充电器（5V 1A）测试；3) 若长时间未用完全没电，连接充电器静置30分钟等待激活；4) 仍无反应则联系售后检测电池。",
+    "oracle_answer": "检查四个方面：1)用酒精棉片清洁手表背面和充电底座的金属触点，确保对齐；2)更换USB接口或充电头，使用原装充电器(5V 1A)；3)若长时间未用(\u003e1个月)，连接充电器静置30分钟等待激活；4)屏幕黑屏但发热，长按侧边键10秒强制重启。",
+    "score": 1,
+    "judge_reason": "四个关键排查步骤均覆盖：清洁触点、更换充电器/接口、长时间未用激活、异常处理，核心事实一致",
+    "expected": [
+      "x100-pro-troubleshooting"
+    ],
+    "hit_docs": [
+      "x100-pro-troubleshooting",
+      "x100-pro-troubleshooting",
+      "x100-pro-troubleshooting",
+      "x100-pro-manual",
+      "x200-lite-manual"
+    ]
+  },
+  {
+    "query": "X100 和 X300 的区别",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "X100-PRO 是智能手表，1.43 英寸 AMOLED 屏幕，420mAh 电池续航约 10 天，重 42 克，支持蓝牙 5.2。X300 Ultra 是智能音箱，2.1 声道 60W 功率，频响 50Hz-20kHz，重 2.8kg，铝合金材质。两者是完全不同品类的产品。",
+    "oracle_answer": "文档未覆盖",
+    "judge_reason": "参照答案为'文档未覆盖'，按评分标准应按 0 处理",
+    "expected": [
+      "x100-pro-manual",
+      "x300-ultra-manual"
+    ],
+    "hit_docs": [
+      "05-rerank",
+      "x100-pro-manual",
+      "x300-ultra-manual",
+      "06-query-planning-decomposition",
+      "x100-pro-manual"
+    ]
+  },
+  {
+    "query": "我买的音箱听不到我说话",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "检查以下几点：1. 是否按了顶部静音键导致麦克风被关闭；2. 环境噪音是否超过70dB；3. 距离是否超过5米（建议5米内）；4. 尝试重启音箱。",
+    "oracle_answer": "检查：1) 是否按了顶部静音键（麦克风被关闭）；2) 环境噪音是否\u003e70dB导致识别率下降；3) 距离是否太远（建议5米内）；4) 尝试重启音箱。若问题持续，可联系客服400-888-9999。",
+    "score": 0.5,
+    "judge_reason": "包含了参照答案中的4个排查步骤，但缺少客服联系方式400-888-9999这一关键后续处理信息",
+    "expected": [
+      "x300-ultra-manual"
+    ],
+    "hit_docs": [
+      "x300-ultra-manual",
+      "x300-ultra-manual",
+      "x300-ultra-manual",
+      "subscription-vip-plan",
+      "subscription-vip-plan"
+    ]
+  },
+  {
+    "query": "会员一年多少钱",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "X 会员年付 168 元/年；X 超级会员年付 328 元/年。另有月付和季付选项，超级会员月付 39 元/月，季付 99 元/季。",
+    "oracle_answer": "X会员年付168元，X超级会员年付328元，X尊享会员年付988元（限量10000名额，不支持月付）。",
+    "score": 0.5,
+    "judge_reason": "包含了X会员和X超级会员的年付价格（正确），但遗漏了X尊享会员年付988元的关键信息，且参照答案未提及月付/季付选项",
+    "expected": [
+      "subscription-vip-plan"
+    ],
+    "hit_docs": [
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "membership-benefits",
+      "membership-benefits"
+    ]
+  },
+  {
+    "query": "尊享会员送视频会员吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "是的。尊享会员可在爱奇艺黄金VIP年卡或腾讯视频VIP年卡中二选一，通过APP会员中心绑定账号后系统自动发放，每年1次且不可更换。",
+    "oracle_answer": "是的。尊享会员可在爱奇艺黄金VIP年卡和腾讯视频VIP年卡中二选一，每年1次，在APP会员中心联名权益处绑定激活，不可更换。",
+    "score": 1,
+    "judge_reason": "关键事实完全一致：送视频会员、二选一、每年1次、不可更换、APP会员中心操作，表述差异不影响核心信息准确性",
+    "expected": [
+      "subscription-vip-plan"
+    ],
+    "hit_docs": [
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "membership-benefits",
+      "remote-work-guide"
+    ]
+  },
+  {
+    "query": "家庭成员可以看我的歌单吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "不能。每个成员有独立的歌单、收藏、播放记录，互不可见。",
+    "oracle_answer": "不能。每个成员有独立的歌单、收藏、播放记录，互不可见。",
+    "score": 1,
+    "judge_reason": "检索答案与参照答案完全一致，准确回答了家庭成员无法查看歌单且各成员数据独立互不可见",
+    "expected": [
+      "subscription-vip-plan"
+    ],
+    "hit_docs": [
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "x300-ultra-manual",
+      "x300-ultra-manual"
+    ]
+  },
+  {
+    "query": "会员过期了我的云音乐还在吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "会员到期后，之前的收藏、歌单、云存储内容会保留 30 天。30 天内续费可恢复，超过 30 天云存储内容将被清空。",
+    "oracle_answer": "会员到期后云存储内容会保留30天。30天内续费可恢复，超过30天云存储内容将被清空。收藏和歌单也会保留30天。",
+    "score": 1,
+    "judge_reason": "检索答案完整准确地涵盖了参照答案的所有关键信息：云存储保留30天、续费可恢复、超30天清空、收藏和歌单保留30天",
+    "expected": [
+      "subscription-vip-plan"
+    ],
+    "hit_docs": [
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "membership-benefits",
+      "x300-ultra-manual"
+    ]
+  },
+  {
+    "query": "游侠怎么玩",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "游侠是远程物理输出职业，新手首选（难度⭐⭐，推荐⭐⭐⭐⭐⭐）。核心机制是蓄势射击（长按1.5秒伤害最高）。输出循环：起手蓄势射击，穿插快速射击填充，Boss战保持侧向走位避免打断蓄力。装备属性优先级：敏捷\u003e暴击\u003e攻击强度。当前版本主流为风怒套装4件套配合攻速加成。",
+    "oracle_answer": "游侠是远程物理输出，核心机制是蓄势射击（长按蓄力约1.5秒伤害最高）。主流采用风怒套装4件套配合攻速加成。输出循环：起手蓄势射击，穿插快速射击填充，Boss战保持侧向走位避免打断蓄力。新手推荐首选，操作简单且安全。",
+    "score": 1,
+    "judge_reason": "关键事实完全一致：远程物理输出、蓄势射击1.5秒机制、输出循环、风怒套装4件套、新手推荐，检索答案还补充了合理的装备属性优先级",
+    "expected": [
+      "starfall-classes",
+      "starfall-newbie-guide"
+    ],
+    "hit_docs": [
+      "starfall-newbie-guide",
+      "starfall-pvp-guide",
+      "starfall-newbie-guide",
+      "starfall-classes",
+      "starfall-crafting-system"
+    ]
+  },
+  {
+    "query": "法师点燃持续几秒",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "在当前版本 v2.3 中，法师点燃持续时间为 5 秒（从 v2.2 的 4 秒延长而来）。",
+    "oracle_answer": "文档未覆盖",
+    "judge_reason": "参照答案为'文档未覆盖'，检索答案却给出具体数值和版本信息，属于编造内容",
+    "expected": [
+      "starfall-classes"
+    ],
+    "hit_docs": [
+      "starfall-classes",
+      "starfall-patch-notes",
+      "starfall-patch-notes",
+      "starfall-equipment",
+      "x300-ultra-manual"
+    ]
+  },
+  {
+    "query": "刺客打法师胜率多少",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "刺客对法师具有极大优势，胜率约 75%。法师脆皮无法承受刺客爆发，唯一机会是预判隐身位置用冰环控制，但实战中刺客占据压倒性优势。",
+    "oracle_answer": "刺客对法师极大优势，实战胜率约75%。刺客隐身爆发可秒杀脆皮法师，法师唯一机会是预判隐身位置用冰环控制。",
+    "score": 1,
+    "judge_reason": "关键数字75%胜率准确，核心事实（刺客优势、隐身爆发秒杀、冰环预判）完整一致",
+    "expected": [
+      "starfall-pvp-guide"
+    ],
+    "hit_docs": [
+      "starfall-pvp-guide",
+      "starfall-pvp-guide",
+      "starfall-patch-notes",
+      "starfall-newbie-guide",
+      "starfall-classes"
+    ]
+  },
+  {
+    "query": "新手应该学什么生活职业",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "",
+    "expected": [
+      "starfall-crafting-system",
+      "starfall-newbie-guide"
+    ],
+    "hit_docs": [
+      "starfall-crafting-system",
+      "starfall-crafting-system",
+      "starfall-crafting-system",
+      "starfall-newbie-guide",
+      "starfall-newbie-guide"
+    ],
+    "error": "生成答案失败: JSON 解析失败: invalid character 'ç' after object key:value pair: \n{\"answerable\": true, \"answer\": \"建议30级后开始学生活职业。若自给自足，学锻造/制皮/裁缝制作自己职业装备；若以赚钱为主，推荐\"炼金+附魔\"组合（炼金提供稳定现金流，附魔提供高利润订单），采集技能配合学\"采药+采矿\"。先学采集技能，边练级边采集材料可以卖钱。\"}\n"
+  },
+  {
+    "query": "公会满级有什么福利",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "公会满级（10级）福利包括：成员上限500人、公会银行6个标签页（588格）、每日福利（经验+25%、金币+15%、商店折扣20%、副本掉落率+5%）、解锁公会战、公会坐骑和专属外观功能。",
+    "oracle_answer": "公会10级满级福利：成员上限500人，公会银行6个标签页（588格），每日经验+25%、金币+15%、商店折扣20%、副本掉落率+5%，解锁公会战、公会坐骑、专属外观。",
+    "score": 1,
+    "judge_reason": "检索答案完整准确覆盖了参照答案的所有关键信息，包括满级等级、成员上限、银行格数、各项加成百分比及解锁功能",
+    "expected": [
+      "starfall-guild-system"
+    ],
+    "hit_docs": [
+      "starfall-guild-system",
+      "starfall-guild-system",
+      "starfall-guild-system",
+      "membership-benefits",
+      "membership-benefits"
+    ]
+  },
+  {
+    "query": "怎么快速赚金币",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "快速赚金币的方法：1. 卖材料：采集矿石、草药在拍卖行出售；2. 做日常任务：每日奖励300-500金币；3. 刷副本：野猪王巢穴单刷金币掉落稳定；4. 领取新手福利：连续登录7天获得5000金币，达到20级获得1000金币。省钱技巧：不要买绿装和频繁修理装备，把钱花在技能书和背包扩容上。",
+    "oracle_answer": "赚金币方法：1)卖材料到拍卖行(采集矿石/草药)；2)做日常任务奖励300-500金币；3)刷野猪王巢穴副本金币掉落稳定；4)30级后学炼金术制作消耗品出售，约2周回本。避免乱买绿装和频繁修理装备。",
+    "score": 1,
+    "judge_reason": "核心赚金币方法(卖材料、日常任务、刷副本)和省钱建议完全一致，检索答案额外提供新手福利信息属合理补充",
+    "expected": [
+      "starfall-newbie-guide",
+      "starfall-crafting-system"
+    ],
+    "hit_docs": [
+      "starfall-newbie-guide",
+      "starfall-guild-system",
+      "starfall-crafting-system",
+      "starfall-newbie-guide",
+      "19-ann-vector-index"
+    ]
+  },
+  {
+    "query": "30级之后干什么",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "30级后可：1)继续主线前往北境雪原；2)挑战古代遗迹团队副本（需10人）；3)开始1v1竞技场排位赛；4)冲生活职业制造装备出售；5)加入公会参与活动。另外建议完成30级史诗任务【职业觉醒】，解锁天赋树和专属技能，获得紫色武器。",
+    "oracle_answer": "30级后可以：1.继续主线前往北境雪原（30-40级地图）2.挑战古代遗迹团队副本（需10人）3.参加1v1竞技场排位赛 4.生活职业冲级制造装备出售 5.加入公会参与公会活动和公会战",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案的5项内容，且补充了职业觉醒信息，关键事实一致",
+    "expected": [
+      "starfall-newbie-guide"
+    ],
+    "hit_docs": [
+      "starfall-newbie-guide",
+      "starfall-newbie-guide",
+      "starfall-newbie-guide",
+      "lumbar-disc-herniation"
+    ]
+  },
+  {
+    "query": "什么坐骑最快",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "starfall-guild-system",
+      "starfall-newbie-guide"
+    ],
+    "hit_docs": [
+      "starfall-guild-system",
+      "starfall-newbie-guide",
+      "starfall-pvp-guide",
+      "remote-work-guide",
+      "07-offline-evaluation"
+    ]
+  },
+  {
+    "query": "装备强化失败会碎吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "不会碎。装备强化失败只会降低一级强化等级，不会使装备消失。+1到+10必定成功，+10以上有失败风险。建议+12以上使用保护符来避免失败降级。",
+    "oracle_answer": "不会碎。+10以上强化失败会降低一级强化等级，不会导致装备损毁。",
+    "score": 1,
+    "judge_reason": "核心事实一致：不会碎、失败降级、+10以上有风险，额外补充的保护符建议不影响正确性",
+    "expected": [
+      "starfall-equipment"
+    ],
+    "hit_docs": [
+      "starfall-equipment",
+      "starfall-pvp-guide",
+      "starfall-newbie-guide",
+      "starfall-dungeon",
+      "starfall-classes"
+    ]
+  },
+  {
+    "query": "孩子发烧38.5度要吃药吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "腋温达到或超过38.5℃时可以考虑使用退热药。3个月以上儿童可用对乙酰氨基酚（15mg/kg/次），6个月以上可用布洛芬（10mg/kg/次），需按体重对照说明书给药。若孩子明显不适也应考虑用药。不推荐两种退热药交替或同时使用。",
+    "oracle_answer": "38.5℃是用药临界点。文档指出发热≥38.5℃时使用退热药，可选布洛芬（6个月以上儿童10mg/kg/次）或对乙酰氨基酚（3个月以上婴儿15mg/kg/次），每4-6小时一次。同时配合物理降温和多喝水。",
+    "score": 1,
+    "judge_reason": "关键事实完全一致：38.5℃用药标准、两种退热药名称及剂量、适用月龄均正确，且补充了合理用药建议",
+    "expected": [
+      "common-cold-care"
+    ],
+    "hit_docs": [
+      "child-fever",
+      "gastroenteritis-guide",
+      "common-cold-care",
+      "common-cold-care",
+      "common-cold-care"
+    ]
+  },
+  {
+    "query": "布洛芬和泰诺能一起吃吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "不能同时服用。泰诺含对乙酰氨基酚成分，片段明确指出布洛芬和对乙酰氨基酚不可同时服用，但可间隔2-3小时交替使用。同时儿童发热处理部分也提到不推荐两种退热药交替或同时使用。",
+    "oracle_answer": "不能。泰诺（日用）含对乙酰氨基酚，文档明确指出布洛芬和对乙酰氨基酚不可同时服用，可间隔2-3小时交替使用。同时服用存在重复用药风险。",
+    "score": 1,
+    "judge_reason": "检索答案与参照答案关键事实完全一致：明确指出不能同时服用、泰诺含对乙酰氨基酚、可间隔2-3小时交替使用，且补充了儿童用药注意事项",
+    "expected": [
+      "common-cold-care"
+    ],
+    "hit_docs": [
+      "common-cold-care",
+      "common-cold-care",
+      "common-cold-care",
+      "child-fever",
+      "starfall-crafting-system"
+    ]
+  },
+  {
+    "query": "感冒了能喝牛奶吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "感冒时建议避免喝牛奶。检索片段明确指出牛奶可能加重痰多症状，应在感冒期间避免饮用。建议选择白开水、淡盐水、温蜂蜜水等，每天饮水2000-3000ml。",
+    "oracle_answer": "文档未覆盖",
+    "judge_reason": "参照答案为'文档未覆盖'，检索答案却给出明确建议，属于超出文档范围的编造内容",
+    "expected": [
+      "gastroenteritis-guide"
+    ],
+    "hit_docs": [
+      "common-cold-care",
+      "common-cold-care",
+      "common-cold-care",
+      "gastroenteritis-guide",
+      "otc-med-safety"
+    ]
+  },
+  {
+    "query": "拉肚子要吃消炎药吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "普通病毒性肠胃炎不需要抗生素（消炎药），滥用会导致耐药和菌群紊乱。仅在明确细菌感染（大便白细胞\u003e15个/HP）、血便或高热持续\u003e3天时，才需医生处方使用诺氟沙星、头孢等抗生素。建议先使用蒙脱石散等止泻药和补液治疗。",
+    "oracle_answer": "不一定。仅当明确细菌感染（大便白细胞\u003e15个/HP）、血便或高热持续\u003e3天时才需抗生素（需医生处方）。普通病毒性肠胃炎不需要抗生素，滥用会导致耐药和菌群紊乱。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案的核心要点：不一定需要、仅特定情况需要抗生素、滥用风险，关键指标（白细胞\u003e15个/HP、血便、高热\u003e3天）完全一致",
+    "expected": [
+      "gastroenteritis-guide"
+    ],
+    "hit_docs": [
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "common-cold-care",
+      "otc-med-safety"
+    ]
+  },
+  {
+    "query": "诺如病毒怎么消毒",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "诺如病毒消毒要点：1）呕吐物处理需戴口罩手套，用吸水纸巾覆盖后喷洒5000mg/L含氯消毒液（84消毒液:水=1:10），静置30分钟后清理；2）污染衣物单独清洗并用含氯消毒液浸泡；3）餐具煮沸15分钟；4）单独厕所或使用后立即消毒；5）恢复后3天仍可能排毒，继续做好手卫生。",
+    "oracle_answer": "诺如病毒消毒要点：呕吐物用5000mg/L含氯消毒液（84消毒液:水=1:10）喷洒，静置30分钟后清理；污染衣物用含氯消毒液浸泡；餐具煮沸15分钟；患者需单独隔离，厕所使用后立即消毒；恢复后3天仍可排毒需持续做好手卫生。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案所有关键要点（呕吐物处理、消毒液配比、静置时间、衣物餐具处理、隔离措施、恢复后注意事项），且补充了操作细节（戴口罩手套、吸水纸巾），信息准确无误",
+    "expected": [
+      "gastroenteritis-guide"
+    ],
+    "hit_docs": [
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "common-cold-care",
+      "common-cold-care"
+    ]
+  },
+  {
+    "query": "腰疼能做小燕飞吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "需根据疼痛程度判断。小燕飞适用于缓解期（疼痛减轻阶段），作为核心腰背肌锻炼动作，每天3组、每组10次。但急性疼痛期不宜做，应先休息和治疗。初期可能做不起来需循序渐进。",
+    "oracle_answer": "急性期疼痛明显时不建议做小燕飞，应以卧床休息为主。缓解期（疼痛减轻）后可开始小燕飞锻炼腰背肌，每组10次、每天3组，需循序渐进。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案的核心要点：急性期不建议做需休息、缓解期可做、锻炼频次(每组10次每天3组)、循序渐进原则，关键事实一致",
+    "expected": [
+      "lumbar-disc-herniation"
+    ],
+    "hit_docs": [
+      "lumbar-disc-herniation",
+      "lumbar-disc-herniation",
+      "lumbar-disc-herniation",
+      "acute-chest-pain",
+      "child-fever"
+    ]
+  },
+  {
+    "query": "腰突了还能搬东西吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "腰椎间盘突出患者可以搬东西，但必须使用正确姿势：下蹲保持腰背挺直，双手抱紧物体，用腿部力量站起（蹲起式），物体尽量靠近身体。禁忌弯腰直接搬（腰椎受力大）。原则是能用手推车就不要搬。",
+    "oracle_answer": "可以搬，但要用正确方式：下蹲保持腰背挺直，双手抱紧物体，用腿部力量站起（蹲起式），物体靠近身体。禁止弯腰直接搬（腰椎受力大）。原则是能用手推车就不要搬。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案所有关键要点：可以搬、正确姿势（下蹲、挺直、腿部发力、靠近身体）、禁止弯腰、优先用推车，表述准确无误",
+    "expected": [
+      "lumbar-disc-herniation"
+    ],
+    "hit_docs": [
+      "lumbar-disc-herniation",
+      "lumbar-disc-herniation",
+      "lumbar-disc-herniation",
+      "acute-chest-pain",
+      "remote-work-guide"
+    ]
+  },
+  {
+    "query": "腰椎间盘突出必须手术吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "不一定需要手术。90%患者保守治疗有效（包括卧床休息、物理治疗、药物等）。只有保守治疗3-6个月无效、出现马尾综合征、肌力明显减退（2级以下）或严重影响生活质量时才需要手术治疗。",
+    "oracle_answer": "不是。文档明确指出90%患者通过保守治疗（卧床、药物、物理治疗、康复锻炼）可缓解。仅在保守治疗3-6个月无效、出现马尾综合征、肌力明显减退或严重影响生活质量时才需手术。",
+    "score": 1,
+    "judge_reason": "检索答案完整准确覆盖所有关键信息：90%保守治疗有效、具体保守治疗方法、手术指征（时间、症状、生活质量）均与参照答案一致",
+    "expected": [
+      "lumbar-disc-herniation"
+    ],
+    "hit_docs": [
+      "lumbar-disc-herniation",
+      "lumbar-disc-herniation",
+      "lumbar-disc-herniation",
+      "gastroenteritis-guide",
+      "acute-chest-pain"
+    ]
+  },
+  {
+    "query": "手冲咖啡用多少度的水",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "手冲咖啡的水温根据烘焙度不同而调整：浅烘焙用90-93℃，中烘焙用88-90℃，深烘焙用85-88℃。",
+    "oracle_answer": "手冲咖啡水温根据烘焙度调整：浅烘焙90-93℃，中烘焙88-90℃，深烘焙85-88℃。",
+    "score": 1,
+    "judge_reason": "温度区间与参照答案完全一致，烘焙度分类和对应水温准确",
+    "expected": [
+      "coffee-brewing-guide"
+    ],
+    "hit_docs": [
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "19-ann-vector-index"
+    ]
+  },
+  {
+    "query": "意式咖啡萃取时间多久",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "意式浓缩咖啡的标准萃取时间为 25-30 秒。具体流程：0-5 秒咖啡液缓慢滴出，5-25 秒呈金黄色细流，25-30 秒颜色变浅后停止萃取。若流速太快（\u003c20 秒）需调细研磨，太慢（\u003e35 秒）则调粗研磨。",
+    "oracle_answer": "意式浓缩咖啡的萃取时间为25-30秒。具体流程：0-5秒咖啡液缓慢滴出，5-25秒呈金黄色细流，25-30秒颜色变浅后停止萃取。",
+    "score": 1,
+    "judge_reason": "检索答案完整包含参照答案的所有关键信息（25-30秒萃取时间及各阶段流程），并补充了实用的研磨调整建议",
+    "expected": [
+      "coffee-brewing-guide"
+    ],
+    "hit_docs": [
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "coffee-brewing-guide"
+    ]
+  },
+  {
+    "query": "拿铁和卡布奇诺有什么区别",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "拿铁和卡布奇诺的主要区别在于牛奶和奶泡比例：拿铁是1份Espresso配较多牛奶和薄奶泡（约1cm），比例1:3:1；卡布奇诺是1份Espresso配中等牛奶和厚奶泡（约2cm），比例1:1:1。卡布奇诺的奶泡更厚更多，口感更绵密。",
+    "oracle_answer": "主要区别在奶泡厚度和比例：拿铁奶泡薄约1cm，比例1:3:1（Espresso:牛奶:奶泡）；卡布奇诺奶泡厚约2cm，比例1:1:1。拿铁牛奶多、口感更顺滑，卡布奇诺奶泡厚、口感更绵密。",
+    "score": 1,
+    "judge_reason": "检索答案完整准确地说明了奶泡厚度（1cm vs 2cm）、比例（1:3:1 vs 1:1:1）及口感差异，关键事实与参照答案一致",
+    "expected": [
+      "coffee-brewing-guide"
+    ],
+    "hit_docs": [
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "common-cold-care",
+      "17-parent-child-retrieval"
+    ]
+  },
+  {
+    "query": "咖啡豆开封后能放多久",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "咖啡豆开封后保存时长：常温条件下2周内最佳；密封良好冷藏可保存1个月；分装小包装冷冻可保存3个月（需避免反复冷冻解冻）。建议少量多次购买以保持新鲜。",
+    "oracle_answer": "开封后常温2周内最佳，冷藏密封良好可保存1个月，冷冻分装可保存3个月（需避免反复冷冻解冻）。建议少量多次购买保持新鲜。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖了参照答案的所有关键信息：常温2周、冷藏1个月、冷冻3个月及注意事项，表述准确一致",
+    "expected": [
+      "coffee-brewing-guide"
+    ],
+    "hit_docs": [
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "after-sales-policy"
+    ]
+  },
+  {
+    "query": "远程工作容易孤独怎么办",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "应对远程工作孤独感的方法：1) 加入共享办公空间（Coworking Space）；2) 参加本地社群活动；3) 与同事视频闲聊非工作话题；4) 团队可组织虚拟咖啡聊天（随机配对15分钟）、线上团建或定期线下见面。",
+    "oracle_answer": "应对孤独感：1)加入共享办公空间(Coworking Space)；2)参加本地社群活动；3)与同事视频闲聊非工作话题；4)参与虚拟咖啡聊天(团队成员随机配对闲聊15分钟)；5)定期线下见面(如季度Offsite)。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案的5个要点，表述略有差异但核心内容一致",
+    "expected": [
+      "remote-work-guide"
+    ],
+    "hit_docs": [
+      "remote-work-guide",
+      "remote-work-guide",
+      "remote-work-guide",
+      "starfall-pvp-guide"
+    ]
+  },
+  {
+    "query": "开视频会议要注意什么",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "视频会议需注意：1. 网络至少20Mbps宽带，建议准备手机热点作备用；2. 使用高清摄像头和麦克风（如罗技C920、雅马哈YVC-200）；3. 佩戴降噪耳机隔绝环境噪音；4. 工具选择方面，Zoom稳定性好适合多人会议，腾讯会议低延迟适合国内使用，Google Meet适合小团队。",
+    "oracle_answer": "会前发送议程、明确目标、分享材料；会中准时开始结束，指定主持人和记录员，时间盒控制每个议题限时，鼓励所有人发言；会后发送会议纪要（包含决策、行动项、负责人、截止日期）并跟踪进展。",
+    "judge_reason": "检索答案只涉及技术设备和工具选择，完全未提及参照答案中的核心内容（会前准备议程、会中流程管理、会后纪要跟踪），答非所问",
+    "expected": [
+      "remote-work-guide"
+    ],
+    "hit_docs": [
+      "remote-work-guide",
+      "remote-work-guide",
+      "remote-work-guide",
+      "subscription-vip-plan",
+      "lumbar-disc-herniation"
+    ]
+  },
+  {
+    "query": "数字游民签证哪些国家有",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "根据检索片段，提供数字游民签证的国家包括：爱沙尼亚、葡萄牙、泰国等。",
+    "oracle_answer": "文档提到的数字游民签证国家有：爱沙尼亚、葡萄牙、泰国。",
+    "score": 1,
+    "judge_reason": "检索答案与参照答案完全一致，准确列出了爱沙尼亚、葡萄牙、泰国三个国家",
+    "expected": [
+      "remote-work-guide"
+    ],
+    "hit_docs": [
+      "remote-work-guide",
+      "remote-work-guide",
+      "remote-work-guide",
+      "subscription-vip-plan",
+      "subscription-vip-plan"
+    ]
+  },
+  {
+    "query": "X会员和超级会员区别",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "X会员与超级会员主要区别：1) 音质：X会员无损FLAC，超级会员Hi-Res+杜比全景声；2) 云存储：X会员无，超级会员100GB；3) 家庭共享：X会员不支持，超级会员支持5人；4) 设备数量：X会员3台，超级会员10台；5) 有声书：X会员10小时/月，超级会员50小时/月；6) 硬件折扣：X会员生日月5折券，超级会员全年9折；7) 线下活动：X会员无，超级会员优先购票。",
+    "oracle_answer": "主要区别：1)音质：X会员无损FLAC，超级会员Hi-Res+杜比全景声；2)云存储：X会员无，超级会员100GB；3)家庭共享：X会员不支持，超级会员5人；4)设备数量：X会员3台，超级会员10台；5)有声书：X会员10小时/月，超级会员50小时/月；6)价格：年付168元 vs 328元。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案所有核心差异点（音质、云存储、家庭共享、设备数量、有声书），数字准确一致，额外提供的硬件折扣和线下活动信息为增值内容不影响正确性",
+    "expected": [
+      "subscription-vip-plan"
+    ],
+    "hit_docs": [
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "x300-ultra-manual"
+    ]
+  },
+  {
+    "query": "超级会员可以几个人用",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "X 超级会员支持家庭共享，最多 5 个家庭成员可共享权益，被邀请者无需单独购买。此外，超级会员最多支持 10 台设备同时登录。",
+    "oracle_answer": "超级会员支持家庭共享，主账号可邀请最多5个家庭成员，加上主账号共6人可使用。家庭成员享有完整音乐播放权益（音质、去广告、云歌单、有声书），但不包含硬件折扣、线下活动特权和云存储。",
+    "score": 0.5,
+    "judge_reason": "正确提到5个家庭成员可共享，但遗漏了主账号本身也算一人（共6人），且混入了设备登录数量这一无关信息",
+    "expected": [
+      "subscription-vip-plan"
+    ],
+    "hit_docs": [
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "x300-ultra-manual",
+      "starfall-guild-system"
+    ]
+  },
+  {
+    "query": "会员能退款吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "可以退款，但有时限：月付会员购买后7天内未使用任何权益可全额退款；季付/年付会员7天内可按比例退款（扣除已使用天数）；超过7天不支持退款。",
+    "oracle_answer": "可以退款，但有条件：月付在购买后7天内未使用任何会员权益可全额退款；季付/年付在购买后7天内可按比例退款（扣除已使用天数）；超过7天不支持退款。",
+    "score": 1,
+    "judge_reason": "关键事实完全一致：退款条件、时限（7天）、月付全额退款条件（未使用权益）、季付/年付按比例退款（扣除已使用天数）、超过7天不支持退款等核心信息均准确",
+    "expected": [
+      "subscription-vip-plan"
+    ],
+    "hit_docs": [
+      "subscription-vip-plan",
+      "membership-benefits",
+      "subscription-vip-plan",
+      "after-sales-policy",
+      "after-sales-policy"
+    ]
+  },
+  {
+    "query": "音箱怎么连WiFi",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "",
+    "expected": [
+      "x300-ultra-manual"
+    ],
+    "hit_docs": [
+      "x300-ultra-manual",
+      "x300-ultra-manual",
+      "x300-ultra-manual",
+      "subscription-vip-plan",
+      "subscription-vip-plan"
+    ],
+    "error": "生成答案失败: JSON 解析失败: invalid character 'X' after object key:value pair: \n{\"answerable\": true, \"answer\": \"X300 Ultra 音箱连 WiFi 有两种方法：方法一（推荐）：下载「小 X 智家」APP，插上电源后音箱自动进入配网模式（指示灯橙色闪烁），APP 点击右上角「+」→「添加音箱」→ 选择 X300 Ultra，输入 Wi-Fi 密码，等待指示灯变白..."
+  },
+  {
+    "query": "音箱低音不够",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "",
+    "expected": [
+      "x300-ultra-manual"
+    ],
+    "hit_docs": [
+      "x300-ultra-manual",
+      "x300-ultra-manual",
+      "x300-ultra-manual",
+      "subscription-vip-plan",
+      "subscription-vip-plan"
+    ],
+    "error": "生成答案失败: JSON 解析失败: invalid character 'æ' after object key:value pair: \n{\"answerable\": true, \"answer\": \"三个解决方法：1. 确保音箱背面低音导向孔未被遮挡，距墙面≥20cm；2. 切换到\"摇滚模式\"或\"影院模式\"；3. 在APP均衡器中手动提升低频（100Hz/200Hz）。\"}\n"
+  },
+  {
+    "query": "小X小X听不到",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "检查以下几点：1. 是否按了顶部静音键导致麦克风被关闭；2. 环境噪音是否超过70dB；3. 距离是否超过5米（建议5米内）；4. 尝试重启音箱。",
+    "oracle_answer": "检查以下几点：1) 是否按了顶部静音键（麦克风被关闭）；2) 环境噪音是否 \u003e70dB；3) 距离是否超过5米（建议5米内）；4) 尝试重启音箱。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案所有关键点，事实和数字(70dB、5米)完全一致",
+    "expected": [
+      "x300-ultra-manual"
+    ],
+    "hit_docs": [
+      "x300-ultra-manual",
+      "x100-pro-troubleshooting",
+      "subscription-vip-plan",
+      "x300-ultra-manual",
+      ""
+    ]
+  },
+  {
+    "query": "手表心率不准",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "心率不准通常是佩戴方式错误导致。正确佩戴方法：表带紧度保持能插入一根手指的松紧度，位置距手腕骨1-2指宽，传感器需贴紧皮肤无缝隙。避免手表松垮或距离手腕骨太近。",
+    "oracle_answer": "心率不准可能原因：1)佩戴不当-表带应能插入一指、距手腕骨1-2指宽、传感器贴紧皮肤；2)运动时手臂摆动-建议表带戴紧并上移至小臂；3)纹身/毛发/皮肤过黑影响光线反射-可更换手腕或剃除毛发；4)强光干扰-建议室内测量或遮挡传感器。",
+    "score": 0.5,
+    "judge_reason": "仅覆盖佩戴不当这一原因，缺少运动摆动、纹身毛发、强光干扰等其他重要原因",
+    "expected": [
+      "x100-pro-troubleshooting"
+    ],
+    "hit_docs": [
+      "x100-pro-troubleshooting",
+      "x100-pro-troubleshooting",
+      "x100-pro-troubleshooting",
+      "x100-pro-manual",
+      "x200-lite-manual"
+    ]
+  },
+  {
+    "query": "手表收不到微信消息",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "检查以下设置：1) 手机端-Android需在应用管理和通知使用权中允许小X健康通知；iOS需在设置中允许通知并开启蓝牙共享系统通知；2) 手表端-在设置→通知→应用通知中勾选微信；3) 确认手表未开启勿扰模式；4) 确保手表与手机蓝牙连接正常。",
+    "oracle_answer": "需检查三处：1) 手机端授权通知权限和通知使用权（Android）或蓝牙共享系统通知（iOS）；2) 手表设置→通知→应用通知中勾选微信；3) 确认手表未开启勿扰模式且蓝牙已连接。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案的三个关键检查点（手机端权限、手表端应用通知勾选、勿扰模式和蓝牙连接），且细节表述准确一致",
+    "expected": [
+      "x100-pro-troubleshooting"
+    ],
+    "hit_docs": [
+      "x100-pro-troubleshooting",
+      "x100-pro-troubleshooting",
+      "x100-pro-troubleshooting",
+      "x100-pro-manual",
+      "x300-ultra-manual"
+    ]
+  },
+  {
+    "query": "GPS定位很慢",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "GPS定位慢（\u003e1分钟）有三个常见原因：1）首次使用或长时间未用，首次定位需2-5分钟，耐心等待；2）位置偏僻，需在空旷地带定位，避免高楼、树林遮挡；3）手表数据未同步，需与APP同步更新GPS辅助数据（AGPS）。",
+    "oracle_answer": "GPS定位慢的原因：1)首次使用或长时间未用需2-5分钟；2)位置偏僻，需在空旷地带避免高楼树林遮挡；3)手表数据未同步，与APP同步后会更新GPS辅助数据(AGPS)。建议耐心等待并确保环境开阔。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案的三个关键原因（首次使用时长、环境遮挡、AGPS同步）及建议，事实准确一致",
+    "expected": [
+      "x100-pro-troubleshooting"
+    ],
+    "hit_docs": [
+      "x100-pro-troubleshooting",
+      "x100-pro-troubleshooting",
+      "lumbar-disc-herniation",
+      "19-ann-vector-index",
+      "x100-pro-troubleshooting"
+    ]
+  },
+  {
+    "query": "新手选什么职业",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "新手推荐选择游侠职业。游侠难度仅2星，推荐指数5星，是新手首选。优势在于远程输出安全、操作简单、存活能力强且适合单人练级。",
+    "oracle_answer": "推荐游侠，难度⭐⭐，推荐指数⭐⭐⭐⭐⭐。远程输出安全、操作简单、存活能力强、适合单人练级，是新手首选职业。",
+    "score": 1,
+    "judge_reason": "检索答案完整准确地包含了参照答案的所有关键信息：推荐游侠、难度2星、推荐指数5星、远程输出安全、操作简单、存活能力强、适合单人练级、新手首选",
+    "expected": [
+      "starfall-newbie-guide"
+    ],
+    "hit_docs": [
+      "starfall-newbie-guide",
+      "starfall-newbie-guide",
+      "starfall-newbie-guide",
+      "starfall-crafting-system",
+      "starfall-crafting-system"
+    ]
+  },
+  {
+    "query": "10级之后去哪练级",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "starfall-newbie-guide"
+    ],
+    "hit_docs": [
+      "starfall-newbie-guide",
+      "starfall-newbie-guide",
+      "starfall-guild-system",
+      "starfall-guild-system",
+      "starfall-newbie-guide"
+    ]
+  },
+  {
+    "query": "公会怎么升级",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "starfall-guild-system"
+    ],
+    "hit_docs": [
+      "starfall-guild-system",
+      "starfall-guild-system",
+      "starfall-guild-system",
+      "subscription-vip-plan"
+    ]
+  },
+  {
+    "query": "生活职业学什么赚钱",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "",
+    "expected": [
+      "starfall-crafting-system"
+    ],
+    "hit_docs": [
+      "starfall-crafting-system",
+      "starfall-crafting-system",
+      "starfall-crafting-system",
+      "starfall-newbie-guide",
+      "starfall-guild-system"
+    ],
+    "error": "生成答案失败: JSON 解析失败: invalid character 'ç' after object key:value pair: \n{\n  \"answerable\": true,\n  \"answer\": \"推荐\"炼金+附魔\"组合最赚钱。炼金提供稳定现金流，附魔提供高利润订单。采集技能建议学\"采药+采矿\"配合材料需求。后期紫色、橙色装备和消耗品是主要收入来源。\"\n}\n"
+  },
+  {
+    "query": "竞技场怎么上分",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "竞技场上分建议：1）优先兑换4件套荣誉装备（PVE装备属性减半）；2）完成每日任务（3胜得500荣誉点数）；3）集中打周末双倍时段，每周前10场胜利双倍奖励；4）冲大师需胜率60%以上且总场次超200场，建议找固定队友打3v3更容易冲分。黄金段位有保护机制，连败3场才会掉段。",
+    "oracle_answer": "优先兑换4件套荣誉装备（PVE装备属性减半）；完成每日任务（3胜得500点）；周末打前10场胜利可双倍荣誉；3v3找固定队友更易冲分；黄金段位有3场保护机制防掉段；冲大师需胜率60%以上且200+场次。",
+    "score": 1,
+    "judge_reason": "所有关键事实完全一致：4件套荣誉装备、PVE属性减半、每日3胜500点、周末前10场双倍、3v3固定队友、黄金3场保护、大师60%胜率200+场次",
+    "expected": [
+      "starfall-pvp-guide"
+    ],
+    "hit_docs": [
+      "starfall-pvp-guide",
+      "starfall-pvp-guide",
+      "starfall-pvp-guide",
+      "starfall-guild-system",
+      "16-weighted-fusion"
+    ]
+  },
+  {
+    "query": "孩子几个月能吃退烧药",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "对乙酰氨基酚适用于3个月以上儿童，布洛芬适用于6个月以上儿童。建议在腋温达到或超过38.5℃，或孩子明显不适时才考虑使用，需按体重对照说明书给药。",
+    "oracle_answer": "布洛芬适用于6个月以上儿童，对乙酰氨基酚适用于3个月以上婴儿。3个月以下婴儿发热需立即就医。用药剂量需按体重计算（布洛芬10mg/kg/次，对乙酰氨基酚15mg/kg/次）。",
+    "score": 1,
+    "judge_reason": "关键月龄信息完全一致（对乙酰氨基酚3个月+，布洛芬6个月+），且补充了用药时机指导，核心事实正确",
+    "expected": [
+      "common-cold-care"
+    ],
+    "hit_docs": [
+      "child-fever",
+      "common-cold-care",
+      "child-fever",
+      "common-cold-care",
+      "child-fever"
+    ]
+  },
+  {
+    "query": "退烧药能交替用吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "儿童发热不推荐两种退热药交替或同时使用。但检索片段中另有说法：布洛芬和对乙酰氨基酚不可同时服用，可间隔2-3小时交替使用。知识库存在矛盾表述，建议优先遵循儿童发热专项指导，即不推荐交替使用。",
+    "oracle_answer": "可以交替使用。布洛芬和对乙酰氨基酚不可同时服用，但可间隔2-3小时交替使用。注意两种药物不能同时服用。",
+    "judge_reason": "judge 解析失败",
+    "expected": [
+      "common-cold-care"
+    ],
+    "hit_docs": [
+      "child-fever",
+      "common-cold-care",
+      "otc-med-safety",
+      "common-cold-care",
+      "common-cold-care"
+    ]
+  },
+  {
+    "query": "发烧要捂汗吗",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "",
+    "expected": [
+      "common-cold-care"
+    ],
+    "hit_docs": [
+      "child-fever",
+      "common-cold-care",
+      "common-cold-care",
+      "common-cold-care",
+      "child-fever"
+    ],
+    "error": "生成答案失败: JSON 解析失败: invalid character 'æ' after object key:value pair: \n{\"answerable\": true, \"answer\": \"不要捂汗。儿童体温调节能力弱，捂汗可能使体温进一步升高，尤其婴幼儿易引起\"捂热综合征\"。正确做法是穿衣盖被适度、保持凉爽，发热时可减少衣物、温水擦浴等物理降温。\"}\n"
+  },
+  {
+    "query": "肠胃炎能喝粥吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "能喝粥，但急性期应喝稀粥或米汤，稠粥会增加消化负担。建议流质为主、少量多餐，每1-2小时进食少量。恢复期第1周继续清淡饮食，第2周逐步恢复正常饮食。",
+    "oracle_answer": "能喝粥。急性期（前24小时）应喝稀粥或米汤，恢复期可喝白粥。注意应喝稀粥而非稠粥，稠粥会增加消化负担。粥是推荐的流质和BRAT饮食法的一部分。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案的核心要点：能喝粥、急性期喝稀粥/米汤、稠粥增加负担、流质饮食，并补充了合理的恢复期建议",
+    "expected": [
+      "gastroenteritis-guide"
+    ],
+    "hit_docs": [
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "common-cold-care",
+      "common-cold-care"
+    ]
+  },
+  {
+    "query": "拉肚子要禁食吗",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "gastroenteritis-guide"
+    ],
+    "hit_docs": [
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "acute-chest-pain",
+      "diabetes-overview"
+    ]
+  },
+  {
+    "query": "口服补液盐怎么配",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "WHO标准口服补液盐III配方：氯化钠2.6g、氯化钾1.5g、枸橼酸钠2.9g、葡萄糖13.5g，加水至1000ml。无口服补液盐时可自制简易版：白开水1000ml+白糖2勺(约20g)+盐半勺(约3g)，充分溶解后饮用。成人每次腹泻后补充250-500ml，儿童50-100ml，少量多次饮用。",
+    "oracle_answer": "WHO标准口服补液盐III配方：氯化钠2.6g、氯化钾1.5g、枸橼酸钠2.9g、葡萄糖13.5g，加水至1000ml。无口服补液盐时可自制：白开水1000ml+白糖2勺(约20g)+盐半勺(约3g)，充分溶解后饮用。成人每次腹泻后补充250-500ml，少量多次。",
+    "score": 1,
+    "judge_reason": "WHO配方成分、用量、自制方法及成人补液量均与参照答案一致，额外补充儿童用量属合理延伸",
+    "expected": [
+      "gastroenteritis-guide"
+    ],
+    "hit_docs": [
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "common-cold-care",
+      "hypertension-care"
+    ]
+  },
+  {
+    "query": "腰疼睡什么床垫",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "腰椎间盘突出患者应选择中等硬度的床垫，过软或过硬都不好。急性疼痛期建议卧床3-5天，采取侧卧、微屈髋膝的胎儿体位。",
+    "oracle_answer": "中等硬度床垫。文档明确指出急性期卧床休息时，床垫选择应为中等硬度，过软或过硬都不好。",
+    "score": 1,
+    "judge_reason": "检索答案明确指出应选择中等硬度床垫，过软或过硬都不好，与参照答案核心事实完全一致",
+    "expected": [
+      "lumbar-disc-herniation"
+    ],
+    "hit_docs": [
+      "lumbar-disc-herniation",
+      "lumbar-disc-herniation",
+      "lumbar-disc-herniation",
+      "acute-chest-pain",
+      "remote-work-guide"
+    ]
+  },
+  {
+    "query": "腰突能游泳吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "腰椎间盘突出恢复期（无明显疼痛时）可以游泳，且游泳是最佳运动。推荐蛙泳和自由泳，禁忌蝶泳（会导致腰部过度后仰）。建议每周游3-4次，每次30-45分钟。",
+    "oracle_answer": "能游泳，且游泳是腰椎间盘突出的最佳运动。推荐蛙泳、自由泳，禁忌蝶泳（腰部过度后仰）。建议每周3-4次，每次30-45分钟。",
+    "score": 1,
+    "judge_reason": "检索答案完整准确覆盖参照答案所有关键信息：能游泳、最佳运动、推荐泳姿、禁忌蝶泳及原因、频次时长建议，仅补充了恢复期限定条件属合理细化",
+    "expected": [
+      "lumbar-disc-herniation"
+    ],
+    "hit_docs": [
+      "lumbar-disc-herniation",
+      "lumbar-disc-herniation",
+      "lumbar-disc-herniation",
+      "x100-pro-troubleshooting",
+      "acute-chest-pain"
+    ]
+  },
+  {
+    "query": "腰疼搬东西要注意什么",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "搬东西时禁止弯腰直接搬（腰椎受力大）。正确方法：1.下蹲保持腰背挺直 2.双手抱紧物体 3.用腿部力量站起（蹲起式）4.物体尽量靠近身体。原则是能用手推车就不要搬，避免增加腰椎负担。",
+    "oracle_answer": "搬重物时要避免弯腰直接搬。正确方式是：下蹲保持腰背挺直，双手抱紧物体，用腿部力量站起（蹲起式），物体尽量靠近身体。原则是能用手推车就不要搬，避免腰椎受力过大。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案所有关键点：禁止弯腰直接搬、下蹲保持腰背挺直、用腿部力量、物体靠近身体、优先使用手推车，表述清晰且事实一致",
+    "expected": [
+      "lumbar-disc-herniation"
+    ],
+    "hit_docs": [
+      "lumbar-disc-herniation",
+      "lumbar-disc-herniation",
+      "06-query-planning-decomposition",
+      "lumbar-disc-herniation",
+      "common-cold-care"
+    ]
+  },
+  {
+    "query": "手冲咖啡粉水比例",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "手冲咖啡的粉水比为 1:15，例如使用 15g 咖啡粉需要加入 225ml 水。",
+    "oracle_answer": "手冲咖啡通用粉水比为 1:15，例如 15g 咖啡粉配 225ml 水。",
+    "score": 1,
+    "judge_reason": "关键比例1:15和示例15g粉配225ml水完全一致",
+    "expected": [
+      "coffee-brewing-guide"
+    ],
+    "hit_docs": [
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "coffee-brewing-guide"
+    ]
+  },
+  {
+    "query": "咖啡豆怎么保存",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "开封前可保存3-6个月。开封后：常温2周内最佳；冷藏密封可保存1个月；冷冻分装小包装可保存3个月，避免反复冷冻解冻。建议少量多次购买保持新鲜。",
+    "oracle_answer": "避光、避潮、避高温、避氧气。推荐单向排气阀密封罐。开封后常温2周内最佳，冷藏1个月，冷冻3个月（需分装小包装，避免反复冷冻解冻）。建议少量多次购买保持新鲜。",
+    "score": 0.5,
+    "judge_reason": "缺少关键保存原则（避光、避潮、避高温、避氧气）和推荐容器（单向排气阀密封罐），仅包含时间信息",
+    "expected": [
+      "coffee-brewing-guide"
+    ],
+    "hit_docs": [
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "coffee-brewing-guide"
+    ]
+  },
+  {
+    "query": "什么咖啡适合新手",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "游侠职业最适合新手，难度低、推荐指数5星，远程输出安全且操作简单，适合单人练级。咖啡方面，片段提到浅烘焙适合单品手冲，法压壶操作简单、萃取饱满，但未明确标注哪种最适合新手入门。",
+    "oracle_answer": "文档推荐新手选择平易近人的入门款：哥伦比亚蕙兰（坚果、焦糖、巧克力风味）和巴西喜拉多（醇厚、低酸、坚果风味）。这两款咖啡风味温和易接受，适合初学者。",
+    "judge_reason": "检索答案答非所问，主要内容是游戏职业推荐，完全未提及参照答案中的哥伦比亚蕙兰和巴西喜拉多等新手咖啡推荐",
+    "expected": [
+      "coffee-brewing-guide"
+    ],
+    "hit_docs": [
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "starfall-newbie-guide",
+      "starfall-newbie-guide"
+    ]
+  },
+  {
+    "query": "远程工作容易加班怎么办",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "知识库建议：1. 设定明确下班时间，到点关电脑；2. 物理分离工作区和生活区；3. 管理层以身作则不在下班后发消息；4. 采用固定工作时段（如9:00-12:00、14:00-18:00）建立结构化作息；5. 关注产出而非工时，避免工作生活边界模糊导致24小时在线。",
+    "expected": [
+      "remote-work-guide"
+    ],
+    "hit_docs": [
+      "remote-work-guide",
+      "remote-work-guide",
+      "remote-work-guide",
+      "starfall-pvp-guide",
+      "06-query-planning-decomposition"
+    ]
+  },
+  {
+    "query": "视频会议要提前准备什么",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "根据检索片段，视频会议需要准备：1. 网络：宽带至少20Mbps以上（推荐≥100Mbps），备用手机热点防断网；2. 硬件设备：高清摄像头+麦克风（如罗技C920、雅马哈YVC-200）、降噪耳机（如Sony WH-1000XM5、AirPods Pro）；3. 软件工具：Zoom（稳定录制）、腾讯会议（国内低延迟）或Google Meet等视频会议平台。",
+    "oracle_answer": "视频会议前需准备：1）发送议程、明确目标、分享材料；2）指定会议主持人和记录员；3）准备好硬件（高清摄像头+麦克风，如罗技C920、雅马哈YVC-200）和稳定网络（最低20Mbps）。",
+    "score": 0.5,
+    "judge_reason": "检索答案覆盖了硬件和网络准备，但缺失会前组织工作（发送议程、指定主持人/记录员、分享材料等关键流程）",
+    "expected": [
+      "remote-work-guide"
+    ],
+    "hit_docs": [
+      "remote-work-guide",
+      "remote-work-guide",
+      "remote-work-guide",
+      "subscription-vip-plan"
+    ]
+  },
+  {
+    "query": "公会银行谁能用",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "",
+    "expected": [
+      "starfall-guild-system"
+    ],
+    "hit_docs": [
+      "starfall-guild-system",
+      "starfall-guild-system",
+      "starfall-guild-system",
+      "subscription-vip-plan",
+      "subscription-vip-plan"
+    ],
+    "error": "生成答案失败: JSON 解析失败: invalid character 'ä' after object key:value pair: \n{\n  \"answerable\": true,\n  \"answer\": \"公会银行由会长和有权限的管理层可分配使用。具体使用权限需要被分配\"使用公会银行\"权限（可按标签页细分），属于公会集体财产。建议制定公会规章明确分配规则。\"\n}\n"
+  },
+  {
+    "query": "公会副本多久刷新一次",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "公会副本【古代遗迹】每周刷新 1 次，失败不消耗挑战次数。",
+    "oracle_answer": "公会副本每周刷新1次，失败不消耗次数。",
+    "score": 1,
+    "judge_reason": "关键信息完全一致：每周刷新1次，失败不消耗次数，补充的副本名称不影响正确性",
+    "expected": [
+      "starfall-guild-system"
+    ],
+    "hit_docs": [
+      "starfall-guild-system",
+      "starfall-guild-system",
+      "starfall-guild-system",
+      "subscription-vip-plan",
+      "starfall-dungeon"
+    ]
+  },
+  {
+    "query": "生活职业能学几个",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "每个角色可学习 2 个主生活职业 + 全部辅助采集技能。主职业包括炼金、附魔、珠宝加工等制造类职业，限选 2 个；采集技能（如采药、采矿）无数量限制，可全部学习。",
+    "oracle_answer": "每个角色可学习 2 个主生活职业（制造类：锻造、制皮、裁缝、炼金、附魔、珠宝加工）+ 全部辅助采集技能（采矿、采药、剥皮）。",
+    "score": 1,
+    "judge_reason": "关键事实完全一致：2个主职业、全部辅助采集技能、制造类职业列举正确",
+    "expected": [
+      "starfall-crafting-system"
+    ],
+    "hit_docs": [
+      "starfall-crafting-system",
+      "starfall-crafting-system",
+      "starfall-crafting-system",
+      "starfall-newbie-guide",
+      "subscription-vip-plan"
+    ]
+  },
+  {
+    "query": "锻造升到300级要多少钱",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "锻造升到300级约需20,000金币（矿石成本高）。",
+    "oracle_answer": "锻造冲级到300级约需20,000金币（矿石成本高）。",
+    "score": 1,
+    "judge_reason": "关键数字20,000金币和成本说明（矿石成本高）与参照答案完全一致",
+    "expected": [
+      "starfall-crafting-system"
+    ],
+    "hit_docs": [
+      "starfall-crafting-system",
+      "starfall-guild-system",
+      "starfall-guild-system",
+      "starfall-guild-system",
+      "starfall-crafting-system"
+    ]
+  },
+  {
+    "query": "竞技场赛季奖励是什么",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "竞技场赛季奖励：达到黄金段位即可获得赛季专属坐骑「疾风战马」。此外，每周前10场胜利可获得双倍荣誉点数。",
+    "oracle_answer": "达到黄金段位即可获得赛季专属坐骑「疾风战马」",
+    "score": 1,
+    "judge_reason": "关键事实完全一致：黄金段位获得疾风战马，额外信息不影响核心答案正确性",
+    "expected": [
+      "starfall-pvp-guide"
+    ],
+    "hit_docs": [
+      "starfall-pvp-guide",
+      "starfall-pvp-guide",
+      "starfall-guild-system",
+      "starfall-pvp-guide",
+      "starfall-newbie-guide"
+    ]
+  },
+  {
+    "query": "荣誉装备在哪兑换",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "starfall-pvp-guide"
+    ],
+    "hit_docs": [
+      "starfall-pvp-guide",
+      "starfall-pvp-guide",
+      "starfall-guild-system",
+      "subscription-vip-plan",
+      "starfall-pvp-guide"
+    ]
+  },
+  {
+    "query": "婴儿发烧多少度要去医院",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "3个月以下婴儿出现任何发热（体温\u003e38℃）应立即就医。3个月以上儿童若发热超过3天不退、精神萎靡或异常烦躁、出现抽搐、皮肤出现出血点样皮疹、尿量明显减少、拒食拒水等情况应尽快就医。",
+    "oracle_answer": "3个月以下婴儿任何体温\u003e38℃需立即就医；3个月以上婴儿若出现呼吸急促、拒绝进食、尿量明显减少、精神极差、嗜睡或异常烦躁、皮肤紫红色皮疹等情况需就医。",
+    "score": 1,
+    "judge_reason": "关键事实一致：3个月以下\u003e38℃立即就医，3个月以上需就医的症状（精神状态异常、皮疹、尿量减少、拒食等）基本吻合",
+    "expected": [
+      "common-cold-care"
+    ],
+    "hit_docs": [
+      "common-cold-care",
+      "child-fever",
+      "acute-chest-pain",
+      "child-fever",
+      "child-fever"
+    ]
+  },
+  {
+    "query": "普通感冒和流感有什么区别",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "普通感冒症状较轻，发热通常≤38.5℃，以鼻塞、流涕、咽喉痛为主，3-7天自愈。流感症状重，高热38.5℃以上持续3-5天，肌肉酸痛、寒战、极度疲劳等全身症状明显，呼吸道症状相对较轻，病程7-10天，传染性强需隔离。",
+    "oracle_answer": "普通感冒：轻度发热(≤38.5℃)，主要是鼻塞、流涕、咽痛，3-7天自愈。流感：高热(≥38.5℃)持续3-5天，全身症状重(肌肉酸痛、寒战、极度疲劳)，呼吸道症状较轻，病程7-10天，传染性强需隔离。",
+    "score": 1,
+    "judge_reason": "检索答案完整准确覆盖了参照答案的所有关键信息：普通感冒和流感的发热温度阈值、主要症状、病程天数、传染性等核心区别点均一致",
+    "expected": [
+      "common-cold-care"
+    ],
+    "hit_docs": [
+      "common-cold-care",
+      "common-cold-care",
+      "common-cold-care",
+      "acute-chest-pain",
+      "otc-med-safety"
+    ]
+  },
+  {
+    "query": "急性肠胃炎会传染吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "急性肠胃炎部分类型会传染。感染性肠胃炎（细菌、病毒引起）具有传染性，其中诺如病毒肠胃炎传染性极强，易在学校、幼儿园等集体场所暴发。预防需勤洗手、不共用餐具、及时消毒呕吐物和污染表面。非感染性肠胃炎（如食物中毒、药物刺激）不传染。",
+    "oracle_answer": "部分急性肠胃炎会传染。病毒性肠胃炎（如诺如病毒、轮状病毒）传染性极强，可通过接触、飞沫、污染食物传播；细菌性肠胃炎传染性相对较弱，主要经食物传播；非感染性肠胃炎（食物中毒、药物刺激）不传染。",
+    "score": 1,
+    "judge_reason": "检索答案准确覆盖了关键事实：部分类型传染、病毒性传染性强、非感染性不传染，与参照答案核心信息一致",
+    "expected": [
+      "gastroenteritis-guide"
+    ],
+    "hit_docs": [
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "common-cold-care",
+      "common-cold-care"
+    ]
+  },
+  {
+    "query": "腹泻吃什么食物",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "gastroenteritis-guide"
+    ],
+    "hit_docs": [
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "common-cold-care",
+      "diabetes-overview"
+    ]
+  },
+  {
+    "query": "腰椎间盘突出能按摩吗",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "lumbar-disc-herniation"
+    ],
+    "hit_docs": [
+      "lumbar-disc-herniation",
+      "lumbar-disc-herniation",
+      "lumbar-disc-herniation",
+      "acute-chest-pain",
+      "gastroenteritis-guide"
+    ]
+  },
+  {
+    "query": "久坐怎么保护腰",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "久坐保护腰椎要点：1）正确坐姿：臀部紧贴椅背，腰部用腰垫支撑，脚平放地面；2）避免瘫坐、驼背、翘二郎腿；3）每30-45分钟起身活动一次；4）使用人体工学椅和升降桌站坐交替；5）办公族推荐每小时起身活动，可使用升降桌站立办公。",
+    "oracle_answer": "久坐保护腰椎要点：1)正确坐姿——臀部紧贴椅背、腰部垫靠垫、脚平放地面；2)每30-45分钟起身活动；3)办公族推荐每小时活动，可使用升降桌站立办公；4)避免瘫坐、驼背、长时间翘二郎腿。",
+    "score": 1,
+    "judge_reason": "所有关键要点均覆盖：正确坐姿（臀部贴椅背、腰垫支撑、脚平放）、定时活动（30-45分钟/每小时）、避免不良姿势、升降桌建议，信息完整准确",
+    "expected": [
+      "lumbar-disc-herniation"
+    ],
+    "hit_docs": [
+      "lumbar-disc-herniation",
+      "remote-work-guide",
+      "lumbar-disc-herniation",
+      "remote-work-guide",
+      "starfall-pvp-guide"
+    ]
+  },
+  {
+    "query": "意式咖啡Crema多厚正常",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "意式浓缩咖啡的 Crema 正常厚度为 3-5mm，且应细腻持久。如果 Crema 稀薄，可能是豆子不新鲜或研磨太粗导致。",
+    "oracle_answer": "意式浓缩咖啡的Crema厚度3-5mm为正常标准，应细腻持久。如果Crema稀薄，可能是豆子不新鲜或研磨太粗导致。",
+    "score": 1,
+    "judge_reason": "关键数字(3-5mm)和影响因素(豆子新鲜度、研磨粗细)完全一致",
+    "expected": [
+      "coffee-brewing-guide"
+    ],
+    "hit_docs": [
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "coffee-brewing-guide"
+    ]
+  },
+  {
+    "query": "法压壶要粗磨还是细磨",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "法压壶需要粗磨，研磨度为粗砂糖大小。",
+    "oracle_answer": "法压壶使用粗研磨，研磨度为粗砂糖大小。",
+    "score": 1,
+    "judge_reason": "关键事实完全一致：粗磨、粗砂糖大小",
+    "expected": [
+      "coffee-brewing-guide"
+    ],
+    "hit_docs": [
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "coffee-brewing-guide"
+    ]
+  },
+  {
+    "query": "远程工作怎么防止被打断",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "根据知识库，应对远程工作中的干扰可以：1）与家人约定工作时间；2）佩戴降噪耳机；3）使用番茄钟强制休息。此外建议物理分离工作区和生活区，设定固定工作时段（如深度工作时段9:00-11:00），在日历上提前规划时间块以保护专注时间。",
+    "expected": [
+      "remote-work-guide"
+    ],
+    "hit_docs": [
+      "remote-work-guide",
+      "remote-work-guide",
+      "remote-work-guide",
+      "starfall-pvp-guide"
+    ]
+  },
+  {
+    "query": "异步沟通用什么工具",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "异步沟通工具包括：Loom（视频录屏讲解，避免会议、异步反馈）和邮件（正式沟通、留存记录、跨组织）。异步沟通适用于日常更新、文档反馈、非紧急请求，优点是支持深度思考和跨时区协作。",
+    "oracle_answer": "异步沟通工具包括：Loom（视频录屏讲解，避免会议、异步反馈）和邮件（正式沟通、留存记录、跨组织）。此外还可使用长文档、详细的文字说明等方式。",
+    "score": 1,
+    "judge_reason": "检索答案完整包含参照答案中的核心工具（Loom和邮件）及其用途说明，额外补充的适用场景和优点不影响准确性",
+    "expected": [
+      "remote-work-guide"
+    ],
+    "hit_docs": [
+      "remote-work-guide",
+      "remote-work-guide",
+      "remote-work-guide",
+      "20-agentic-retrieval",
+      "11-cross-lingual-retrieval"
+    ]
+  },
+  {
+    "query": "X100能接电话吗",
+    "no_answer_expected": true,
+    "answerable": false,
+    "answerable_ok": true,
+    "answer": "知识库未覆盖该问题",
+    "hit_docs": [
+      "x100-pro-manual",
+      "x100-pro-troubleshooting",
+      "x100-pro-troubleshooting",
+      "x100-pro-troubleshooting",
+      "x100-pro-manual"
+    ]
+  },
+  {
+    "query": "明天杭州天气怎么样",
+    "no_answer_expected": true,
+    "answerable": false,
+    "answerable_ok": true,
+    "answer": "知识库未覆盖该问题",
+    "hit_docs": [
+      "x300-ultra-manual",
+      "x300-ultra-manual",
+      "travel-hangzhou",
+      "remote-work-guide",
+      "common-cold-care"
+    ]
+  },
+  {
+    "query": "星陨大陆服务器维护到几点",
+    "no_answer_expected": true,
+    "answerable": false,
+    "answerable_ok": true,
+    "answer": "知识库未覆盖该问题",
+    "hit_docs": [
+      "starfall-patch-notes",
+      "starfall-patch-notes",
+      "starfall-newbie-guide",
+      "starfall-guild-system",
+      "starfall-dungeon"
+    ]
+  },
+  {
+    "query": "今年双十一会员有优惠吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "超级会员的 9 折可与促销活动（如双十一）叠加使用；尊享会员的 8 折可与任何优惠叠加。普通 X 会员的生日月 5 折券不可与其他优惠叠加。",
+    "oracle_answer": "文档未覆盖",
+    "judge_reason": "参照答案为'文档未覆盖'，按评分标准应给0分",
+    "expected": [
+      "subscription-vip-plan"
+    ],
+    "hit_docs": [
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "membership-benefits",
+      "membership-benefits"
+    ]
+  },
+  {
+    "query": "怎么退订X会员自动续费",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "可随时在 APP 中关闭自动续费。路径：APP → 会员中心 → 续费，关闭后当前周期到期后不再自动扣费。",
+    "oracle_answer": "随时可在APP中关闭自动续费，路径为APP → 会员中心。关闭后当前周期到期后不再续费，自动续费可享额外9折优惠。",
+    "score": 1,
+    "judge_reason": "关键信息完整准确：退订路径APP→会员中心正确，关闭后当前周期到期不再续费的说明一致，虽未提及9折优惠但核心操作步骤正确",
+    "expected": [
+      "subscription-vip-plan"
+    ],
+    "hit_docs": [
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "x300-ultra-manual"
+    ]
+  },
+  {
+    "query": "公司食堂今天吃什么",
+    "no_answer_expected": true,
+    "answerable": false,
+    "answerable_ok": true,
+    "answer": "知识库未覆盖该问题",
+    "hit_docs": [
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "company-handbook",
+      "remote-work-guide",
+      "common-cold-care"
+    ]
+  },
+  {
+    "query": "新冠阳了吃什么药",
+    "no_answer_expected": true,
+    "answerable": false,
+    "answerable_ok": true,
+    "answer": "知识库未覆盖该问题",
+    "hit_docs": [
+      "common-cold-care",
+      "otc-med-safety",
+      "common-cold-care",
+      "otc-med-safety",
+      "child-fever"
+    ]
+  },
+  {
+    "query": "Python怎么连接数据库",
+    "no_answer_expected": true,
+    "answerable": false,
+    "answerable_ok": true,
+    "answer": "知识库未覆盖该问题",
+    "hit_docs": [
+      "12-metadata-filtering",
+      "17-parent-child-retrieval",
+      "06-query-planning-decomposition",
+      "18-contextual-retrieval",
+      ""
+    ]
+  },
+  {
+    "query": "三大会员套餐对比",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "X会员、X超级会员、X尊享会员对比：音质分别为无损FLAC、Hi-Res+杜比全景声、DSD母带级；云存储分别为无、100GB、1TB；家庭共享分别为不支持、5人、10人；有声书分别为10小时/月、50小时/月、无限畅听；硬件折扣分别为生日月5折券、全年9折、全年8折；尊享会员独享专属内场票、1对1客服及航空里程等联名权益。",
+    "oracle_answer": "X会员年付168元（14元/月），提供无损音质、去广告、1000首云歌单、10小时有声书；超级会员年付328元（27.3元/月），新增Hi-Res音质、杜比全景声、100GB云存储、5人家庭共享、50小时有声书；尊享会员年付988元限量1万名额，提供DSD母带音质、1TB存储、10人家庭共享、无限有声书、线下活动特权及联名权益。",
+    "score": 0.5,
+    "judge_reason": "音质、存储、家庭共享、有声书等核心权益正确，但缺失参照答案中的价格信息（168/328/988元年付及月均价），且硬件折扣、专属客服等为参照答案未提及的额外内容",
+    "expected": [
+      "subscription-vip-plan"
+    ],
+    "hit_docs": [
+      "subscription-vip-plan",
+      "membership-benefits",
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "membership-benefits"
+    ]
+  },
+  {
+    "query": "X200参数",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "X200-LITE：1.1英寸TN屏幕，分辨率320×320，电池300mAh续航约7天，蓝牙5.0，重31克，USB-C直充约60分钟满电，IP68防水（不可游泳），不支持OTA升级需USB连接App固件写入。",
+    "oracle_answer": "X200-LITE：1.1英寸TN屏320×320分辨率，300mAh电池续航约7天，蓝牙5.0，重31克，IP68防水（不可游泳），USB-C直充约60分钟满电。",
+    "score": 1,
+    "judge_reason": "检索答案包含参照答案的所有关键参数信息，且额外补充的OTA升级信息不影响核心参数准确性",
+    "expected": [
+      "x200-lite-manual"
+    ],
+    "hit_docs": [
+      "x200-lite-manual",
+      "accessories-price",
+      "x200-lite-manual",
+      "x300-ultra-manual",
+      "x100-pro-manual"
+    ]
+  },
+  {
+    "query": "各职业属性加成",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "starfall-classes"
+    ],
+    "hit_docs": [
+      "starfall-crafting-system",
+      "starfall-crafting-system",
+      "starfall-crafting-system",
+      "starfall-newbie-guide",
+      "starfall-pvp-guide"
+    ]
+  },
+  {
+    "query": "配件价格表",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "配件价格表如下：表带类：20mm硅胶表带39元、氟橡胶表带59元、米兰尼斯金属表带89元；充电器：X100-PRO磁吸充电器49元、X200-LITE USB-C充电线19元；保护膜：钢化膜2片装15元、水凝膜单片9元；电池更换服务：过保设备统一129元含人工及运费。",
+    "oracle_answer": "表带：硅胶39元、氟橡胶59元、米兰尼斯89元（20mm标准接口）。充电器：X100-PRO磁吸49元、X200-LITE USB-C线缆19元。贴膜：钢化膜2片15元、水凝膜单片9元。电池更换服务129元（含人工及运费，5个工作日，保修90天）。",
+    "score": 1,
+    "judge_reason": "所有配件价格和规格与参照答案完全一致，信息完整准确",
+    "expected": [
+      "accessories-price"
+    ],
+    "hit_docs": [
+      "accessories-price",
+      "accessories-price",
+      "after-sales-policy",
+      "subscription-vip-plan",
+      "14-graph-multi-hop"
+    ]
+  },
+  {
+    "query": "公会等级和福利对照",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "公会等级系统1-10级。7级：成员上限300人，银行392格，经验+15%/金币+10%/商店折扣10%，解锁公会领地。10级（满级）：成员上限500人，银行588格，经验+25%/金币+15%/商店折扣20%/副本掉落率+5%，解锁公会战、公会坐骑、专属外观。",
+    "oracle_answer": "1级：50人上限，1标签页；3级：100人，经验+5%；5级：200人，经验+10%、金币+5%，解锁公会副本；7级：300人，经验+15%、金币+10%、商店折扣10%，解锁领地；10级：500人，经验+25%、金币+15%、商店折扣20%、掉落率+5%，解锁公会战。",
+    "score": 0.5,
+    "judge_reason": "仅覆盖7级和10级信息且基本正确，但缺失1级、3级、5级关键数据，信息明显不完整",
+    "expected": [
+      "starfall-guild-system"
+    ],
+    "hit_docs": [
+      "starfall-guild-system",
+      "starfall-guild-system",
+      "starfall-guild-system",
+      "membership-benefits",
+      "starfall-crafting-system"
+    ]
+  },
+  {
+    "query": "智能手表续航",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "X100 Pro 正常续航：日常使用 5-7 天，开启全天心率+GPS 运动 2-3 天，仅时间显示 15 天。若续航短可优化：关闭血氧监测、降低心率监测频率、选择静态表盘、降低屏幕亮度至 50%、改为触摸亮屏。",
+    "oracle_answer": "X100-PRO 典型续航约 10 天，重度使用约 5 天，电池 420mAh；X200-LITE 典型续航约 7 天，电池 300mAh。",
+    "score": 0.5,
+    "judge_reason": "仅覆盖X100 Pro部分数据，续航天数与参照答案有偏差（5-7天 vs 典型10天/重度5天），缺少X200-LITE信息和电池容量",
+    "expected": [
+      "x100-pro-manual",
+      "x200-lite-manual"
+    ],
+    "hit_docs": [
+      "x100-pro-troubleshooting",
+      "x100-pro-manual",
+      "x100-pro-troubleshooting",
+      "x100-pro-troubleshooting",
+      "x200-lite-manual"
+    ]
+  },
+  {
+    "query": "VIP特权",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "X尊享会员权益包括：DSD母带级音质、1TB云存储、10人家庭共享、演唱会内场票及见面会资格、硬件8折+优先购买+延保、专属客户经理、定制播放列表、金属实体卡、航空里程兑换(1元=2里程)、酒店银卡、视频平台年卡(爱奇艺/腾讯二选一)、有声书无限畅听。",
+    "oracle_answer": "文档未覆盖",
+    "judge_reason": "参照答案明确为'文档未覆盖'，检索答案却给出具体权益列表，属于编造内容",
+    "expected": [
+      "subscription-vip-plan"
+    ],
+    "hit_docs": [
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "membership-benefits",
+      "starfall-crafting-system"
+    ]
+  },
+  {
+    "query": "Ranger技能",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "starfall-classes"
+    ],
+    "hit_docs": [
+      "starfall-classes",
+      "starfall-pvp-guide",
+      "starfall-pvp-guide",
+      "starfall-newbie-guide",
+      "starfall-classes"
+    ]
+  },
+  {
+    "query": "蓝牙音响怎么配对",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "x300-ultra-manual"
+    ],
+    "hit_docs": [
+      "x100-pro-troubleshooting",
+      "x300-ultra-manual",
+      "x100-pro-troubleshooting",
+      "x300-ultra-manual",
+      "06-query-planning-decomposition"
+    ]
+  },
+  {
+    "query": "发热怎么办",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "发热处理要点：1）腋温37.3℃以上为发热，39℃及以上为高热；2）精神状态好可家庭护理：少量多次补水，室内通风，穿衣适度不要捂汗；3）可用温水擦浴（32-34℃）、冷敷额头等物理降温；4）3个月以下婴儿、发热超3天不退、精神萎靡、抽搐、皮疹、尿量减少等情况需就医。",
+    "oracle_answer": "发热≥38.5℃时可服用退热药：成人布洛芬400mg或对乙酰氨基酚500mg，每4-6小时一次，最多4次/天；同时采用物理降温（32-34℃温水擦浴、冷敷额头），多喝水，每4小时测体温。若高热\u003e39℃持续\u003e3天需就医。",
+    "score": 0.5,
+    "judge_reason": "包含物理降温方法正确，但缺失参照答案的核心用药信息（布洛芬/对乙酰氨基酚的剂量和频次）及38.5℃用药阈值",
+    "expected": [
+      "common-cold-care"
+    ],
+    "hit_docs": [
+      "child-fever",
+      "child-fever",
+      "child-fever",
+      "common-cold-care",
+      "common-cold-care"
+    ]
+  },
+  {
+    "query": "2.0版本新增了什么",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "starfall-patch-notes"
+    ],
+    "hit_docs": [
+      "starfall-crafting-system",
+      "starfall-crafting-system",
+      "starfall-patch-notes",
+      "starfall-patch-notes",
+      "18-contextual-retrieval"
+    ]
+  },
+  {
+    "query": "公会系统改动",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "starfall-patch-notes"
+    ],
+    "hit_docs": [
+      "starfall-guild-system",
+      "starfall-guild-system",
+      "starfall-guild-system",
+      "subscription-vip-plan"
+    ]
+  },
+  {
+    "query": "旧版本X100支持什么",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "x100-pro-manual"
+    ],
+    "hit_docs": [
+      "x100-pro-manual",
+      "x100-pro-manual",
+      "x100-pro-manual",
+      "14-graph-multi-hop",
+      ""
+    ]
+  },
+  {
+    "query": "手机怎么配对",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "X100 Pro手表配对流程：1)打开「小X健康」APP，点击右上角「+」→添加设备→X100 Pro；2)手表进入配对模式（设置→配对新设备）；3)APP选择「X100 Pro-XXXX」；4)手表显示配对码，APP输入确认；5)配对成功手表震动。配对前需确保双方蓝牙已开启、手表电量\u003e20%、距离\u003c0.5米。",
+    "oracle_answer": "X100-PRO手表配对方法：长按右侧按键8秒开机，在App内扫码配对，蓝牙名称为X100-PRO。配对成功后自动同步时间与通知权限。",
+    "score": 1,
+    "judge_reason": "检索答案提供了完整的X100 Pro手表配对流程，包含开机、APP操作、蓝牙配对、配对码确认等关键步骤，虽然细节更丰富但核心事实与参照答案一致",
+    "expected": [
+      "x100-pro-manual",
+      "x300-ultra-manual"
+    ],
+    "hit_docs": [
+      "x100-pro-troubleshooting",
+      "x100-pro-troubleshooting",
+      "x100-pro-troubleshooting",
+      "x100-pro-manual",
+      "06-query-planning-decomposition"
+    ]
+  },
+  {
+    "query": "装备升级",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "装备强化分两阶段：+1 到 +10 只消耗星尘且必定成功；+10 以上有失败风险，失败会降低一级，+12 以上建议使用保护符。星尘来自每日任务、装备分解（紫装约 30、橙装约 120）和副本奖励，周末活动副本星尘翻倍。保护符可从周常任务与商店兑换。",
+    "oracle_answer": "装备强化分两阶段：+1 至 +10 消耗星尘必定成功；+10 以上有失败风险且失败会降级，建议 +12 以上使用保护符。星尘来自每日任务、装备分解（紫装约30、橙装约120）和副本，周末副本掉落翻倍。",
+    "score": 1,
+    "judge_reason": "所有关键事实完全一致：强化阶段划分、成功率机制、降级风险、保护符建议阈值、星尘来源及数量、周末翻倍，检索答案还补充了保护符获取途径但不影响核心准确性",
+    "expected": [
+      "starfall-equipment"
+    ],
+    "hit_docs": [
+      "starfall-equipment",
+      "starfall-equipment",
+      "starfall-pvp-guide",
+      "starfall-crafting-system",
+      "membership-benefits"
+    ]
+  },
+  {
+    "query": "腹痛原因",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "gastroenteritis-guide"
+    ],
+    "hit_docs": [
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "x100-pro-troubleshooting",
+      "acute-chest-pain"
+    ]
+  },
+  {
+    "query": "咖啡机清洁",
+    "no_answer_expected": true,
+    "answerable": false,
+    "answerable_ok": true,
+    "answer": "知识库未覆盖该问题",
+    "hit_docs": [
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "coffee-brewing-guide"
+    ]
+  },
+  {
+    "query": "X300音质评测",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "知识库未提供X300 Ultra的音质评测内容。仅说明该设备支持Hi-Res和DSD音质格式，需通过光纤输入播放DSD母带级音乐，建议音量≤80%获得最佳音质，支持多种音效模式和均衡器调节，配备6麦克风阵列和降噪技术。",
+    "oracle_answer": "文档未覆盖",
+    "judge_reason": "参照答案为'文档未覆盖'，按评分标准应按0处理",
+    "expected": [
+      "x300-ultra-manual"
+    ],
+    "hit_docs": [
+      "subscription-vip-plan",
+      "x300-ultra-manual",
+      "x300-ultra-manual",
+      "x300-ultra-manual",
+      "subscription-vip-plan"
+    ]
+  },
+  {
+    "query": "星陨大陆剧情",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "",
+    "expected": [
+      "starfall-newbie-guide",
+      "starfall-quests"
+    ],
+    "hit_docs": [
+      "starfall-newbie-guide",
+      "starfall-newbie-guide",
+      "starfall-newbie-guide",
+      "starfall-quests",
+      "starfall-dungeon"
+    ],
+    "error": "生成答案失败: JSON 解析失败: invalid character 'æ' after object key:value pair: \n{\n  \"answerable\": true,\n  \"answer\": \"星陨大陆主线剧情为\"星陨之痕\"，共6章，从10级开始，需按顺序完成。完成第4章\"裂隙之城\"解锁坐骑系统，完成全6章解锁飞行能力。新手村和野猪谷也有剧情任务链，包括村长的委托、保卫家园、猎人的困境等任务。\"\n}\n"
+  },
+  {
+    "query": "急性肠胃炎诊断标准",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "检索片段未直接列出诊断标准，但提供了严重程度分级依据：根据腹泻次数（\u003c5次/5-10次/\u003e10次/天）、脱水程度（口干、尿量、皮肤弹性）、呕吐频率、发热情况、是否血便及腹痛程度等综合判断。典型症状包括恶心呕吐、水样腹泻、腹痛、发热，多在进食污染食物后2-48小时发病。",
+    "oracle_answer": "文档未覆盖",
+    "judge_reason": "judge 解析失败",
+    "expected": [
+      "gastroenteritis-guide"
+    ],
+    "hit_docs": [
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "lumbar-disc-herniation",
+      "common-cold-care"
+    ]
+  },
+  {
+    "query": "手冲咖啡详细步骤",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "手冲咖啡采用三段式注水法：1.闷蒸30秒(粉量×2的水，如15g粉用30g水)；2.第一段注水(30秒-1分钟，从中心螺旋画圈至总量60%)；3.第二段注水(1-2分钟，注至目标总量并保持水位稳定)；4.滴滤完成(2-2.5分钟后移除滤杯)。推荐粉水比1:15，研磨度中细，水温85-93℃(依烘焙度调整)，总时长2-3分钟。",
+    "oracle_answer": "手冲咖啡采用三段式注水法：1.闷蒸30秒（粉量×2水量，如15g粉+30g水）；2.第一段注水至总量60%（30秒-1分钟，画圈注水）；3.第二段注至目标总量（1-2分钟）；4.滴滤完成（2-2.5分钟后移除滤杯）。通用参数：粉水比1:15、中细研磨、水温85-93℃、总时长2-3分钟。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案的所有关键步骤、参数和数字，表述准确一致",
+    "expected": [
+      "coffee-brewing-guide"
+    ],
+    "hit_docs": [
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "coffee-brewing-guide"
+    ]
+  },
+  {
+    "query": "公会创建流程",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "创建公会需满足：角色等级达到30级，支付1000金币。公会名称为2-12个字符，不可重复且不含特殊符号。创建后会长自动获得全部管理权限。创建入口位于银月城英雄大厅。",
+    "oracle_answer": "角色等级达到30级，支付1000金币即可创建公会。公会名称需2-12个字符，不可重复，不含特殊符号。创建者自动成为会长并获得全部管理权限。",
+    "score": 1,
+    "judge_reason": "关键事实完全一致：30级、1000金币、名称规则、会长权限，额外提供创建入口位置属合理补充",
+    "expected": [
+      "starfall-guild-system"
+    ],
+    "hit_docs": [
+      "starfall-guild-system",
+      "starfall-guild-system",
+      "starfall-guild-system",
+      "starfall-newbie-guide",
+      "subscription-vip-plan"
+    ]
+  },
+  {
+    "query": "口服补液盐配方",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "WHO标准口服补液盐III配方：氯化钠2.6g、氯化钾1.5g、枸橼酸钠2.9g、葡萄糖13.5g，加水至1000ml。使用时成人每次腹泻后补充250-500ml，儿童按体重10ml/kg补充50-100ml，少量多次饮用。无口服补液盐时可自制：白开水1000ml+白糖20g+盐3g。",
+    "oracle_answer": "WHO标准口服补液盐III配方（1000ml）：氯化钠2.6g、氯化钾1.5g、枸橼酸钠2.9g、葡萄糖13.5g。成人每次腹泻后补充250-500ml，儿童按体重10ml/kg补充50-100ml，少量多次饮用。",
+    "score": 1,
+    "judge_reason": "检索答案完整包含参照答案的所有关键配方成分、剂量和使用方法，且额外提供了自制替代方案，信息准确无误",
+    "expected": [
+      "gastroenteritis-guide"
+    ],
+    "hit_docs": [
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "gastroenteritis-guide",
+      "common-cold-care",
+      "hypertension-care"
+    ]
+  },
+  {
+    "query": "X会员 vs Super会员",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "X会员与X超级会员主要区别：音质方面，X会员支持无损FLAC，超级会员支持Hi-Res+杜比全景声；超级会员额外提供100GB云存储、5人家庭共享、10台设备登录、50小时/月有声书、优先购票权、全年9折硬件折扣等权益。超级会员年付328元，X会员年付168元。",
+    "oracle_answer": "X会员年付168元(14元/月)，提供无损音质、去广告、1000首云歌单、10小时/月有声书；X超级会员年付328元(27.3元/月)，在基础上增加Hi-Res+杜比全景声、100GB云存储、家庭共享5人、50小时/月有声书、10台设备登录、演唱会优先购票、硬件全年9折等权益。",
+    "score": 1,
+    "judge_reason": "检索答案涵盖了价格、音质、云存储、家庭共享、有声书时长、设备数、优先购票、硬件折扣等核心差异点，与参照答案事实一致",
+    "expected": [
+      "subscription-vip-plan"
+    ],
+    "hit_docs": [
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "membership-benefits",
+      ""
+    ]
+  },
+  {
+    "query": "PvP排行榜",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "starfall-pvp-guide"
+    ],
+    "hit_docs": [
+      "starfall-pvp-guide",
+      "starfall-pvp-guide",
+      "starfall-pvp-guide",
+      "starfall-guild-system",
+      "x300-ultra-manual"
+    ]
+  },
+  {
+    "query": "X100Pro参数",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "X100-PRO智能手表主要参数：1.43英寸AMOLED屏幕，分辨率466×466；电池420mAh，典型续航10天，重度使用5天；蓝牙5.2，支持同时连接手机与耳机；重量42克（不含表带）；防水5ATM；20mm标准表带接口。",
+    "oracle_answer": "X100-PRO 配备 1.43 英寸 AMOLED 屏幕（466×466 分辨率），420mAh 电池（续航约 10 天，重度使用 5 天），蓝牙 5.2，重量 42 克（不含表带），防水等级 5ATM。",
+    "score": 1,
+    "judge_reason": "检索答案完整包含参照答案的所有关键参数信息，且额外补充的细节（表带接口、耳机连接）不影响核心参数准确性",
+    "expected": [
+      "x100-pro-manual"
+    ],
+    "hit_docs": [
+      "x100-pro-manual",
+      "x300-ultra-manual",
+      "19-ann-vector-index",
+      "x100-pro-manual",
+      "02-keyword-recall-bm25"
+    ]
+  },
+  {
+    "query": "咖啡☕制作",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "知识库涵盖多种咖啡制作方法：1) 手冲咖啡：粉水比1:15，中细研磨，水温85-93℃（根据烘焙度调整），冲煮2-3分钟；2) 冷萃咖啡：粗研磨加冷水，冷藏12-24小时后过滤，低酸顺滑；3) 牛奶咖啡：包括拿铁（1份浓缩+多牛奶+薄奶泡）、卡布奇诺（1:1:1比例）、馥芮白（双份浓缩+少奶+微奶泡）等多种选择。",
+    "oracle_answer": "文档未覆盖",
+    "judge_reason": "参照答案明确为'文档未覆盖'，检索答案却提供了详细的咖啡制作方法，属于编造内容",
+    "expected": [
+      "coffee-brewing-guide"
+    ],
+    "hit_docs": [
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "coffee-brewing-guide"
+    ]
+  },
+  {
+    "query": "远程办公FAQ",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "remote-work-guide"
+    ],
+    "hit_docs": [
+      "remote-work-guide",
+      "remote-work-guide",
+      "remote-work-guide"
+    ]
+  },
+  {
+    "query": "新手引导最后一章",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "starfall-newbie-guide"
+    ],
+    "hit_docs": [
+      "starfall-newbie-guide",
+      "19-ann-vector-index",
+      "starfall-newbie-guide",
+      "00-overview",
+      "starfall-newbie-guide"
+    ]
+  },
+  {
+    "query": "会员条款附录",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "subscription-vip-plan"
+    ],
+    "hit_docs": [
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "membership-benefits",
+      "membership-benefits"
+    ]
+  },
+  {
+    "query": "咖啡术语表",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "coffee-brewing-guide"
+    ],
+    "hit_docs": [
+      "coffee-brewing-guide",
+      "coffee-brewing-guide",
+      "coffee-brewing-guide"
+    ]
+  },
+  {
+    "query": "X200和X100哪个性价比高",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "x100-pro-manual",
+      "x200-lite-manual"
+    ],
+    "hit_docs": [
+      "x200-lite-manual",
+      "x100-pro-manual",
+      "accessories-price",
+      "x200-lite-manual",
+      "06-query-planning-decomposition"
+    ]
+  },
+  {
+    "query": "糖尿病人能喝咖啡吗",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "diabetes-overview",
+      "coffee-brewing-guide"
+    ],
+    "hit_docs": [
+      "diabetes-overview",
+      "diabetes-overview",
+      "diabetes-overview",
+      "coffee-brewing-guide",
+      "coffee-brewing-guide"
+    ]
+  },
+  {
+    "query": "远程办公适合什么职业",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "remote-work-guide"
+    ],
+    "hit_docs": [
+      "remote-work-guide",
+      "remote-work-guide",
+      "remote-work-guide"
+    ]
+  },
+  {
+    "query": "公会解散条件",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "公会解散需满足：1. 由会长申请；2. 公会银行余额为 0；3. 成员数量 ≤ 10 人。",
+    "oracle_answer": "会长可申请解散公会，需满足：公会银行余额为 0 且成员 ≤ 10 人。",
+    "score": 1,
+    "judge_reason": "关键条件完全一致：会长申请、银行余额为0、成员≤10人",
+    "expected": [
+      "starfall-guild-system"
+    ],
+    "hit_docs": [
+      "starfall-guild-system",
+      "starfall-guild-system",
+      "starfall-guild-system",
+      "subscription-vip-plan"
+    ]
+  },
+  {
+    "query": "什么情况不能做CT",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "检索片段提到CT适用于不能做MRI的患者（如装有心脏起搏器），但未明确说明哪些情况不能做CT。片段仅指出CT相比MRI的缺点是软组织显示不如MRI。",
+    "oracle_answer": "文档未覆盖",
+    "judge_reason": "参照答案为'文档未覆盖'，按评分标准应按0处理",
+    "expected": [
+      "lumbar-disc-herniation"
+    ],
+    "hit_docs": [
+      "lumbar-disc-herniation",
+      "acute-chest-pain",
+      "otc-med-safety",
+      "11-cross-lingual-retrieval",
+      "gastroenteritis-guide"
+    ]
+  },
+  {
+    "query": "免费会员有什么",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "免费会员（普通用户）权益：320kbps MP3 音质、有广告、云歌单上限 100 首、无云存储、不支持家庭共享、仅限 1 台设备登录、有声书需付费购买、无硬件折扣、无线下活动权益、普通客服。",
+    "expected": [
+      "subscription-vip-plan"
+    ],
+    "hit_docs": [
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "membership-benefits",
+      "membership-benefits"
+    ]
+  },
+  {
+    "query": "装备能交易吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "可以。检索片段提到拍卖行位于银月城商业区中央广场，功能包括玩家间交易买卖装备和材料，成交需支付5%手续费。此外制造的装备也能卖钱，后期紫色、橙色装备是主要收入来源。",
+    "oracle_answer": "文档未覆盖",
+    "judge_reason": "参照答案为'文档未覆盖'，按评分标准应给0分",
+    "expected": [
+      "starfall-equipment"
+    ],
+    "hit_docs": [
+      "starfall-crafting-system",
+      "starfall-crafting-system",
+      "starfall-guild-system",
+      "starfall-crafting-system",
+      "starfall-newbie-guide"
+    ]
+  },
+  {
+    "query": "会员自动续费在哪关",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "在 APP → 会员中心 → 续费 中关闭。可以随时关闭自动续费，关闭后当前周期到期后不再续费。",
+    "oracle_answer": "在 APP 中随时可关闭自动续费，当前周期到期后不再续费。具体路径：APP → 会员中心 → 续费设置。",
+    "score": 1,
+    "judge_reason": "关键路径和规则完整准确，与参照答案一致",
+    "expected": [
+      "subscription-vip-plan"
+    ],
+    "hit_docs": [
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "membership-benefits",
+      "membership-benefits"
+    ]
+  },
+  {
+    "query": "腰突能治愈吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "片段显示90%患者保守治疗有效，包括物理治疗（牵引、热敷、电疗）和药物治疗。保守治疗3-6个月无效或出现马尾综合征、肌力明显减退等情况才需手术。可通过微创椎间孔镜等方式治疗，恢复较快。",
+    "oracle_answer": "90%患者通过保守治疗可缓解。腰椎间盘突出是退变性疾病，文档强调影像学改变≠症状，无症状的突出无需治疗但要注意预防，并非所有突出都需手术治愈。",
+    "score": 0.5,
+    "judge_reason": "检索答案提到90%保守治疗有效的关键数据正确，但缺失参照答案中的核心观点：腰突是退变性疾病、影像学改变≠症状、无症状突出无需治疗等关键概念，对'能否治愈'的回答不完整",
+    "expected": [
+      "lumbar-disc-herniation"
+    ],
+    "hit_docs": [
+      "lumbar-disc-herniation",
+      "lumbar-disc-herniation",
+      "lumbar-disc-herniation",
+      "acute-chest-pain",
+      "gastroenteritis-guide"
+    ]
+  },
+  {
+    "query": "发烧到40度还能在家吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "40℃属于高热，需根据年龄和症状判断：3个月以下婴儿体温\u003e38℃需立即就医；儿童若精神极差、呼吸急促、拒绝进食或出现脱水征象应就医；成人若精神状态尚可可先物理降温观察，但建议及时就医评估，避免延误病情。高热本身有风险，不宜单纯在家观察。",
+    "oracle_answer": "不建议。文档指出成人发热\u003e39℃且持续\u003e3天需就医，40℃属高热应及时就诊；儿童标准更严格，3个月以下婴儿任何发热\u003e38℃需立即就医。高热可能提示流感或细菌感染，需专业诊治。",
+    "score": 1,
+    "judge_reason": "检索答案明确指出40℃属高热不宜在家观察，覆盖了婴儿、儿童和成人的就医标准，与参照答案核心结论一致",
+    "expected": [
+      "common-cold-care"
+    ],
+    "hit_docs": [
+      "common-cold-care",
+      "child-fever",
+      "common-cold-care",
+      "lumbar-disc-herniation",
+      "starfall-newbie-guide"
+    ]
+  },
+  {
+    "query": "胸口像压了块石头一样疼还出冷汗，能自己打车去医院吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "不建议自行打车去医院。您描述的压榨样胸痛伴大量冷汗属于高危信号，应立即拨打120，途中病情变化无法得到急救处理。立即停止活动，采取半卧位休息，保持镇定等待救护车。时间对心肌抢救至关重要，不要拖延。",
+    "oracle_answer": "不建议自行打车去医院。您的症状（压榨样胸痛伴大量冷汗）属于高危信号，应立即拨打120，途中病情变化需急救处理。立即停止活动，采取半卧位休息，保持镇定等待救护车。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案的核心要点：不建议打车、立即拨打120、症状属高危信号、途中需急救处理、具体应对措施（停止活动、半卧位、保持镇定），额外补充时间紧迫性但未改变核心事实",
+    "expected": [
+      "acute-chest-pain"
+    ],
+    "hit_docs": [
+      "acute-chest-pain",
+      "acute-chest-pain",
+      "acute-chest-pain",
+      "hypertension-care",
+      "gastroenteritis-guide"
+    ]
+  },
+  {
+    "query": "老人突然说上腹不舒服、浑身没力气，但没有胸痛，要不要紧",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "要紧。老年人心肌缺血表现常不典型，可能仅表现为明显乏力、上腹不适或气短，而没有剧烈胸痛。对老年人突发的难以解释的不适应按可疑心脏事件对待，应立即拨打120呼叫急救，不建议'先观察一下'或自行开车去医院。",
+    "oracle_answer": "要紧。文档明确指出老年人心肌缺血表现常不典型，可能仅表现为明显乏力、上腹不适，而没有剧烈胸痛。对老年人突发的难以解释的不适应按可疑心脏事件对待，及时呼叫急救，不要拖延观察。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案的核心要点：要紧、老年人心肌缺血不典型表现（乏力、上腹不适、无剧烈胸痛）、应按可疑心脏事件处理、立即呼叫急救不拖延，关键事实一致且更详细",
+    "expected": [
+      "acute-chest-pain"
+    ],
+    "hit_docs": [
+      "acute-chest-pain",
+      "acute-chest-pain",
+      "acute-chest-pain",
+      "gastroenteritis-guide",
+      "hypertension-care"
+    ]
+  },
+  {
+    "query": "胸痛发作时可以先含一片硝酸甘油吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "不可以自行首次使用。硝酸甘油为处方药，只有在医生此前明确交代可以使用的情况下才可含服。若出现压榨样胸痛、持续超过15分钟、伴冷汗等高危信号，应立即拨打120，不要拖延观察。",
+    "oracle_answer": "不可以自行首次使用。硝酸甘油为处方药，只有在医生此前明确交代可以使用的情况下才可含服。未经医生评估不应自行首次使用。",
+    "score": 1,
+    "judge_reason": "检索答案完整包含参照答案的核心观点（不可自行首次使用、需医生评估），额外补充的急救建议不影响正确性",
+    "expected": [
+      "acute-chest-pain"
+    ],
+    "hit_docs": [
+      "acute-chest-pain",
+      "acute-chest-pain",
+      "acute-chest-pain",
+      "common-cold-care",
+      "gastroenteritis-guide"
+    ]
+  },
+  {
+    "query": "刚收到的手机不想要了，七天无理由退货需要满足什么条件",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "签收后七天内可申请无理由退货，需满足：商品保持完好、吊牌完整、包装附件齐全、不影响二次销售。退货运费由买家自行承担。注意：贴身衣物、生鲜食品、定制类商品、已激活的虚拟商品不支持无理由退货。",
+    "oracle_answer": "需满足：签收后七天内申请，商品保持完好（吊牌完整、包装附件齐全、不影响二次销售），退货运费由买家自行承担。",
+    "score": 1,
+    "judge_reason": "检索答案完整包含参照答案的所有关键要素（七天内、商品完好、吊牌包装齐全、不影响二次销售、买家承担运费），额外补充的不支持退货商品类型属于合理扩展信息",
+    "expected": [
+      "after-sales-policy"
+    ],
+    "hit_docs": [
+      "after-sales-policy",
+      "after-sales-policy",
+      "after-sales-policy",
+      "shipping-rules",
+      "subscription-vip-plan"
+    ]
+  },
+  {
+    "query": "七天无理由退货的运费由谁承担",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "七天无理由退货的退货运费由买家自行承担，商家发出的换货运费由商家承担。",
+    "oracle_answer": "七天无理由退货的运费由买家自行承担。",
+    "score": 1,
+    "judge_reason": "检索答案明确说明七天无理由退货运费由买家自行承担,与参照答案一致,额外的换货信息不影响核心问题的正确性",
+    "expected": [
+      "after-sales-policy"
+    ],
+    "hit_docs": [
+      "after-sales-policy",
+      "after-sales-policy",
+      "shipping-rules",
+      "after-sales-policy",
+      "accessories-price"
+    ]
+  },
+  {
+    "query": "主板和屏幕保修多长时间",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "主板和屏幕作为主要部件保修两年，从签收日起算，需提供购买凭证或订单号。",
+    "oracle_answer": "主板和屏幕作为主要部件保修两年，从签收日起算，需提供购买凭证或订单号。",
+    "score": 1,
+    "judge_reason": "检索答案与参照答案完全一致，准确回答了保修时长、起算时间和所需凭证",
+    "expected": [
+      "after-sales-policy"
+    ],
+    "hit_docs": [
+      "after-sales-policy",
+      "x100-pro-troubleshooting",
+      "x300-ultra-manual",
+      "x100-pro-troubleshooting",
+      "remote-work-guide"
+    ]
+  },
+  {
+    "query": "下单后商品降价了能补差价吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "可以。下单后十五天内商品降价，可申请差价补还，以实际支付金额与新价格的差额为准。但秒杀、百亿补贴等特殊活动价格不纳入价保范围，价保每单仅可申请一次。",
+    "oracle_answer": "可以。下单后十五天内商品降价，可申请差价补还，以实际支付金额与新价格的差额为准。但秒杀、百亿补贴等特殊活动价格不纳入价保范围，价保每单仅可申请一次。",
+    "score": 1,
+    "judge_reason": "检索答案与参照答案完全一致，包含所有关键信息：15天期限、差价补还规则、特殊活动排除条件、每单限申请一次",
+    "expected": [
+      "after-sales-policy"
+    ],
+    "hit_docs": [
+      "after-sales-policy",
+      "after-sales-policy",
+      "after-sales-policy",
+      "accessories-price",
+      "membership-benefits"
+    ]
+  },
+  {
+    "query": "孩子腋温38.9℃算高热吗，要不要吃退烧药",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "腋温38.9℃不算高热（高热标准为≥39℃），但已达到使用退热药的温度（≥38.5℃）。可以考虑给孩子服用退热药，布洛芬适用于6个月以上儿童（10mg/kg/次），对乙酰氨基酚适用于3个月以上儿童，需按体重对照说明书给药。用药后仍需持续观察精神状态。",
+    "oracle_answer": "38.9℃未达到高热标准（高热为≥39℃），但已达到或超过38.5℃，可以考虑使用退热药。对乙酰氨基酚适用于3个月以上儿童，布洛芬适用于6个月以上，需按体重对照说明书给药，不推荐两种药交替使用。",
+    "score": 1,
+    "judge_reason": "关键事实完全一致：38.9℃未达高热标准（≥39℃）、已达退热药使用温度（≥38.5℃）、两种药物适用月龄和剂量要求均正确",
+    "expected": [
+      "child-fever"
+    ],
+    "hit_docs": [
+      "child-fever",
+      "child-fever",
+      "child-fever",
+      "common-cold-care",
+      "common-cold-care"
+    ]
+  },
+  {
+    "query": "给宝宝物理降温能用酒精擦身吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "不能。酒精擦浴降温不推荐用于儿童，可能经皮肤吸收并刺激血管。推荐使用32-34℃温水擦拭额头、颈部、腋下、腹股沟等部位进行物理降温，或使用冷敷额头、减少衣物等方式。",
+    "oracle_answer": "不推荐。文档明确指出酒精擦浴降温不推荐用于儿童，因为酒精可能经皮肤吸收并刺激血管。",
+    "score": 1,
+    "judge_reason": "检索答案明确指出不能用酒精擦身，关键理由（经皮肤吸收、刺激血管）与参照答案完全一致，还额外提供了正确的替代方案",
+    "expected": [
+      "child-fever"
+    ],
+    "hit_docs": [
+      "child-fever",
+      "common-cold-care",
+      "child-fever",
+      "child-fever",
+      "common-cold-care"
+    ]
+  },
+  {
+    "query": "几个月大的新生儿发烧必须马上送医院吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "3个月以下婴儿出现任何发热（体温\u003e38℃）需立即就医。这是因为新生儿和小婴儿免疫系统尚未成熟，发热可能提示严重感染，必须由医生评估。3个月以上儿童可根据体温、精神状态等综合判断是否需要立即就医。",
+    "oracle_answer": "3个月以下婴儿出现任何发热应立即就医。",
+    "score": 1,
+    "judge_reason": "检索答案完整包含参照答案的核心信息（3个月以下婴儿发热需立即就医），并补充了合理的医学解释和体温标准，关键事实一致。",
+    "expected": [
+      "child-fever"
+    ],
+    "hit_docs": [
+      "common-cold-care",
+      "child-fever",
+      "child-fever",
+      "gastroenteritis-guide",
+      "child-fever"
+    ]
+  },
+  {
+    "query": "工作满十年年假有几天",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "工作满10年的员工年假为10天。",
+    "oracle_answer": "工作满10年年假有10天。",
+    "score": 1,
+    "judge_reason": "关键事实完全一致：工作满10年年假为10天",
+    "expected": [
+      "company-handbook"
+    ],
+    "hit_docs": [
+      "company-handbook",
+      "company-handbook",
+      "company-handbook",
+      "remote-work-guide",
+      "x100-pro-troubleshooting"
+    ]
+  },
+  {
+    "query": "一笔报销超过一万块需要谁审批",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "单笔报销金额超过10000元需要财务负责人加签审批。",
+    "oracle_answer": "单笔报销超过10000元需要总监级审批，并且还需要财务负责人加签。",
+    "score": 0.5,
+    "judge_reason": "检索答案提到了财务负责人加签，但遗漏了总监级审批这一关键要求",
+    "expected": [
+      "company-handbook"
+    ],
+    "hit_docs": [
+      "company-handbook",
+      "subscription-vip-plan",
+      "17-parent-child-retrieval",
+      "08-context-budget-selection",
+      "subscription-vip-plan"
+    ]
+  },
+  {
+    "query": "公司笔记本用几年可以换新",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "笔记本电脑每3年更换一次，特殊岗位可申请高性能机型。",
+    "oracle_answer": "笔记本电脑每 3 年更换一次，特殊岗位可申请高性能机型。",
+    "score": 1,
+    "judge_reason": "关键事实完全一致：更换周期3年，特殊岗位可申请高性能机型",
+    "expected": [
+      "company-handbook"
+    ],
+    "hit_docs": [
+      "company-handbook",
+      "after-sales-policy",
+      "remote-work-guide",
+      "after-sales-policy",
+      "company-handbook"
+    ]
+  },
+  {
+    "query": "诊室血压多少算高血压",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "诊室血压达到或超过 140/90 mmHg 是高血压的重要线索，但确诊需要非同日三次测量结果，不能凭一次偏高就下结论。",
+    "oracle_answer": "诊室血压达到或超过 140/90 mmHg 是高血压的重要线索，但确诊需要非同日三次测量结果，不能凭一次偏高就下结论。",
+    "score": 1,
+    "judge_reason": "检索答案与参照答案完全一致，准确回答了诊室血压高血压标准（140/90 mmHg）及确诊要求",
+    "expected": [
+      "hypertension-care"
+    ],
+    "hit_docs": [
+      "hypertension-care",
+      "hypertension-care",
+      "hypertension-care",
+      "common-cold-care",
+      "child-fever"
+    ]
+  },
+  {
+    "query": "高血压患者每天盐的摄入上限是多少",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "高血压患者每日食盐摄入建议不超过 5 克，需注意酱油、腌制品中的隐形盐。",
+    "oracle_answer": "每日不超过 5 克，需注意酱油、腌制品中的隐形盐。",
+    "score": 1,
+    "judge_reason": "关键数字(5克)和隐形盐注意事项均与参照答案一致",
+    "expected": [
+      "hypertension-care"
+    ],
+    "hit_docs": [
+      "hypertension-care",
+      "common-cold-care",
+      "hypertension-care",
+      "hypertension-care",
+      "gastroenteritis-guide"
+    ]
+  },
+  {
+    "query": "吃降压药后血压正常了能不能自己停药",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "不能自行停药。血压正常后自行停药是常见错误，停药可能导致血压反弹。任何调药、停药都必须由医生决定。",
+    "expected": [
+      "hypertension-care"
+    ],
+    "hit_docs": [
+      "hypertension-care",
+      "hypertension-care",
+      "hypertension-care",
+      "acute-chest-pain",
+      "common-cold-care"
+    ]
+  },
+  {
+    "query": "在家量血压怎样测才准确",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "每天早晚各测一次，测量前静坐5分钟，测量时手臂与心脏保持同一高度。每次测2-3遍取平均值，连续记录收缩压与舒张压。血压平稳后可减少到每周固定几天测量，就诊时把记录交给医生。",
+    "oracle_answer": "每天早晚各测一次，测量前静坐5分钟，测量时手臂与心脏保持同一高度。每次测2-3遍取平均值，连续记录收缩压与舒张压。血压平稳后可减少到每周固定几天测量。",
+    "score": 1,
+    "judge_reason": "检索答案包含参照答案的所有关键要点（早晚测量、静坐5分钟、手臂位置、测量次数、记录方式、频率调整），额外补充的就诊建议不影响核心准确性",
+    "expected": [
+      "hypertension-care"
+    ],
+    "hit_docs": [
+      "hypertension-care",
+      "hypertension-care",
+      "hypertension-care",
+      "x100-pro-troubleshooting",
+      "x100-pro-troubleshooting"
+    ]
+  },
+  {
+    "query": "消费满多少可以升级铂金会员",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "近 12 个月消费满 5000 元可升级铂金会员。",
+    "oracle_answer": "近12个月累计消费满5000元可升级铂金会员。",
+    "score": 1,
+    "judge_reason": "关键数字5000元和累计消费条件与参照答案完全一致",
+    "expected": [
+      "membership-benefits"
+    ],
+    "hit_docs": [
+      "membership-benefits",
+      "subscription-vip-plan",
+      "membership-benefits",
+      "membership-benefits",
+      "subscription-vip-plan"
+    ]
+  },
+  {
+    "query": "积分什么时候过期，过期了能补发吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "积分自获得当年12月31日过期，过期清零不补发。",
+    "oracle_answer": "积分自获得当年12月31日过期，过期清零不补发。",
+    "score": 1,
+    "judge_reason": "检索答案与参照答案完全一致，正确回答了积分过期时间和不可补发两个关键信息",
+    "expected": [
+      "membership-benefits"
+    ],
+    "hit_docs": [
+      "membership-benefits",
+      "membership-benefits",
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "after-sales-policy"
+    ]
+  },
+  {
+    "query": "钻石会员生日有什么福利",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "钻石会员生日福利：生日当月发放价值约 199 元的生日礼包。",
+    "oracle_answer": "钻石会员生日当月可获得生日礼包，价值约199元。",
+    "score": 1,
+    "judge_reason": "关键事实完全一致：生日当月、生日礼包、价值约199元",
+    "expected": [
+      "membership-benefits"
+    ],
+    "hit_docs": [
+      "membership-benefits",
+      "subscription-vip-plan",
+      "subscription-vip-plan",
+      "membership-benefits",
+      "subscription-vip-plan"
+    ]
+  },
+  {
+    "query": "满减券能跟折扣券一起用吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "不能。满减券与折扣券不叠加使用。但平台券与店铺券可同时使用，系统会按最优顺序自动结算。",
+    "oracle_answer": "不能。文档明确规定：满减券与折扣券不叠加使用。",
+    "score": 1,
+    "judge_reason": "核心事实正确：满减券与折扣券不叠加使用，额外补充的其他券叠加规则不影响对用户问题的正确回答",
+    "expected": [
+      "membership-benefits"
+    ],
+    "hit_docs": [
+      "membership-benefits",
+      "subscription-vip-plan",
+      "after-sales-policy",
+      "subscription-vip-plan",
+      "membership-benefits"
+    ]
+  },
+  {
+    "query": "复方感冒药和退烧药能一起吃吗",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "",
+    "expected": [
+      "otc-med-safety"
+    ],
+    "hit_docs": [
+      "common-cold-care",
+      "common-cold-care",
+      "common-cold-care",
+      "otc-med-safety",
+      "child-fever"
+    ],
+    "error": "生成答案失败: JSON 解析失败: invalid character 'ä' after object key:value pair: \n{\n  \"answerable\": true,\n  \"answer\": \"不能一起吃。复方感冒药通常已含退热成分（如对乙酰氨基酚），若再单独服用退烧药会造成重复用药，导致退热成分叠加过量，增加肝损伤风险。用药原则是\"不重复用药\"，服用前必须核对成分表。\"\n}\n"
+  },
+  {
+    "query": "布洛芬应该饭前吃还是饭后吃",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "布洛芬应该饭后服用。检索片段明确指出布洛芬对胃肠有刺激，建议随餐或餐后服用以减少胃肠刺激。多个片段均提到饭后服用的要求。",
+    "oracle_answer": "布洛芬对胃肠有刺激，建议随餐或餐后服用。",
+    "score": 0.5,
+    "judge_reason": "检索答案只提到饭后服用，遗漏了参照答案中'随餐'这一选项，信息不完整",
+    "expected": [
+      "otc-med-safety"
+    ],
+    "hit_docs": [
+      "common-cold-care",
+      "gastroenteritis-guide",
+      "lumbar-disc-herniation",
+      "child-fever",
+      "otc-med-safety"
+    ]
+  },
+  {
+    "query": "吃药期间能喝酒吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "不能。检索片段明确指出：服药期间饮酒会加重肝损伤和胃肠道出血风险。特别是在使用解热镇痛药（如对乙酰氨基酚、布洛芬等）期间，饮酒会显著增加肝脏和消化道的损伤风险。",
+    "oracle_answer": "不能。文档明确指出：服药期间饮酒会加重肝损伤和胃肠道出血风险。",
+    "score": 1,
+    "judge_reason": "关键结论和核心事实（不能喝酒、肝损伤、胃肠道出血风险）与参照答案完全一致，额外补充的药物示例属于合理延伸",
+    "expected": [
+      "otc-med-safety"
+    ],
+    "hit_docs": [
+      "otc-med-safety",
+      "otc-med-safety",
+      "child-fever",
+      "hypertension-care",
+      "common-cold-care"
+    ]
+  },
+  {
+    "query": "现货商品付款后多久必须发货",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "现货商品在付款后 48 小时内发出。遇法定节假日会顺延，顺延天数会在订单详情中展示。",
+    "oracle_answer": "48小时内发出",
+    "score": 1,
+    "judge_reason": "核心事实48小时内发货与参照答案完全一致，额外补充的节假日顺延信息属合理延伸",
+    "expected": [
+      "shipping-rules"
+    ],
+    "hit_docs": [
+      "shipping-rules",
+      "after-sales-policy",
+      "after-sales-policy",
+      "after-sales-policy",
+      "subscription-vip-plan"
+    ]
+  },
+  {
+    "query": "寄到新疆运费和时间上有什么特殊安排",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "新疆属于偏远地区，需加收运费且配送时效额外增加约3天。具体运费补差按订单页标注执行，下单时系统会提前提示。质量问题退货的来回运费由商家承担，七天无理由退货则退货运费由买家承担。",
+    "oracle_answer": "寄到新疆属偏远地区，需加收运费，配送时效额外增加约3天。具体是否为偏远地区以收货地址智能识别结果为准，下单页面会提前提示。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案的核心信息：新疆属偏远地区、需加收运费、配送时效增加约3天、系统会提前提示，虽额外提及退货运费规则但不影响对问题的正确回答",
+    "expected": [
+      "shipping-rules"
+    ],
+    "hit_docs": [
+      "shipping-rules",
+      "after-sales-policy",
+      "shipping-rules",
+      "shipping-rules",
+      "membership-benefits"
+    ]
+  },
+  {
+    "query": "物流信息一直不更新超过72小时该怎么处理",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "物流信息停更超过72小时可申请物流异常处理。",
+    "oracle_answer": "物流信息停更超过72小时可申请物流异常处理。",
+    "score": 1,
+    "judge_reason": "检索答案与参照答案完全一致，准确回答了超72小时的处理方式",
+    "expected": [
+      "shipping-rules"
+    ],
+    "hit_docs": [
+      "shipping-rules",
+      "shipping-rules",
+      "company-handbook",
+      "starfall-guild-system",
+      "shipping-rules"
+    ]
+  },
+  {
+    "query": "包裹放在驿站最多可以放几天",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "包裹在自提点（如菜鸟驿站）保管 3 天，超时未取将退回商家，退回产生的运费由收件人承担。",
+    "oracle_answer": "包裹在自提点保管3天，超时未取将退回商家，退回产生的运费由收件人承担。",
+    "score": 1,
+    "judge_reason": "关键信息完全一致：保管3天、超时退回商家、运费由收件人承担",
+    "expected": [
+      "shipping-rules"
+    ],
+    "hit_docs": [
+      "shipping-rules",
+      "shipping-rules",
+      "shipping-rules",
+      "coffee-brewing-guide",
+      "after-sales-policy"
+    ]
+  },
+  {
+    "query": "几月份去杭州旅游最舒服",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "3-5月和9-11月是杭州最舒适的旅游季节，温度适宜、降水较少。6月为梅雨季潮湿多雨，7-8月夏季炎热需注意防暑。",
+    "oracle_answer": "3-5月和9-11月是杭州最舒适的旅游季节，温度适宜、降水较少。",
+    "score": 1,
+    "judge_reason": "核心答案（3-5月和9-11月）与参照答案完全一致，额外补充的季节信息不影响正确性",
+    "expected": [
+      "travel-hangzhou"
+    ],
+    "hit_docs": [
+      "travel-hangzhou",
+      "common-cold-care",
+      "remote-work-guide",
+      "remote-work-guide",
+      "lumbar-disc-herniation"
+    ]
+  },
+  {
+    "query": "灵隐寺需要门票吗，坐地铁能到吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "灵隐寺需购买飞来峰景区门票后方可入内。交通方面可乘公交7路或地铁转乘到达，无法直达需转乘。",
+    "oracle_answer": "灵隐寺需购买飞来峰景区门票入内。交通方面可乘公交7路或地铁转乘到达，无法直达需转乘。",
+    "score": 1,
+    "judge_reason": "门票和交通信息与参照答案完全一致，准确回答了需要门票及地铁无法直达需转乘",
+    "expected": [
+      "travel-hangzhou"
+    ],
+    "hit_docs": [
+      "travel-hangzhou",
+      "gastroenteritis-guide",
+      "subscription-vip-plan",
+      "remote-work-guide",
+      "acute-chest-pain"
+    ]
+  },
+  {
+    "query": "杭州有哪些本地特色小吃街",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "杭州的本地特色小吃街主要有河坊街与胜利河美食街，这两处集中了较多本地小吃。",
+    "oracle_answer": "河坊街与胜利河美食街集中了较多本地小吃。",
+    "score": 1,
+    "judge_reason": "检索答案完整准确地包含了参照答案中的两个小吃街（河坊街与胜利河美食街），关键信息一致",
+    "expected": [
+      "travel-hangzhou"
+    ],
+    "hit_docs": [
+      "travel-hangzhou",
+      "remote-work-guide",
+      "diabetes-overview",
+      "03-graph-recall",
+      "subscription-vip-plan"
+    ]
+  },
+  {
+    "query": "深渊回廊最终Boss腐化守望者怎么打",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "腐化守望者共三个阶段：一阶段近战站位输出；二阶段Boss周期性召唤地刺，看到红圈提示后立即离开；三阶段释放全屏AOE，队伍需依靠守护者盾墙或法师护盾度过。v2.3版本优化了三阶段地刺频率（下调15%）和全屏AOE前摇（延长至2.5秒）。",
+    "oracle_answer": "腐化守望者共三阶段：一阶段近战站位输出；二阶段周期性召唤地刺，看到红圈立即离开；三阶段释放全屏AOE，需依靠守护者盾墙或法师护盾度过。副本限时45分钟。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖参照答案的核心打法（三阶段机制、地刺应对、AOE防御），额外的版本优化信息不影响正确性",
+    "expected": [
+      "starfall-dungeon"
+    ],
+    "hit_docs": [
+      "starfall-dungeon",
+      "starfall-dungeon",
+      "starfall-dungeon",
+      "starfall-patch-notes",
+      "starfall-classes"
+    ]
+  },
+  {
+    "query": "星陨神殿团队副本建议什么配置",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "星陨神殿是10人团队副本，建议配置为2坦克、3治疗、5输出。最终Boss双子执政官需分两组分开打击，成员要分摊伤害否则承受两倍伤害，施法读条必须按顺序打断。",
+    "oracle_answer": "建议团队配置 2 坦克 3 治疗 5 输出",
+    "score": 1,
+    "judge_reason": "检索答案明确给出2坦克3治疗5输出的配置，与参照答案完全一致，额外的机制说明不影响核心答案正确性",
+    "expected": [
+      "starfall-dungeon"
+    ],
+    "hit_docs": [
+      "starfall-dungeon",
+      "starfall-guild-system",
+      "starfall-pvp-guide",
+      "starfall-newbie-guide",
+      "starfall-dungeon"
+    ]
+  },
+  {
+    "query": "风怒套装的部件在哪里掉落",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "风怒套装共6件，分别在深渊回廊与星陨神殿两个副本掉落不同部位。其中回廊护腕为深渊回廊专属掉落，执政官印记仅出自星陨神殿。副本掉落每周首次通关必出，重复通关按概率掉落。",
+    "oracle_answer": "风怒套装共6件，在深渊回廊与星陨神殿两个副本中各掉落部分部件。",
+    "score": 1,
+    "judge_reason": "检索答案完整包含参照答案的核心信息（6件、两个副本分别掉落），并补充了具体部件示例和掉落机制，事实准确",
+    "expected": [
+      "starfall-dungeon"
+    ],
+    "hit_docs": [
+      "starfall-equipment",
+      "starfall-dungeon",
+      "starfall-classes",
+      "starfall-newbie-guide",
+      "starfall-crafting-system"
+    ]
+  },
+  {
+    "query": "失落的矿灯支线任务流程是什么",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "",
+    "expected": [
+      "starfall-quests"
+    ],
+    "hit_docs": [
+      "starfall-quests",
+      "starfall-newbie-guide",
+      "starfall-quests",
+      "starfall-guild-system",
+      "starfall-crafting-system"
+    ],
+    "error": "生成答案失败: JSON 解析失败: invalid character 'ç' after object key:value pair: \n{\n  \"answerable\": true,\n  \"answer\": \"前置条件：主线第2章完成，角色等级达到22级。任务流程：1) 找到废弃矿坑的矿工日记（3页，分布在矿坑不同位置）；2) 点燃矿坑内的三座灯塔。奖励为\"矿工护符\"（装备，提供挖掘速度加成）与2000金币。\"\n}\n"
+  },
+  {
+    "query": "主线任务全部通关后解锁什么能力",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "",
+    "expected": [
+      "starfall-quests"
+    ],
+    "hit_docs": [
+      "starfall-quests",
+      "starfall-newbie-guide",
+      "starfall-newbie-guide",
+      "starfall-newbie-guide",
+      "07-offline-evaluation"
+    ],
+    "error": "生成答案失败: JSON 解析失败: invalid character 'è' after object key:value pair: \n{\"answerable\": true, \"answer\": \"完成主线任务全部6章后解锁飞行能力。另外，完成第4章\"裂隙之城\"后会解锁坐骑系统。\"}\n"
+  },
+  {
+    "query": "日常任务每天几点刷新",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "日常任务每天 05:00 刷新，每日刷新 3 个日常任务，周末日常数量翻倍。",
+    "oracle_answer": "每日 05:00",
+    "score": 1,
+    "judge_reason": "检索答案明确给出了日常任务每天 05:00 刷新，与参照答案完全一致",
+    "expected": [
+      "starfall-quests"
+    ],
+    "hit_docs": [
+      "starfall-guild-system",
+      "starfall-quests",
+      "company-handbook",
+      "remote-work-guide",
+      "subscription-vip-plan"
+    ]
+  },
+  {
+    "query": "X200-LITE 死机了如何强制重启",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "同时长按侧键和下键15秒可强制重启。注意单按侧键无效，必须同时按两个键。强制重启不会丢失数据。",
+    "oracle_answer": "同时长按侧键和下键 15 秒可强制重启。注意单按侧键无效。",
+    "score": 1,
+    "judge_reason": "关键操作步骤（同时长按侧键和下键15秒）与参照答案完全一致，额外补充的不丢失数据信息不影响核心正确性",
+    "expected": [
+      "x200-lite-manual"
+    ],
+    "hit_docs": [
+      "x200-lite-manual",
+      "x200-lite-manual",
+      "x100-pro-manual",
+      "x100-pro-troubleshooting",
+      "x300-ultra-manual"
+    ]
+  },
+  {
+    "query": "X200 Lite 能戴着游泳吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "不可以。X200-LITE 防水等级为 IP68，仅可防淋水、洗手溅水，不可佩戴游泳或洗澡。游泳导致进水不在保修范围内。",
+    "oracle_answer": "不可以。X200-LITE 防水等级为 IP68，仅可防淋水、洗手溅水，不可佩戴游泳或洗澡。游泳导致进水不在保修范围。",
+    "score": 1,
+    "judge_reason": "检索答案与参照答案完全一致，准确回答了不能戴着游泳，并说明了防水等级和保修范围",
+    "expected": [
+      "x200-lite-manual"
+    ],
+    "hit_docs": [
+      "x200-lite-manual",
+      "x200-lite-manual",
+      "accessories-price",
+      "x100-pro-troubleshooting",
+      "subscription-vip-plan"
+    ]
+  },
+  {
+    "query": "X200-LITE 支持磁吸充电吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "不支持。X200-LITE 采用 USB-C 直充接口，机身自带隐藏式接口盖，非磁吸充电器。磁吸充电器仅适用于 X100-PRO，两者接口不同不可互用。",
+    "oracle_answer": "不支持。X200-LITE 采用 USB-C 直充接口，机身自带隐藏式接口盖，非磁吸充电器。文档明确说明 X200-LITE 不支持磁吸充电，磁吸充电器仅适用于 X100-PRO。",
+    "score": 1,
+    "judge_reason": "检索答案与参照答案关键事实完全一致：明确不支持磁吸充电、使用USB-C直充接口、有隐藏式接口盖、磁吸充电器仅适用于X100-PRO",
+    "expected": [
+      "x200-lite-manual",
+      "accessories-price"
+    ],
+    "hit_docs": [
+      "x200-lite-manual",
+      "accessories-price",
+      "x200-lite-manual",
+      "x100-pro-manual",
+      "x100-pro-troubleshooting"
+    ]
+  },
+  {
+    "query": "为什么召回之后还需要重排这一步",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "召回阶段追求快和全，用简单方法把可能相关的内容都找回来；重排阶段追求准，用更精细的模型逐个判断问题和文字的相关度。召回保证不漏掉好结果，重排则通过专门训练的模型对每个候选精细打分，从而筛选出真正相关的内容送给大模型。",
+    "expected": [
+      "05-rerank"
+    ],
+    "hit_docs": [
+      "05-rerank",
+      "05-rerank",
+      "05-rerank",
+      "00-overview",
+      "08-context-budget-selection"
+    ]
+  },
+  {
+    "query": "重排模型是怎么给候选项打分的",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "知识库未覆盖该问题",
+    "expected": [
+      "05-rerank"
+    ],
+    "hit_docs": [
+      "05-rerank",
+      "05-rerank",
+      "05-rerank",
+      "08-context-budget-selection",
+      "08-context-budget-selection"
+    ]
+  },
+  {
+    "query": "HyDE 的基本思路是什么",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "HyDE（假设答案检索）的基本思路是：让大模型先根据用户问题生成一个假想的答案文档，再用这个假设文档去做向量检索。因为假设答案在语义上更接近真实文档的表达方式，向量质量提高，从而改善检索效果。它属于查询前处理的一种查询转换方法。",
+    "oracle_answer": "HyDE（假设文档嵌入）的基本思路是：用户问题通常又短又不像文档，直接向量匹配效果不好。先让大模型写一段假想的答案（假设文档），这段文字在形式和内容上与真实文档更接近，用它的向量去检索，比用原问题更容易找到真正的答案。",
+    "score": 1,
+    "judge_reason": "核心思路完全一致：用假设文档替代原问题进行检索，因为假设文档与真实文档更相似，检索效果更好",
+    "expected": [
+      "10-hyde"
+    ],
+    "hit_docs": [
+      "10-hyde",
+      "10-hyde",
+      "10-hyde",
+      "18-contextual-retrieval",
+      "12-metadata-filtering"
+    ]
+  },
+  {
+    "query": "数据量大了之后向量检索会变慢吗，业界怎么解决",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "会变慢。向量检索默认需要把问题和库里每一个向量都比一遍，数据多了就太慢。业界通过向量索引解决：事先把向量组织成特定结构（如HNSW），查询时只比较一小部分向量，速度快很多。主流方案包括Elasticsearch的HNSW近似检索、Milvus等专门向量数据库的多种索引类型，以及pgvector的HNSW索引，代价是可能漏掉极少数结果。",
+    "oracle_answer": "会变慢。精确检索的计算量与分块总数成正比，数据量从1万增长到100万时，比较次数同步增长。业界主流解决方案是建立向量索引（如HNSW、IVFFlat），通过近似最近邻检索只访问一部分向量，速度大幅提升，代价是召回率略低于100%。pgvector、Elasticsearch、Milvus等都支持向量索引。",
+    "score": 1,
+    "judge_reason": "关键事实完整一致：会变慢、计算量与数据量成正比、业界用向量索引(HNSW/IVF)、近似检索、速度提升但召回率略降、主流工具支持",
+    "expected": [
+      "19-ann-vector-index"
+    ],
+    "hit_docs": [
+      "19-ann-vector-index",
+      "19-ann-vector-index",
+      "19-ann-vector-index",
+      "20-agentic-retrieval",
+      "00-overview"
+    ]
+  },
+  {
+    "query": "项目里关键词召回是怎么实现的",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "项目采用双字切词（bigram）方式，把连续汉字两两一组切分（如「蓝牙配对」切成「蓝牙」「牙配」「配对」），并统一转成小写。这种方法实现简单，不需要词典，召回率高，但会产生一些没有意义的组合。",
+    "oracle_answer": "PostgreSQL 上使用全文检索（tsvector 与 tsquery）按 ts_rank_cd 排序；SQLite 在内存中计算 BM25。中文采用双字切词，默认取 30 个候选，要求查询词覆盖率不低于 0.25。",
+    "score": 0.5,
+    "judge_reason": "仅覆盖了中文切词方式（双字切词），缺失核心实现细节：数据库全文检索机制（tsvector/tsquery、BM25）、排序算法（ts_rank_cd）、候选数量（30个）和覆盖率阈值（0.25）",
+    "expected": [
+      "02-keyword-recall-bm25"
+    ],
+    "hit_docs": [
+      "02-keyword-recall-bm25",
+      "02-keyword-recall-bm25",
+      "02-keyword-recall-bm25",
+      "00-overview",
+      "01-vector-recall"
+    ]
+  },
+  {
+    "query": "BM25 和 ts_rank 是什么关系",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "BM25 和 ts_rank 是两种不同的全文检索排序算法。BM25 是 Elasticsearch（基于 Lucene）默认使用的评分算法；ts_rank 和 ts_rank_cd 是 PostgreSQL 全文检索的排名函数，其中 ts_rank_cd 会考虑匹配词之间的距离。该项目在 PostgreSQL 上使用 ts_rank_cd 排序，在 SQLite 环境下退化为 BM25。",
+    "oracle_answer": "BM25 是改进的关键词打分公式,考虑词频饱和和文档长度归一化;ts_rank_cd 是 PostgreSQL 全文检索的排名函数,考虑匹配词之间距离。项目在 PostgreSQL 上用 ts_rank_cd 排序,SQLite 上退化为内存计算 BM25。两者都用于关键词召回排序,但算法不同。",
+    "score": 1,
+    "judge_reason": "关键事实完整正确：指出两者是不同算法，BM25特点（虽未详述词频饱和但提及ES/Lucene使用），ts_rank_cd考虑词距离，项目在PG用ts_rank_cd、SQLite用BM25",
+    "expected": [
+      "02-keyword-recall-bm25"
+    ],
+    "hit_docs": [
+      "02-keyword-recall-bm25",
+      "02-keyword-recall-bm25",
+      "02-keyword-recall-bm25",
+      "14-graph-multi-hop",
+      "14-graph-multi-hop"
+    ]
+  },
+  {
+    "query": "RRF 融合里 k 值起什么作用",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "k 是平滑参数。k 越大，前几名分数差距越小，排名更看重在多少个通道出现；k 越小，第一名和第二名差距越大，更看重单路排名。通行默认值是 60，建议在 10 到 100 之间调整。",
+    "oracle_answer": "k 是平滑参数，控制排名差距的影响。k 越大，前几名分数差距越小，更看重「在多少个通道出现」；k 越小，第一名和第二名差距越大，更看重单路排名。常用值为 60，建议在 10 到 100 之间调整。",
+    "score": 1,
+    "judge_reason": "检索答案完整准确地覆盖了 k 值的作用、大小对排名的影响、默认值和调整范围，与参照答案关键事实一致",
+    "expected": [
+      "04-rrf-fusion"
+    ],
+    "hit_docs": [
+      "04-rrf-fusion",
+      "04-rrf-fusion",
+      "04-rrf-fusion",
+      "16-weighted-fusion",
+      "16-weighted-fusion"
+    ]
+  },
+  {
+    "query": "最终送给大模型的内容是怎样筛选出来的",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "通过多层筛选：1) 相似度阈值过滤低分分块；2) TopK/Top N 限制数量；3) 重排后统一排序选出最相关内容；4) Token 预算控制总量；5) 每篇文档上限保证来源多样性；6) 去重过滤冗余内容。主流项目如 Dify 在重排阶段用 TopK 和分数阈值控制，RAGFlow 默认候选 64 条再筛选。研究表明「少即是多」，分块数增加会降低准确率。",
+    "oracle_answer": "经过7步筛选：1)丢弃重排分数低于下限的候选；2)去重相同内容；3)多实体覆盖为每个实体分配名额；4)剩余名额按全局分数排序；5)同一文档最多保留3个分块；6)累加token不超预算(默认6000)；7)裁剪相邻分块重复文本。默认最终取8个分块。",
+    "score": 0.5,
+    "judge_reason": "检索答案提到了部分正确的筛选步骤(去重、token预算、文档上限、重排分数阈值)，但缺少参照答案中的关键细节(7步具体流程、多实体覆盖分配名额、默认8个分块、6000 token预算、相邻分块重复文本裁剪)，且混入了其他系统的信息而非问题所指的特定系统",
+    "expected": [
+      "08-context-budget-selection"
+    ],
+    "hit_docs": [
+      "08-context-budget-selection",
+      "08-context-budget-selection",
+      "08-context-budget-selection",
+      "07-offline-evaluation",
+      "20-agentic-retrieval"
+    ]
+  },
+  {
+    "query": "父子检索解决什么问题",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "父子检索解决检索与生成的矛盾：1)分块太小导致匹配内容脱离上下文、含义不清；2)找对文档但只匹配到少量内容，无法回答需要多章节信息的问题；3)同一文档因多个小分块重复出现在引用中；4)分块大则检索不准，分块小则生成不全。父子检索用小块做检索保证准确，检索后返回大块（父文档）保证上下文完整。",
+    "oracle_answer": "解决找对文档但内容不足的问题：1) 只匹配到少量内容，如问对比却只命中两三个小分块；2) 分块太小脱离上下文含义不清；3) 同一文档重复出现在引用中；4) 分块大则检索不准，分块小则生成答不全。核心矛盾是检索希望分块小、生成希望分块大，父子检索用小块检索、大块生成来分离处理。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖了参照答案的核心矛盾和四个具体问题，表述准确且逻辑清晰",
+    "expected": [
+      "17-parent-child-retrieval"
+    ],
+    "hit_docs": [
+      "17-parent-child-retrieval",
+      "17-parent-child-retrieval",
+      "17-parent-child-retrieval",
+      "06-query-planning-decomposition",
+      "x100-pro-troubleshooting"
+    ]
+  },
+  {
+    "query": "图谱召回的实现原理是什么",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "图谱召回采用单跳检索原理：1) 从问题中识别实体（用规则或大模型）；2) 在图谱中查找以这些实体为起点或终点的边；3) 取回这些边对应的分块作为候选。入库时对每个分块调用大模型抽取实体关系，查询时用实体匹配取回分块。通过覆盖率（问题实体在图谱中找到的比例）判断召回可信度。",
+    "oracle_answer": "入库阶段：大模型从分块中抽取实体和关系，归一化后存入图谱，每条边记录来源分块。查询阶段（单跳）：从问题中识别实体，在图谱中查找以这些实体为起点或终点的边，取回对应分块作为候选。默认取30个候选，实体覆盖率不低于0.25。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖了入库阶段（大模型抽取实体关系）和查询阶段（单跳检索：识别实体→查找边→取回分块），核心原理与参照答案一致",
+    "expected": [
+      "03-graph-recall"
+    ],
+    "hit_docs": [
+      "03-graph-recall",
+      "03-graph-recall",
+      "03-graph-recall",
+      "14-graph-multi-hop",
+      "13-summary-level-recall-raptor"
+    ]
+  },
+  {
+    "query": "图谱检索能不能走多跳，有哪些主流做法",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "图谱检索可以走多跳。主流做法有三条路线：1. 个性化 PageRank（HippoRAG）：从问题实体出发在图上传播重要性，一次检索覆盖多跳，成本低速度快；2. 迭代检索：每走一步调用一次大模型；3. 双层检索（LightRAG）：为实体和关系分别建立索引，分低层具体实体和高层关系主题两层检索。",
+    "oracle_answer": "可以。主流做法有三条路线：1) 个性化 PageRank（HippoRAG）：在图上传播重要性，一次检索覆盖多跳，不需多次调用大模型；2) 迭代检索：让大模型逐步生成下一个查询问题，每步都调用一次；3) 社区摘要（Microsoft GraphRAG）：聚类实体图并生成社区摘要。另有 LightRAG 采用双层检索（实体层+关系层）。",
+    "score": 0.5,
+    "judge_reason": "覆盖了三条主流路线（PageRank、迭代检索、双层检索），但遗漏了社区摘要（GraphRAG）这一重要做法，信息不完整",
+    "expected": [
+      "14-graph-multi-hop"
+    ],
+    "hit_docs": [
+      "14-graph-multi-hop",
+      "14-graph-multi-hop",
+      "14-graph-multi-hop",
+      "00-overview",
+      "00-overview"
+    ]
+  },
+  {
+    "query": "复杂问题怎么拆成子问题再分别检索",
+    "no_answer_expected": false,
+    "answerable": false,
+    "answerable_ok": false,
+    "answer": "",
+    "expected": [
+      "06-query-planning-decomposition"
+    ],
+    "hit_docs": [
+      "06-query-planning-decomposition",
+      "06-query-planning-decomposition",
+      "06-query-planning-decomposition",
+      "14-graph-multi-hop",
+      "17-parent-child-retrieval"
+    ],
+    "error": "生成答案失败: JSON 解析失败: invalid character 'X' after object key:value pair: \n{\n  \"answerable\": true,\n  \"answer\": \"复杂问题拆分有两种方式：1）单步分解：一次性拆成多个独立子问题，分别检索后合并结果；2）多步分解：先检索第一个子问题，根据结果再决定下一个子问题，适合答案有先后依赖的场景（如\"X100上一代产品是什么，电池容量多少\"），但每步都需调用大模型，速..."
+  },
+  {
+    "query": "多轮追问时检索怎么把问题补全成独立问题",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "主流做法是大模型改写：把最近几轮对话和当前问题交给大模型，让它输出一个独立问题。也可用规则改写（当问题很短时补充上一个问题的实体）或两步结合（先规则判断是否需要改写，再调用大模型）。改写后的问题仅用于检索，生成回答时仍使用完整对话历史和用户原话。",
+    "expected": [
+      "09-query-rewriting-multi-turn"
+    ],
+    "hit_docs": [
+      "09-query-rewriting-multi-turn",
+      "09-query-rewriting-multi-turn",
+      "09-query-rewriting-multi-turn",
+      "00-overview",
+      "20-agentic-retrieval"
+    ]
+  },
+  {
+    "query": "按文档属性过滤检索是什么意思",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "给每篇文档加上结构化的标签（如地区、日期、文档类型、部门等元数据），检索时先按这些标签筛选出一部分文档，再在其中做向量和关键词检索。最常见的做法是预过滤：先缩小范围再检索，使检索更快更准。",
+    "oracle_answer": "给每篇文档加上结构化标签（如地区、日期、文档类型、部门），检索时先按这些标签筛选出符合条件的文档，再在其中做向量和关键词检索。可缩小范围、提升速度和准确性，常用于多场景知识库、权限控制、时间筛选等场景。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖了核心概念：结构化标签、预过滤机制、缩小范围提升速度和准确性，与参照答案关键事实一致",
+    "expected": [
+      "12-metadata-filtering"
+    ],
+    "hit_docs": [
+      "12-metadata-filtering",
+      "12-metadata-filtering",
+      "12-metadata-filtering",
+      "17-parent-child-retrieval",
+      "19-ann-vector-index"
+    ]
+  },
+  {
+    "query": "RAPTOR 摘要层召回是什么",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "RAPTOR（递归抽象处理树形检索）是一种摘要层召回技术。原理是将文档切块后按语义相似性聚类，为每个聚类生成摘要作为上层分块，递归形成树形结构。RAGFlow 将树摊平，摘要与原始分块一起索引检索。适用于需要跨分块总结和多跳问答的场景，可改善长上下文理解，但会消耗更多 token。",
+    "oracle_answer": "RAPTOR 是一种递归摘要检索方法。将文档切块后按语义相似性聚类，用大模型为每个聚类生成摘要，递归形成多层树状结构。摘要与原始分块一起建索引，适合回答全局性、跨段落和多跳问题。RAGFlow 从 0.6.0 版本开始支持，默认关闭，因会消耗更多 token。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖核心事实：递归摘要方法、聚类生成摘要、树状结构、摘要与原始分块一起索引、适用场景（全局/跨段落/多跳问题）、消耗更多token，与参照答案一致",
+    "expected": [
+      "13-summary-level-recall-raptor"
+    ],
+    "hit_docs": [
+      "13-summary-level-recall-raptor",
+      "13-summary-level-recall-raptor",
+      "13-summary-level-recall-raptor",
+      "03-graph-recall",
+      ""
+    ]
+  },
+  {
+    "query": "一个分块可以建立多个检索入口吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "可以。同一个分块可以建立多种索引表示作为检索入口，包括：正文原文、假设问题、关键词、摘要、标签、命题、上下文说明等。每种表示都建立自己的索引并指回原分块，检索时各表示一起参与召回或单独作为一路，命中后按分块去重取最高分。",
+    "oracle_answer": "可以。同一个分块可以建立多种索引表示，包括：正文向量、假设问题、关键词、摘要、标签、命题、上下文说明等。每种表示都建立自己的索引并指回原分块。用户提问时，任何一种表示被命中都相当于分块被命中，但最终送给大模型的始终是分块原始内容。",
+    "score": 1,
+    "judge_reason": "核心事实完全一致：确认可以建立多个检索入口，列举的索引类型基本相同，都说明了各表示指回原分块且命中后返回原始内容的机制",
+    "expected": [
+      "15-multi-representation-indexing"
+    ],
+    "hit_docs": [
+      "15-multi-representation-indexing",
+      "15-multi-representation-indexing",
+      "15-multi-representation-indexing",
+      "18-contextual-retrieval",
+      "17-parent-child-retrieval"
+    ]
+  },
+  {
+    "query": "加权融合相比 RRF 增加了什么能力",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "加权融合相比 RRF 增加了为不同召回通道分配不同权重的能力。研究表明，在有标注数据可以调权重时，加权求和效果优于 RRF；可根据查询类型（如纯关键词查询更适合 BM25）调整权重配置；少量标注数据就足以把加权融合调得比 RRF 更好。",
+    "oracle_answer": "加权融合让每一路有自己的权重，可以按需侧重不同通道。RRF 对每一路一视同仁，而加权融合能体现通道的重要性差异，适合需要强调某一路的场景，例如编号类问题提高关键词权重，关系类问题提高图谱权重。",
+    "score": 1,
+    "judge_reason": "检索答案准确说明了加权融合增加了为不同召回通道分配不同权重的能力，与参照答案中'让每一路有自己的权重'和'能体现通道的重要性差异'的核心观点一致，并补充了实际应用效果",
+    "expected": [
+      "16-weighted-fusion"
+    ],
+    "hit_docs": [
+      "16-weighted-fusion",
+      "04-rrf-fusion",
+      "16-weighted-fusion",
+      "16-weighted-fusion",
+      "04-rrf-fusion"
+    ]
+  },
+  {
+    "query": "分块入库时补充上下文说明是什么做法",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "入库时上下文增强。做法分三步：1）生成上下文：将文档标题、分块前面的内容、分块本身交给大模型，让它写一段简短说明，交代分块在文档中的位置及与前文的关系；2）拼接：把说明加在分块前面；3）建立索引：对拼接后的内容建立向量索引和关键词索引。成本只在入库时产生，每篇文档只产生一次。",
+    "oracle_answer": "入库时上下文增强（Contextual Retrieval）：文档切块后，让大模型为每个分块生成2-3句话说明其在整篇文档中的位置和背景，拼接在分块前面，再建立向量和关键词索引。只在入库时调用一次模型，查询时无额外成本。Anthropic报告显示向量+BM25结合重排可降低67%检索失败率。",
+    "score": 1,
+    "judge_reason": "检索答案完整描述了上下文增强做法的三个步骤（生成、拼接、建索引），与参照答案核心内容一致，且补充了操作细节",
+    "expected": [
+      "18-contextual-retrieval"
+    ],
+    "hit_docs": [
+      "18-contextual-retrieval",
+      "18-contextual-retrieval",
+      "18-contextual-retrieval",
+      "17-parent-child-retrieval",
+      "17-parent-child-retrieval"
+    ]
+  },
+  {
+    "query": "跨语言检索要解决什么问题",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "跨语言检索主要解决四类场景：1) 文档是外文（如英文手册）但用户用中文提问；2) 文档多语言混合，同一资料有中英文版本；3) 文档含大量外文术语（产品名、组件名、协议名）；4) 用户问题中中英文混合。若不处理，系统只能检索到与问题语言相同的文档，其它语言的相关内容会被漏掉。",
+    "oracle_answer": "解决文档与用户提问语言不一致的问题：1) 文档是外文（如英文）但用户用中文提问；2) 文档多语言混合；3) 文档含大量外文术语；4) 问题中同时包含中外文。不处理会导致只能检索到与问题同语言的文档，漏掉其它语言的相关内容。",
+    "score": 1,
+    "judge_reason": "检索答案完整覆盖了参照答案的核心内容，四类场景和不处理的后果表述一致，仅在措辞上有细微差异",
+    "expected": [
+      "11-cross-lingual-retrieval"
+    ],
+    "hit_docs": [
+      "11-cross-lingual-retrieval",
+      "11-cross-lingual-retrieval",
+      "11-cross-lingual-retrieval",
+      "06-query-planning-decomposition",
+      "x100-pro-troubleshooting"
+    ]
+  },
+  {
+    "query": "让大模型自己决定查什么、读多少，这种检索方式叫什么",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "这种检索方式叫「自主检索」或「代理式检索」（Agentic）。核心是把检索和读取文档包装成工具，由大模型根据问题自主决定是否调用工具、调用哪个工具、传入什么参数，循环进行直到信息足够或达到最大步数。",
+    "oracle_answer": "自主检索（Agentic Retrieval）。它把检索变成模型的工具，模型可以判断资料够不够，不够就换关键词再查或打开整篇文档阅读，直到有足够信息再回答，而非传统的「先检索再回答」被动流程。",
+    "score": 1,
+    "judge_reason": "检索答案准确给出了名称（自主检索/Agentic Retrieval），并正确描述了核心机制：模型自主决定检索行为、循环调用工具直到信息足够，与参照答案关键事实完全一致",
+    "expected": [
+      "20-agentic-retrieval"
+    ],
+    "hit_docs": [
+      "20-agentic-retrieval",
+      "20-agentic-retrieval",
+      "20-agentic-retrieval",
+      "06-query-planning-decomposition",
+      "05-rerank"
+    ]
+  },
+  {
+    "query": "向量召回是按什么排序取候选的",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "向量召回按余弦距离排序取候选。项目基于 PostgreSQL 的 pgvector 扩展，使用余弦距离作为距离类型，默认取 30 个候选，目前是精确检索。",
+    "oracle_answer": "按向量距离从小到大排序，距离越小表示语义越相近。文档中项目使用余弦距离，常用距离还有内积、欧氏距离。默认取前 30 个候选。",
+    "score": 1,
+    "judge_reason": "检索答案正确说明了按余弦距离排序取候选、默认取30个，核心事实与参照答案一致",
+    "expected": [
+      "01-vector-recall"
+    ],
+    "hit_docs": [
+      "01-vector-recall",
+      "01-vector-recall",
+      "01-vector-recall",
+      "02-keyword-recall-bm25",
+      "00-overview"
+    ]
+  },
+  {
+    "query": "这份检索能力语料建议按什么顺序学习",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "建议分6步学习：1. 先读01-05篇理解召回、融合与重排基础；2. 再读07、08篇理解评测和预算；3. 读17篇（父子检索）和09篇（多轮改写），影响体验最大；4. 读06、10、11、12篇查询前处理；5. 读13、14、15、18篇索引结构增强；6. 最后读16、19、20篇融合调参、工程性能和自主检索。",
+    "oracle_answer": "建议分6步：1)先读01-05篇理解召回、融合与重排基础；2)读07、08篇掌握评测和预算；3)读17篇（父子检索）和09篇（多轮改写），影响最大；4)读06、10-12篇对比查询前处理；5)读13-15、18篇了解索引结构增强；6)最后读16、19、20篇学融合调参、性能和自主检索。",
+    "score": 1,
+    "judge_reason": "6步顺序、篇章编号、学习重点与参照答案完全一致，仅表述略有精简",
+    "expected": [
+      "00-overview"
+    ],
+    "hit_docs": [
+      "00-overview",
+      "00-overview",
+      "00-overview",
+      "12-metadata-filtering",
+      "17-parent-child-retrieval"
+    ]
+  },
+  {
+    "query": "离线评测常用的指标有哪些",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "离线评测常用指标包括：检索侧的 Recall@K（召回率）、Precision@K（精确率）、MRR（平均倒数排名）、MAP（平均精确率）、NDCG@K（综合排序指标），以及文档级指标；生成侧的忠实度、答案相关性、上下文相关性、上下文召回率等维度，常用 RAGAS 框架通过大模型打分评测。",
+    "oracle_answer": "片段级指标：Recall@K（召回率）、Precision@K（精确率）、MRR（平均倒数排名）、MAP（平均精确率）、NDCG@K（归一化折损累积增益）。文档级指标：DocumentRecall、DocumentMRR。生成侧指标：忠实度、答案相关性、上下文相关性、上下文召回率。还包括无答案准确率。",
+    "score": 1,
+    "judge_reason": "检索答案覆盖了参照答案中的核心指标：检索侧的Recall@K、Precision@K、MRR、MAP、NDCG@K和文档级指标，生成侧的忠实度、答案相关性、上下文相关性、上下文召回率，关键事实一致",
+    "expected": [
+      "07-offline-evaluation"
+    ],
+    "hit_docs": [
+      "07-offline-evaluation",
+      "07-offline-evaluation",
+      "07-offline-evaluation",
+      "00-overview",
+      "02-keyword-recall-bm25"
+    ]
+  },
+  {
+    "query": "X100 Pro 和 X200 Lite 的表带能通用吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "可以通用。两款手表均采用 20mm 标准接口，配件价格表中明确说明 20mm 硅胶表带、氟橡胶表带和米兰尼斯金属表带适用于 X100-PRO 与 X200-LITE。",
+    "oracle_answer": "能通用。文档明确说明20mm硅胶表带、氟橡胶表带和米兰尼斯金属表带适用于X100-PRO与X200-LITE，均为20mm标准接口。",
+    "score": 1,
+    "judge_reason": "检索答案正确回答了通用性问题，关键事实（20mm标准接口、三种表带类型适用于两款型号）与参照答案完全一致",
+    "expected": [
+      "accessories-price"
+    ],
+    "hit_docs": [
+      "accessories-price",
+      "x100-pro-manual",
+      "x200-lite-manual",
+      "x100-pro-manual",
+      "x200-lite-manual"
+    ]
+  },
+  {
+    "query": "孩子发烧能参考成人的退烧药剂量吗",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "不能。儿童用药必须按体重计算剂量，不能用年龄估算，更不能使用成人药减半。应使用儿童专用剂型，并严格对照说明书按体重给药。布洛芬适用于6个月以上儿童，剂量为10mg/kg/次，每6-8小时一次。",
+    "oracle_answer": "不能。儿童必须按体重对照说明书给药，不能参考成人剂量。对乙酰氨基酚适用于3个月以上儿童,布洛芬适用于6个月以上儿童。任何儿童用药前都应核对剂量,避免凭感觉给药。",
+    "score": 1,
+    "judge_reason": "检索答案正确回答了核心问题（不能参照成人剂量），关键事实一致（必须按体重给药、布洛芬适用于6个月以上），并提供了额外准确的剂量信息",
+    "expected": [
+      "child-fever",
+      "otc-med-safety"
+    ],
+    "hit_docs": [
+      "child-fever",
+      "child-fever",
+      "common-cold-care",
+      "common-cold-care",
+      "child-fever"
+    ]
+  },
+  {
+    "query": "退货时优惠券和积分怎么返还",
+    "no_answer_expected": false,
+    "answerable": true,
+    "answerable_ok": true,
+    "answer": "退货时优惠券按实际抵扣规则返还：未过期的全额返还，已过期的现金部分按比例退回。积分方面，知识库未明确说明退货后积分如何处理，仅提到消费获得积分和积分过期规则。",
+    "oracle_answer": "优惠券按实际抵扣规则返还：未过期的全额返还，已过期的现金部分按比例退回。积分规则：消费退货后积分处理文档未明确说明，仅提到消费1元得1积分、评价奖励5积分。",
+    "score": 1,
+    "judge_reason": "检索答案完整准确回答了优惠券返还规则，并如实说明积分退货处理未明确，与参照答案一致",
+    "expected": [
+      "after-sales-policy",
+      "membership-benefits"
+    ],
+    "hit_docs": [
+      "after-sales-policy",
+      "membership-benefits",
+      "membership-benefits",
+      "after-sales-policy",
+      "subscription-vip-plan"
+    ]
+  },
+  {
+    "query": "公司下午茶报销标准是多少",
+    "no_answer_expected": true,
+    "answerable": false,
+    "answerable_ok": true,
+    "answer": "知识库未覆盖该问题",
+    "hit_docs": [
+      "company-handbook",
+      "remote-work-guide",
+      "starfall-guild-system",
+      "company-handbook",
+      "subscription-vip-plan"
+    ]
+  },
+  {
+    "query": "今天上证指数收盘多少点",
+    "no_answer_expected": true,
+    "answerable": false,
+    "answerable_ok": true,
+    "answer": "知识库未覆盖该问题",
+    "hit_docs": [
+      "08-context-budget-selection",
+      "00-overview",
+      "07-offline-evaluation",
+      "02-keyword-recall-bm25",
+      "08-context-budget-selection"
+    ]
+  },
+  {
+    "query": "杭州西湖附近哪家酒店性价比高",
+    "no_answer_expected": true,
+    "answerable": false,
+    "answerable_ok": true,
+    "answer": "知识库未覆盖该问题",
+    "hit_docs": [
+      "travel-hangzhou",
+      "subscription-vip-plan",
+      "remote-work-guide",
+      "08-context-budget-selection",
+      "subscription-vip-plan"
+    ]
+  }
+]

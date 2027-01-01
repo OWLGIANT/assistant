@@ -108,7 +108,9 @@ func (s *UserService) verifyRegistrationCode(emailAddr, code string) error {
 		return nil
 	}
 	if !s.EmailDeliveryAvailable() {
-		return ErrEmailUnavailable
+		// 邮件服务不可用时降级为免验证码注册，避免注册入口被完全卡死。
+		// 发码接口（SendEmailCode）仍会对用户明确提示服务不可用。
+		return nil
 	}
 	normalized := email.Normalize(code)
 	if normalized == "" {

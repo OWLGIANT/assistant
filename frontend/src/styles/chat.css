@@ -584,6 +584,33 @@ body.adm-overflow-hidden { overflow: hidden; }
   text-align: center;
 }
 
+/* 空态示例提示词 */
+.as-empty-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  max-width: 560px;
+  margin: 24px auto 0;
+}
+
+.as-empty-chip {
+  padding: 8px 14px;
+  border: 1px solid var(--spark-border);
+  border-radius: 999px;
+  background: var(--spark-bg-secondary, transparent);
+  font-size: 13px;
+  color: var(--spark-text-secondary);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.as-empty-chip:hover {
+  border-color: var(--spark-red, #e0483e);
+  color: var(--spark-text-primary);
+  transform: translateY(-1px);
+}
+
 /* 消息气泡 */
 .as-msg {
   display: flex;
