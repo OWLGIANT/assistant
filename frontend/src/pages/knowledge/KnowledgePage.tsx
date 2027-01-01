@@ -136,6 +136,13 @@ const UPLOAD_NUMBER_FIELDS: RetrievalNumberField[] = [
   { key: 'max_upload_mb', label: '单文件上传上限（MB）', min: 1, max: 200, hint: '保存后对后续上传立即生效' },
 ]
 
+const QUERY_EXAMPLES = [
+  '签收后七天还能退货吗？运费谁承担？',
+  '高血压患者日常要注意什么？',
+  '年费会员有哪些权益？',
+  '星陨大陆服务器维护到几点？',
+]
+
 const STATUS_DESCRIPTIONS: Record<KnowledgeDocumentStatus, string> = {
   queued: '稿件已保存，等待向量化',
   processing: '正在切分并生成向量',
@@ -484,6 +491,8 @@ export function KnowledgePage() {
   const [deleteConfirm, setDeleteConfirm] = useState(false)
 
   const [view, setView] = useState<'docs' | 'test' | 'eval' | 'settings'>('docs')
+  const [docQuery, setDocQuery] = useState('')
+  const [docStatusFilter, setDocStatusFilter] = useState<'all' | 'ready' | 'pending' | 'failed'>('all')
   const [samples, setSamples] = useState<Record<string, string[]>>({})
   const [vision, setVision] = useState(false)
   const [testedQuery, setTestedQuery] = useState('')
@@ -1012,6 +1021,14 @@ export function KnowledgePage() {
   const failedCount = documents.filter((item) => item.status === 'failed').length
   const queuedCount = documents.filter((item) => item.status === 'queued').length
   const processingCount = documents.filter((item) => item.status === 'processing').length
+  const docKeyword = docQuery.trim().toLowerCase()
+  const filteredDocuments = documents.filter((item) => {
+    if (docKeyword && !`${item.title} ${item.path}`.toLowerCase().includes(docKeyword)) return false
+    if (docStatusFilter === 'ready') return item.status === 'ready'
+    if (docStatusFilter === 'failed') return item.status === 'failed'
+    if (docStatusFilter === 'pending') return item.status === 'queued' || item.status === 'processing'
+    return true
+  })
 
   return (
     <div className="kb-root">
@@ -1200,15 +1217,44 @@ export function KnowledgePage() {
               {readyCount > 0 && <button className="kb-text-button" onClick={() => setView('test')}>用真实问题试检索 →</button>}
               <button className="kb-text-button" onClick={() => void refresh()}>刷新</button>
             </div>
+            {!loading && documents.length > 0 && (
+              <div className="kb-doc-toolbar">
+                <input
+                  className="kb-input kb-doc-search"
+                  placeholder="搜索标题或文件名…"
+                  aria-label="搜索文档"
+                  value={docQuery}
+                  onChange={(event) => setDocQuery(event.target.value)}
+                />
+                <div className="kb-doc-filters" role="group" aria-label="按状态筛选">
+                  {([
+                    ['all', '全部', documents.length],
+                    ['ready', '已就绪', readyCount],
+                    ['pending', '处理中', queuedCount + processingCount],
+                    ['failed', '失败', failedCount],
+                  ] as const).map(([key, label, count]) => (
+                    <button
+                      key={key}
+                      className={`kb-doc-filter${docStatusFilter === key ? ' kb-doc-filter-active' : ''}`}
+                      onClick={() => setDocStatusFilter(key)}
+                    >
+                      {label} {count}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {loading ? (
               <div className="kb-empty">加载中…</div>
             ) : documents.length === 0 ? (
               <div className="kb-empty">
                 {canManageSelectedKb ? '上传文档或文件夹，索引就绪后即可试检索。' : '该知识库暂无资料。'}
               </div>
+            ) : filteredDocuments.length === 0 ? (
+              <div className="kb-empty">没有匹配的文档，换个关键词或筛选条件试试。</div>
             ) : (
               <div className="kb-doc-list">
-                {documents.map((document) => (
+                {filteredDocuments.map((document) => (
                   <KnowledgeDocumentRow key={document.id} document={document}
                     selected={selectedId === document.id} canManage={canManageSelectedKb}
                     action={fileActions[document.id]} error={fileErrors[document.id]}
@@ -1474,9 +1520,12 @@ export function KnowledgePage() {
               <span className="kb-panel-subtitle">新上传文档的默认切分方式</span>
             </div>
             <p className="kb-param-tip">
-              调整后直接上传，或保存为后续新文档默认值；不会重建已有文档。原始文件会备份到数据库，可在详情中从源文件重新解析。
+              已预置实测推荐的切片参数，一般无需调整；需要时展开修改，保存后作为后续新文档的默认值，不会重建已有文档。
             </p>
-            <IngestParameterForm value={uploadParameters} onChange={setUploadParameters} />
+            <details className="kb-advanced-settings">
+              <summary>切片参数（推荐预设，一般无需修改）</summary>
+              <IngestParameterForm value={uploadParameters} onChange={setUploadParameters} />
+            </details>
             <div className="kb-default-actions">
               <span>
                 当前：{uploadParameters.chunk_size} 字 / 重叠 {uploadParameters.chunk_overlap} 字 / H{uploadParameters.heading_level}
@@ -1682,9 +1731,17 @@ export function KnowledgePage() {
               className="kb-textarea kb-search-input"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="例如：签收后七天还能退货吗？运费谁承担？"
+              placeholder="用平时用户会问的方式输入，例如：签收后七天还能退货吗？运费谁承担？"
               rows={3}
             />
+            <div className="kb-query-chips">
+              <span>试试：</span>
+              {QUERY_EXAMPLES.map((example) => (
+                <button key={example} className="kb-query-chip" onClick={() => setQuery(example)}>
+                  {example}
+                </button>
+              ))}
+            </div>
             <div className="kb-search-options-row">
               <button
                 className="kb-button kb-button-primary"
@@ -1693,7 +1750,7 @@ export function KnowledgePage() {
               >
                 {searching ? '检索中…' : '测试检索'}
               </button>
-              <span className="kb-param-tip">结果会展示召回通道、相似度与重排分数，可勾选片段生成测评标注。</span>
+              <span className="kb-param-tip">结果会展示召回通道、相似度与重排分数，勾选片段即可生成测评标注。</span>
             </div>
             <details className="kb-advanced-settings">
               <summary>调参诊断（可选，默认使用系统策略）</summary>
@@ -1749,7 +1806,18 @@ export function KnowledgePage() {
                   <button className="kb-button" onClick={() => setView('eval')}>测评草稿 ({Object.keys(samples).length}) →</button>
                 </div>
                 <div className="kb-search-summary">
-                  状态：{searchResult.status} · 最大条数 {searchResult.top_k} · 向量召回阈值 {typeof searchResult.min_similarity === 'number' ? searchResult.min_similarity.toFixed(2) : '关闭/系统策略'} · 模型 {searchResult.query_embedding_model || '未配置'}
+                  {searchResult.status === 'hits'
+                    ? `命中 ${searchResult.chunks.length} 个相关片段`
+                    : searchResult.status === 'no_match'
+                      ? '没有足够相关的片段'
+                      : searchResult.status === 'empty'
+                        ? '未返回片段'
+                        : searchResult.status === 'disabled'
+                          ? '知识库检索未启用'
+                          : searchResult.status === 'error'
+                            ? '检索出错'
+                            : `状态：${searchResult.status}`}
+                  {' · '}最多返回 {searchResult.top_k} 条 · 向量阈值 {typeof searchResult.min_similarity === 'number' ? searchResult.min_similarity.toFixed(2) : '系统默认'} · 模型 {searchResult.query_embedding_model || '未配置'}
                 </div>
                 {searchResult.error && (
                   <div className="kb-search-error" role="alert">
@@ -1773,7 +1841,11 @@ export function KnowledgePage() {
                         : searchResult.pipeline.rerank_enabled ? '未完成，保留 RRF 顺序' : '未启用'}
                     </span>
                     {searchResult.pipeline.rerank_error && (
-                      <span className="kb-pipeline-error">{searchResult.pipeline.rerank_error}</span>
+                      <span className="kb-pipeline-error" title={searchResult.pipeline.rerank_error}>
+                        {/404|page not found|not found/i.test(searchResult.pipeline.rerank_error)
+                          ? '重排服务未就绪（接口 404），本次按 RRF 排序返回'
+                          : '重排暂不可用，本次按 RRF 排序返回'}
+                      </span>
                     )}
                   </div>
                 )}

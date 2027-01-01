@@ -83,6 +83,12 @@ export function EvaluationSection({ userId, knowledgeBaseId, knowledgeBaseName, 
     try {
       const result = await listEvaluationDatasets(userId, knowledgeBaseId ?? undefined)
       setDatasets(result.items)
+      // 有测评集时默认选中第一个，避免用户找不到「运行测评」入口
+      setSelectedDatasetId((current) => {
+        if (current && result.items.some((item) => item.id === current)) return current
+        if (!result.items.length) return null
+        return result.items[0].id
+      })
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载测评集失败')
     } finally {
@@ -308,9 +314,11 @@ export function EvaluationSection({ userId, knowledgeBaseId, knowledgeBaseName, 
 
       <div className="kb-eval-datasets">
         <div className="kb-eval-section-title">1 · 标注样本 ({draft.length})
-          <button className="kb-button" onClick={() => onTest('')}>去检索并标注</button>
+          <button className="kb-button" onClick={() => onTest('')}>去检索测试标注 →</button>
         </div>
-        <p className="kb-field-hint">勾选能回答问题的片段，或将缺少依据的问题标为无答案。草稿仅保留在当前知识库页面，切换知识库前请保存。</p>
+        <p className="kb-field-hint">{draft.length === 0
+          ? '还没有标注。在「检索测试」里输入真实问题，勾选能回答问题的片段（或标为无答案），就会生成这里的草稿，保存后即成为测评集。'
+          : '勾选能回答问题的片段，或将缺少依据的问题标为无答案。草稿仅保留在当前知识库页面，切换知识库前请保存。'}</p>
         {draft.map(([q, keys]) => <div key={q} className="kb-sample-actions">
           <strong>{q}</strong><span>{keys.length ? keys.join(' · ') : '无答案'}</span>
           <button className="kb-text-button" onClick={() => onTest(q)}>复查</button>
@@ -388,7 +396,7 @@ export function EvaluationSection({ userId, knowledgeBaseId, knowledgeBaseName, 
           <div className="kb-empty">加载中…</div>
         ) : datasets.length === 0 ? (
           <div className="kb-empty">
-            还没有测评集。上传 JSONL 文件即可开始批量测评。
+            还没有测评集。点击右上角「上传测评集」导入 JSONL 文件，或先用上面的「标注样本」生成。
           </div>
         ) : (
           <div className="kb-eval-dataset-list">

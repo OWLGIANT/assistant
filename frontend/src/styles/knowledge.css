@@ -1253,3 +1253,104 @@
 .kb-search-options-row .kb-param-tip {
   margin: 0;
 }
+
+/* 文档管理：搜索与状态筛选工具栏 */
+.kb-doc-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0 18px 12px;
+}
+.kb-doc-search {
+  flex: 1 1 220px;
+  max-width: 340px;
+}
+.kb-doc-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kb-doc-filter {
+  padding: 3px 10px;
+  border: 1px solid var(--spark-panel-border, #e5e5e5);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--spark-text-secondary);
+  cursor: pointer;
+}
+.kb-doc-filter:hover { background: var(--spark-panel-bg-hover, #f5f5f5); }
+.kb-doc-filter-active {
+  border-color: var(--spark-gold, #c9a227);
+  background: var(--spark-gold-dim, #faf3dd);
+  color: var(--spark-text-primary, #222);
+  font-weight: 600;
+}
+
+/* 文档行紧凑化：操作按钮收进右侧内联，列表一行一件 */
+.kb-document-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.kb-document-row .kb-doc-item {
+  flex: 1 1 0%;
+  width: auto;
+  min-width: 0;
+  padding: 10px 18px;
+  gap: 12px;
+}
+.kb-document-row .kb-doc-item:hover { padding-left: 18px; }
+.kb-document-row .kb-document-actions {
+  flex: 0 0 auto;
+  padding: 0 18px 0 0;
+  gap: 8px;
+  font-size: 12px;
+}
+.kb-document-row .kb-document-confirm,
+.kb-document-row .kb-document-error {
+  flex-basis: 100%;
+  padding: 0 18px 10px;
+}
+.kb-document-row .kb-doc-meta {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+.kb-doc-time {
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--spark-text-tertiary);
+}
+
+/* 检索测试：示例问题快捷入口 */
+.kb-query-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--spark-text-tertiary);
+}
+.kb-query-chip {
+  max-width: 100%;
+  padding: 4px 10px;
+  border: 1px solid var(--spark-panel-border, #e5e5e5);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 12px;
+  color: var(--spark-text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kb-query-chip:hover {
+  border-color: var(--spark-gold, #c9a227);
+  background: var(--spark-gold-dim, #faf3dd);
+  color: var(--spark-text-primary, #222);
+}

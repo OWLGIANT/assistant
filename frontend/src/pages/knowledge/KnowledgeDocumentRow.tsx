@@ -3,6 +3,13 @@ import type { KnowledgeDocument } from '@/types/knowledge'
 
 const labels = { queued: '等待索引', processing: '索引中', ready: '已就绪', failed: '索引失败' }
 
+function shortDate(value?: string): string {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
 interface Props {
   document: KnowledgeDocument
   selected: boolean
@@ -27,6 +34,7 @@ export function KnowledgeDocumentRow({ document, selected, canManage, action, er
         <span className="kb-doc-meta">
           <span className={`kb-status kb-status-${document.status}`}>{labels[document.status]}</span>
           <span>{document.chunk_count} 片段</span>
+          {document.updated_at && <span className="kb-doc-time">{shortDate(document.updated_at)}</span>}
         </span>
       </button>
       {canManage && <div className="kb-document-actions">
@@ -35,7 +43,7 @@ export function KnowledgeDocumentRow({ document, selected, canManage, action, er
         {document.has_source && <button className="kb-text-button" disabled={busy}
           title="重新解析这个文件的原始内容，并重建索引"
           onClick={() => setConfirmReload(true)}>{action === 'reload' ? '重载中…' : '从源文件重载'}</button>}
-        {!document.has_source && <span className="kb-hit-index">未保存源文件，可重新索引</span>}
+        {!document.has_source && <span className="kb-hit-index" title="该文档上传时未保留源文件，只能按当前内容重建索引">无源文件</span>}
       </div>}
       {confirmReload && canManage && <div className="kb-document-confirm">
         <span>将覆盖此文件已保存的校对稿，并按已保存参数重新索引。确认重载？</span>
