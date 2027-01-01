@@ -50,6 +50,10 @@ export interface EvaluationRun {
   error_message: string | null
   report: EvaluationReport | null
   created_at: string
+  // 列表接口 JOIN 出的核心指标（详情接口走 report 对象）
+  avg_recall_at_10?: number | null
+  avg_ndcg_at_10?: number | null
+  document_hit_rate?: number | null
 }
 
 // 测评配置快照

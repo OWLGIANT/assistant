@@ -468,7 +468,7 @@ type ListRunsRequest struct {
 
 // ListRunsResponse 列出测评任务响应。
 type ListRunsResponse struct {
-	Items []*store.EvaluationRun `json:"items"`
+	Items []*store.RunWithReport `json:"items"`
 	Total int64                  `json:"total"`
 }
 
@@ -493,10 +493,10 @@ func (s *EvaluationService) ListRuns(ctx context.Context, req *ListRunsRequest) 
 		return nil, fmt.Errorf("列出测评任务失败: %w", err)
 	}
 
-	// 转换为 EvaluationRun 切片（去掉报告字段）
-	items := make([]*store.EvaluationRun, len(runs))
+	// 保留列表查询 JOIN 出的核心指标，前端历史记录直接展示 Recall/nDCG/文档命中率
+	items := make([]*store.RunWithReport, len(runs))
 	for i, r := range runs {
-		items[i] = &r.EvaluationRun
+		items[i] = r
 	}
 
 	return &ListRunsResponse{

@@ -502,11 +502,11 @@ export function EvaluationSection({ userId, knowledgeBaseId, knowledgeBaseName, 
                         <span>{run.current_case} / {run.total_cases}</span>
                       </div>
                     )}
-                    {run.status === 'completed' && run.report && (
+                    {run.status === 'completed' && (run.report || run.avg_recall_at_10 != null) && (
                       <div className="kb-eval-run-metrics">
-                        <span>Recall@10: {formatPercent(run.report.avg_recall_at_10)}</span>
-                        <span>nDCG@10: {formatPercent(run.report.avg_ndcg_at_10)}</span>
-                        <span>文档命中: {formatPercent(run.report.document_hit_rate)}</span>
+                        <span>Recall@10: {formatPercent(run.report?.avg_recall_at_10 ?? run.avg_recall_at_10 ?? 0)}</span>
+                        <span>nDCG@10: {formatPercent(run.report?.avg_ndcg_at_10 ?? run.avg_ndcg_at_10 ?? 0)}</span>
+                        <span>文档命中: {formatPercent(run.report?.document_hit_rate ?? run.document_hit_rate ?? 0)}</span>
                       </div>
                     )}
                     {run.error_message && (

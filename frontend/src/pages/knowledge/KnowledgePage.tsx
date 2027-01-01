@@ -1504,6 +1504,11 @@ export function KnowledgePage() {
               <span>模型、维度和 API Key 由环境变量管理，不在页面回显或修改</span>
             </div>
 
+            <div className="kb-settings-banner">
+              ✓ 所有检索能力默认已启用（自适应召回、父子上下文、Rerank 精排、图谱召回），开箱即用。
+              参数均为实测标定的推荐预设值，<strong>无需日常调整</strong>；只有排查具体检索问题时才需要改动，改完立即生效、可随时改回默认。
+            </div>
+
             <div className="kb-settings-group">
               <div className="kb-settings-group-title">通用上下文策略</div>
               <div className="kb-switch-grid">
@@ -1511,25 +1516,28 @@ export function KnowledgePage() {
                 <label><input type="checkbox" checked={ragSettings.adaptive_retrieval_enabled} onChange={(e) => setRagSettings({ ...ragSettings, adaptive_retrieval_enabled: e.target.checked })} />对比/多实体问题自适应召回与覆盖</label>
                 <label><input type="checkbox" checked={ragSettings.parent_child_enabled} onChange={(e) => setRagSettings({ ...ragSettings, parent_child_enabled: e.target.checked })} />父子检索：命中片段所在文档补充整篇或章节后再交给模型</label>
               </div>
-              <div className="kb-param-grid">
-                {FINAL_NUMBER_FIELDS.map((field) => (
-                  <label className="kb-field" key={field.key} title={field.hint}>
-                    <span className="kb-field-label">{field.label}</span>
-                    <input
-                      className="kb-input"
-                      type="number"
-                      min={field.min}
-                      max={field.max}
-                      step={field.step ?? 1}
-                      value={ragSettings[field.key]}
-                      onChange={(e) => updateRagNumber(field.key, e.target.value)}
-                    />
-                    <span className="kb-field-hint">{field.hint}</span>
-                  </label>
-                ))}
-              </div>
               <details className="kb-advanced-settings">
-                <summary>高级召回 / 融合参数（通常保持默认）</summary>
+                <summary>高级参数（推荐预设，一般无需修改）</summary>
+                <div className="kb-param-grid">
+                  {FINAL_NUMBER_FIELDS.map((field) => (
+                    <label className="kb-field" key={field.key} title={field.hint}>
+                      <span className="kb-field-label">{field.label}</span>
+                      <input
+                        className="kb-input"
+                        type="number"
+                        min={field.min}
+                        max={field.max}
+                        step={field.step ?? 1}
+                        value={ragSettings[field.key]}
+                        onChange={(e) => updateRagNumber(field.key, e.target.value)}
+                      />
+                      <span className="kb-field-hint">{field.hint}</span>
+                    </label>
+                  ))}
+                </div>
+              </details>
+              <details className="kb-advanced-settings">
+                <summary>召回通道参数（通常保持默认）</summary>
                 <div className="kb-switch-grid">
                   <label><input type="checkbox" checked={ragSettings.hybrid_enabled} onChange={(e) => setRagSettings({ ...ragSettings, hybrid_enabled: e.target.checked })} />关键词召回</label>
                   <label>
@@ -1567,7 +1575,9 @@ export function KnowledgePage() {
               <div className="kb-switch-grid">
                 <label><input type="checkbox" checked={ragSettings.rerank_enabled} onChange={(e) => setRagSettings({ ...ragSettings, rerank_enabled: e.target.checked })} />启用 rerank；失败时保留 RRF 顺序</label>
               </div>
-              <div className="kb-param-grid">
+              <details className="kb-advanced-settings">
+                <summary>Rerank 服务参数（服务端地址由环境变量提供，一般无需修改）</summary>
+                <div className="kb-param-grid">
                 {RERANK_NUMBER_FIELDS.map((field) => (
                   <label className="kb-field" key={field.key} title={field.hint}>
                     <span className="kb-field-label">{field.label}</span>
@@ -1598,7 +1608,8 @@ export function KnowledgePage() {
                   <input className="kb-input" type="number" min={1} max={120} value={ragSettings.rerank_timeout} onChange={(e) => setRagSettings({ ...ragSettings, rerank_timeout: Number(e.target.value) })} />
                   <span className="kb-field-hint">超时或接口异常不会阻断聊天</span>
                 </label>
-              </div>
+                </div>
+              </details>
             </div>
 
             <div className="kb-settings-group">
@@ -1618,20 +1629,23 @@ export function KnowledgePage() {
                 <label><input type="checkbox" checked={ragSettings.graph_enabled} onChange={(e) => setRagSettings({ ...ragSettings, graph_enabled: e.target.checked })} />启用图谱召回与索引</label>
                 <label><input type="checkbox" disabled={!ragSettings.graph_enabled} checked={ragSettings.graph_llm_enabled} onChange={(e) => setRagSettings({ ...ragSettings, graph_llm_enabled: e.target.checked })} />索引时使用 LLM 抽取实体关系</label>
               </div>
-              <div className="kb-param-grid">
-                {GRAPH_NUMBER_FIELDS.map((field) => (
-                  <label className="kb-field" key={field.key} title={field.hint}>
-                    <span className="kb-field-label">{field.label}</span>
-                    <input className="kb-input" type="number" min={field.min} max={field.max} step={field.step ?? 1} value={ragSettings[field.key]} onChange={(e) => updateRagNumber(field.key, e.target.value)} />
-                    <span className="kb-field-hint">{field.hint}</span>
-                  </label>
-                ))}
-              </div>
-              <p className="kb-param-tip">启用图谱后默认使用本地共现。开启 LLM 抽取会产生额外费用。修改这里不会自动重建已有文档，可对文档点击“重新索引”或运行图谱回填命令。</p>
+              <details className="kb-advanced-settings">
+                <summary>图谱参数（一般无需修改）</summary>
+                <div className="kb-param-grid">
+                  {GRAPH_NUMBER_FIELDS.map((field) => (
+                    <label className="kb-field" key={field.key} title={field.hint}>
+                      <span className="kb-field-label">{field.label}</span>
+                      <input className="kb-input" type="number" min={field.min} max={field.max} step={field.step ?? 1} value={ragSettings[field.key]} onChange={(e) => updateRagNumber(field.key, e.target.value)} />
+                      <span className="kb-field-hint">{field.hint}</span>
+                    </label>
+                  ))}
+                </div>
+              </details>
+              <p className="kb-param-tip">启用图谱后默认使用本地共现。开启 LLM 抽取会产生额外费用。修改这里不会自动重建已有文档，可对文档点击"重新索引"或运行图谱回填命令。</p>
             </div>
 
-            <div className="kb-settings-group">
-              <div className="kb-settings-group-title">上传限制</div>
+            <details className="kb-advanced-settings">
+              <summary>上传限制（一般保持默认）</summary>
               <div className="kb-param-grid">
                 {UPLOAD_NUMBER_FIELDS.map((field) => (
                   <label className="kb-field" key={field.key} title={field.hint}>
@@ -1641,7 +1655,7 @@ export function KnowledgePage() {
                   </label>
                 ))}
               </div>
-            </div>
+            </details>
 
             <div className="kb-save-row kb-rag-save-row">
               <span>配置改动后自动保存（防抖 1 秒），下一次检索立即生效；图谱索引按知识库所有者配置执行</span>
@@ -1671,46 +1685,7 @@ export function KnowledgePage() {
               placeholder="例如：签收后七天还能退货吗？运费谁承担？"
               rows={3}
             />
-            <div className="kb-search-options">
-              <label>
-                本次最大条数
-                <input
-                  className="kb-input"
-                  type="number"
-                  min={1}
-                  max={50}
-                  value={topK}
-                  placeholder="默认 8"
-                  onChange={(event) => setTopK(event.target.value)}
-                />
-              </label>
-              <label>
-                临时向量阈值
-                <input
-                  className="kb-input"
-                  value={similarity}
-                  onChange={(event) => setSimilarity(event.target.value)}
-                  placeholder="留空走系统策略"
-                />
-              </label>
-              <label>
-                临时 Rerank 分
-                <input
-                  className="kb-input"
-                  value={rerankScore}
-                  onChange={(event) => setRerankScore(event.target.value)}
-                  placeholder="留空走系统策略"
-                />
-              </label>
-              <label className="kb-search-plan-toggle">
-                <input
-                  type="checkbox"
-                  checked={useLLMQueryPlan}
-                  onChange={(event) => setUseLLMQueryPlan(event.target.checked)}
-                  disabled={searching}
-                />
-                LLM 查询计划
-              </label>
+            <div className="kb-search-options-row">
               <button
                 className="kb-button kb-button-primary"
                 onClick={() => void handleSearch()}
@@ -1718,8 +1693,53 @@ export function KnowledgePage() {
               >
                 {searching ? '检索中…' : '测试检索'}
               </button>
+              <span className="kb-param-tip">结果会展示召回通道、相似度与重排分数，可勾选片段生成测评标注。</span>
             </div>
-            <p className="kb-param-tip">这里的条数、向量阈值和 Rerank 分数仅用于本次诊断，不会保存为正式聊天配置；正式默认值在“入库与检索设置”中。</p>
+            <details className="kb-advanced-settings">
+              <summary>调参诊断（可选，默认使用系统策略）</summary>
+              <div className="kb-search-options">
+                <label>
+                  本次最大条数
+                  <input
+                    className="kb-input"
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={topK}
+                    placeholder="默认 8"
+                    onChange={(event) => setTopK(event.target.value)}
+                  />
+                </label>
+                <label>
+                  临时向量阈值
+                  <input
+                    className="kb-input"
+                    value={similarity}
+                    onChange={(event) => setSimilarity(event.target.value)}
+                    placeholder="留空走系统策略"
+                  />
+                </label>
+                <label>
+                  临时 Rerank 分
+                  <input
+                    className="kb-input"
+                    value={rerankScore}
+                    onChange={(event) => setRerankScore(event.target.value)}
+                    placeholder="留空走系统策略"
+                  />
+                </label>
+                <label className="kb-search-plan-toggle">
+                  <input
+                    type="checkbox"
+                    checked={useLLMQueryPlan}
+                    onChange={(event) => setUseLLMQueryPlan(event.target.checked)}
+                    disabled={searching}
+                  />
+                  LLM 查询计划
+                </label>
+              </div>
+              <p className="kb-param-tip">这里的条数、向量阈值和 Rerank 分数仅用于本次诊断，不会保存为正式聊天配置；正式默认值在"入库与检索设置"中。</p>
+            </details>
 
             {searchResult && (
               <div className="kb-search-result" ref={searchResultRef}>

@@ -1228,3 +1228,28 @@
   .kb-library-select .kb-input { min-width: 0; }
   .kb-library-select { width: 100%; }
 }
+
+/* 设置页：能力说明横幅 */
+.kb-settings-banner {
+  margin: 12px 0 4px;
+  padding: 10px 14px;
+  border: 1px solid var(--spark-border-light, #e5e5e5);
+  border-left: 3px solid var(--spark-green, #22a55f);
+  border-radius: 8px;
+  background: var(--spark-bg-subtle, #f6fbf7);
+  font-size: 12.5px;
+  line-height: 20px;
+  color: var(--spark-text-secondary);
+}
+
+/* 检索测试：主操作行 */
+.kb-search-options-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.kb-search-options-row .kb-param-tip {
+  margin: 0;
+}
