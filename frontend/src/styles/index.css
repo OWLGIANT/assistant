@@ -60,3 +60,35 @@ select {
   background: var(--spark-panel-bg, rgba(0, 0, 0, 0.05));
   color: var(--spark-text-secondary, #888);
 }
+
+/* 375 宽度下 logo + 版本徽标 + 自动检索按钮会挤出视口，窄屏隐藏次要版本信息 */
+@media (max-width: 480px) {
+  .as-version-pill { display: none; }
+}
+
+/* 路由懒加载整页占位 */
+.app-page-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--spark-bg);
+  color: var(--spark-text-secondary);
+  font-size: 13px;
+}
+.app-page-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--spark-panel-border-strong);
+  border-top-color: var(--spark-gold);
+  border-radius: 50%;
+  animation: app-page-spin 0.8s linear infinite;
+}
+@keyframes app-page-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-page-spinner { animation-duration: 1.6s; }
+}

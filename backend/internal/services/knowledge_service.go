@@ -85,7 +85,7 @@ func (s *KnowledgeService) EnsureDefaultKB(userID string) (int64, error) {
 	return s.store.EnsureDefaultKnowledgeBase(ActorUserID(userID))
 }
 
-// GetRuntimeInfo 查看 Embedding 模型与维度。
+// GetRuntimeInfo 查看 Embedding 模型与维度，以及精排服务是否具备独立端点。
 func (s *KnowledgeService) GetRuntimeInfo() map[string]interface{} {
 	return map[string]interface{}{
 		"vision_model":         s.cfg.KnowledgeVisionModel,
@@ -93,7 +93,19 @@ func (s *KnowledgeService) GetRuntimeInfo() map[string]interface{} {
 		"embedding_provider":   s.cfg.EmbeddingProvider,
 		"embedding_model":      s.cfg.EmbeddingModel,
 		"embedding_dimensions": s.cfg.EmbeddingDimensions,
+		"rerank_configured":    s.rerankConfigured(),
+		"rerank_model":         s.cfg.RerankModel,
 	}
+}
+
+// rerankConfigured 判断服务端是否配置了可用的独立精排端点。
+// Ollama 只有 Embedding 接口，不支持 /rerank，不能复用为精排服务。
+func (s *KnowledgeService) rerankConfigured() bool {
+	if strings.TrimSpace(s.cfg.RerankBaseURL) != "" {
+		return true
+	}
+	provider := strings.ToLower(strings.TrimSpace(s.cfg.EmbeddingProvider))
+	return provider != "ollama" && strings.TrimSpace(s.cfg.EmbeddingBaseURL) != ""
 }
 
 // ListBases 列出可见知识库。

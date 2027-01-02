@@ -301,6 +301,12 @@ func (r *Retriever) rerankCandidates(ctx context.Context, query string, rows []s
 	rerankClient := llm.NewRerankClientWithSettings(
 		r.cfg, prep.settings.RerankBaseURL, prep.settings.RerankModel, prep.settings.RerankTimeout,
 	)
+	if !rerankClient.Configured() {
+		// 未配置独立精排服务时直接保留 RRF 顺序，不再发起注定失败的 HTTP 请求。
+		prep.pipeline.RerankError = "rerank service not configured"
+		rerankTrace.Error = prep.pipeline.RerankError
+		return rows
+	}
 	docs := make([]string, len(rows))
 	for i, row := range rows {
 		docs[i] = row.Section + "\n" + row.Content

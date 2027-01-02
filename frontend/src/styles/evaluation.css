@@ -563,51 +563,38 @@
   color: var(--text-tertiary);
 }
 
-/* 状态样式 */
-.kb-status {
-  padding: 0.25rem 0.75rem;
-  border-radius: 12px;
-  font-size: 0.75rem;
+/* 测评任务状态：独立类名，不与文档/知识库状态标签混用 */
+.kb-eval-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
   font-weight: 500;
+  line-height: 1.4;
   white-space: nowrap;
 }
 
-.kb-status-ready {
-  background: var(--success-bg);
-  color: var(--success-color);
+.kb-eval-status-completed {
+  background: var(--success-bg, var(--spark-green-bg));
+  color: var(--success-color, var(--spark-green));
 }
 
-.kb-status-processing {
-  background: var(--warning-bg);
-  color: var(--warning-color);
+.kb-eval-status-pending,
+.kb-eval-status-running {
+  background: var(--spark-bg-deeper);
+  color: var(--spark-text-secondary);
 }
 
-.kb-status-failed {
-  background: var(--error-bg);
-  color: var(--error-color);
+.kb-eval-status-failed {
+  background: var(--error-bg, var(--spark-red-bg));
+  color: var(--error-color, var(--spark-red));
 }
 
 /* 辅助类 */
 .kb-green {
   color: var(--success-color);
-}
-
-.kb-text-button {
-  background: none;
-  border: none;
-  color: var(--primary-color);
-  cursor: pointer;
-  font-size: 0.875rem;
-  padding: 0.25rem 0.5rem;
-  text-decoration: none;
-}
-
-.kb-text-button:hover {
-  text-decoration: underline;
-}
-
-.kb-button-danger-text {
-  color: var(--error-color);
 }
 
 /* 分层统计 */
@@ -803,6 +790,22 @@
   font-size: 0.9rem;
   text-align: center;
   font-weight: 500;
+}
+
+/* 测评集元信息/指标整项换行，避免“125 条样本”“日期”被拆成两行 */
+.kb-eval-dataset-meta,
+.kb-eval-run-metrics,
+.kb-eval-run-meta {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.kb-eval-dataset-meta > span,
+.kb-eval-run-metrics > span,
+.kb-eval-run-meta > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 响应式 */

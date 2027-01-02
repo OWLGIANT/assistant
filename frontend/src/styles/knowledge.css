@@ -246,19 +246,42 @@
 }
 
 .kb-text-button {
-  padding: 2px 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 3px 8px;
   border: 0;
   border-radius: 6px;
   background: transparent;
   color: var(--spark-text-secondary);
   font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
   cursor: pointer;
   transition: color 0.15s ease, background 0.15s ease;
 }
 
-.kb-text-button:hover {
+.kb-text-button:hover:not(:disabled) {
   color: var(--spark-text-primary);
   background: var(--spark-panel-bg-hover);
+}
+.kb-text-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.kb-text-button:focus-visible {
+  outline: 2px solid var(--spark-gold);
+  outline-offset: 1px;
+}
+
+/* 知识库内复选框统一 24px，保证桌面端可点击区达标；移动端由外层 label 提供 44px 热区 */
+.kb-root input[type='checkbox'] {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  flex: none;
+  cursor: pointer;
 }
 
 .kb-doc-list {
@@ -359,6 +382,11 @@
   background: currentColor;
 }
 
+.kb-status-enabled { color: var(--spark-green); background: var(--spark-green-bg); }
+.kb-status-disabled {
+  color: var(--spark-text-secondary);
+  background: var(--spark-bg-deeper);
+}
 .kb-status-ready { color: var(--spark-green); background: var(--spark-green-bg); }
 .kb-status-failed { color: var(--spark-red); background: var(--spark-red-bg); }
 .kb-status-queued,
@@ -377,11 +405,12 @@
   50% { opacity: 0.25; }
 }
 
-.kb-search { padding-bottom: 16px; }
-.kb-search .kb-panel-title { margin-bottom: 14px; }
-.kb-search-input,
+/* 检索测试：统一用面板左右内边距对齐；避免 textarea 的 width:100% 叠加 margin 后溢出被裁切 */
+.kb-search { padding: 0 18px 16px; }
+.kb-search .kb-panel-title { margin: 0 -18px 14px; }
+.kb-search-input { margin: 0; }
 .kb-search-options,
-.kb-search-result { margin: 0 18px; }
+.kb-search-result { margin: 0; }
 
 .kb-field-label {
   display: block;
@@ -585,6 +614,13 @@
   flex-basis: 100%;
   color: var(--spark-red);
   background: var(--spark-red-bg);
+}
+.kb-pipeline-note {
+  flex-basis: 100%;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: var(--spark-amber, #8a5a00);
+  background: #fff7e6;
 }
 
 .kb-search-error,
@@ -1137,8 +1173,8 @@
   background: var(--spark-bg);
 }
 
-.kb-doc-list .kb-empty,
-.kb-search .kb-empty { margin: 14px 18px; }
+.kb-doc-list .kb-empty { margin: 14px 18px; }
+.kb-search .kb-empty { margin: 14px 0; }
 
 .kb-search .kb-empty,
 .kb-chunks .kb-empty {
@@ -1163,7 +1199,13 @@
 
 @media (max-width: 640px) {
   .kb-content { padding: 16px; }
+  .kb-root .hub-back { width: 44px; height: 44px; }
   .kb-header-hint { display: none; }
+  .kb-doc-filters {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
   .kb-summary { flex-wrap: wrap; gap: 12px; }
   .kb-summary > div { padding: 0 16px; border-right: 0; }
   .kb-summary > div:first-child { padding-left: 0; }
@@ -1186,6 +1228,7 @@
 }
 .kb-tabs { margin: 0 0 20px; padding: 0; border-bottom: 1px solid var(--spark-panel-border); gap: 24px; }
 .kb-tabs button {
+  min-width: 44px;
   padding: 14px 2px;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -1241,6 +1284,37 @@
   line-height: 20px;
   color: var(--spark-text-secondary);
 }
+.kb-settings-banner-warn {
+  border-left-color: var(--spark-amber, #b7791f);
+  background: #fffaf0;
+}
+.kb-warning-text { color: var(--spark-amber, #b7791f); }
+
+/* 列表/请求失败状态：给出错误原因和重试入口，不伪装成空数据 */
+.kb-error-state,
+.kb-state-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 14px 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--spark-red-border, #f0b4b4);
+  border-radius: 10px;
+  background: var(--spark-red-bg, #fff5f5);
+  color: var(--spark-text-primary);
+  font-size: 13px;
+}
+.kb-state-error { margin: 0 0 12px; }
+.kb-error-state strong,
+.kb-state-error strong { font-size: 13px; }
+.kb-error-state p,
+.kb-state-error p {
+  margin: 0;
+  color: var(--spark-text-secondary);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
 
 /* 检索测试：主操作行 */
 .kb-search-options-row {
@@ -1267,11 +1341,17 @@
   max-width: 340px;
 }
 .kb-doc-filters {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  width: fit-content;
+  max-width: 100%;
   gap: 6px;
 }
 .kb-doc-filter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 3px 10px;
   border: 1px solid var(--spark-panel-border, #e5e5e5);
   border-radius: 999px;
@@ -1353,4 +1433,83 @@
   border-color: var(--spark-gold, #c9a227);
   background: var(--spark-gold-dim, #faf3dd);
   color: var(--spark-text-primary, #222);
+}
+
+/* 窄屏：文档行改为上下结构，操作按钮另起一行，避免标题被挤没、meta 与操作重叠 */
+@media (max-width: 640px) {
+  .kb-library-bar {
+    gap: 10px 12px;
+    padding: 12px 16px;
+  }
+  .kb-library-actions {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    margin-left: 0;
+  }
+  .kb-document-row .kb-doc-item {
+    flex: 1 1 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 10px 16px;
+  }
+  .kb-document-row .kb-doc-item:hover { padding-left: 16px; }
+  .kb-document-row .kb-doc-meta {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    white-space: normal;
+  }
+  .kb-document-row .kb-document-actions {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+    padding: 0 16px 10px;
+  }
+  /* 触屏：主要按钮、Tab、筛选和输入框统一 44px 点击高度 */
+  .kb-button,
+  .kb-text-button,
+  .kb-tabs button,
+  .kb-doc-filter,
+  .kb-query-chip,
+  .kb-input,
+  .kb-textarea {
+    min-height: 44px;
+  }
+  .kb-text-button {
+    padding: 10px 12px;
+  }
+  .kb-tabs button {
+    display: inline-flex;
+    align-items: center;
+    padding: 10px 2px;
+  }
+  .kb-doc-filter,
+  .kb-query-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 10px 12px;
+  }
+  .kb-input,
+  .kb-textarea {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  .kb-switch-grid label,
+  .kb-param-switches label,
+  .kb-sample-actions,
+  .kb-search-plan-toggle,
+  .kb-hit-head label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+  }
+}
+
+/* 移动端：文档状态筛选 2×2 等宽排列，避免单行四格把“已就绪 51”挤成两行 */
+@media (max-width: 640px) {
+  .kb-root .kb-doc-filters {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
 }

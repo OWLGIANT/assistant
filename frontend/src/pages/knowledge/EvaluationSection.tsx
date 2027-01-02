@@ -41,6 +41,7 @@ export function EvaluationSection({ userId, knowledgeBaseId, knowledgeBaseName, 
   // 测评集状态
   const [datasets, setDatasets] = useState<EvaluationDataset[]>([])
   const [loadingDatasets, setLoadingDatasets] = useState(false)
+  const [datasetsError, setDatasetsError] = useState('')
   const [uploadingDataset, setUploadingDataset] = useState(false)
   const [showUploadForm, setShowUploadForm] = useState(false)
   const [newDatasetName, setNewDatasetName] = useState('')
@@ -49,6 +50,7 @@ export function EvaluationSection({ userId, knowledgeBaseId, knowledgeBaseName, 
   // 测评任务状态
   const [runs, setRuns] = useState<EvaluationRun[]>([])
   const [loadingRuns, setLoadingRuns] = useState(false)
+  const [runsError, setRunsError] = useState('')
   const [selectedDatasetId, setSelectedDatasetId] = useState<number | null>(null)
   const [creatingRun, setCreatingRun] = useState(false)
 
@@ -83,6 +85,7 @@ export function EvaluationSection({ userId, knowledgeBaseId, knowledgeBaseName, 
     try {
       const result = await listEvaluationDatasets(userId, knowledgeBaseId ?? undefined)
       setDatasets(result.items)
+      setDatasetsError('')
       // 有测评集时默认选中第一个，避免用户找不到「运行测评」入口
       setSelectedDatasetId((current) => {
         if (current && result.items.some((item) => item.id === current)) return current
@@ -90,7 +93,7 @@ export function EvaluationSection({ userId, knowledgeBaseId, knowledgeBaseName, 
         return result.items[0].id
       })
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载测评集失败')
+      setDatasetsError(err instanceof Error ? err.message : '加载测评集失败')
     } finally {
       setLoadingDatasets(false)
     }
@@ -106,8 +109,9 @@ export function EvaluationSection({ userId, knowledgeBaseId, knowledgeBaseName, 
         limit: 20,
       })
       setRuns(result.items)
+      setRunsError('')
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载测评任务失败')
+      setRunsError(err instanceof Error ? err.message : '加载测评任务失败')
     } finally {
       setLoadingRuns(false)
     }
@@ -309,8 +313,8 @@ export function EvaluationSection({ userId, knowledgeBaseId, knowledgeBaseName, 
         <span className="kb-panel-subtitle">批量测评检索效果 · 追踪指标变化</span>
       </div>
 
-      {notice && <div className="kb-notice">{notice}</div>}
-      {error && <div className="kb-error">{error}</div>}
+      {notice && <div className="kb-notice" role="status">{notice}</div>}
+      {error && <div className="kb-error" role="alert">{error}</div>}
 
       <div className="kb-eval-datasets">
         <div className="kb-eval-section-title">1 · 标注样本 ({draft.length})
@@ -394,6 +398,12 @@ export function EvaluationSection({ userId, knowledgeBaseId, knowledgeBaseName, 
 
         {loadingDatasets ? (
           <div className="kb-empty">加载中…</div>
+        ) : datasetsError ? (
+          <div className="kb-error-state" role="alert">
+            <strong>测评集加载失败</strong>
+            <p>{datasetsError}</p>
+            <button className="kb-button" onClick={() => void loadDatasets()}>重试</button>
+          </div>
         ) : datasets.length === 0 ? (
           <div className="kb-empty">
             还没有测评集。点击右上角「上传测评集」导入 JSONL 文件，或先用上面的「标注样本」生成。
@@ -479,6 +489,12 @@ export function EvaluationSection({ userId, knowledgeBaseId, knowledgeBaseName, 
 
         {loadingRuns ? (
           <div className="kb-empty">加载中…</div>
+        ) : runsError ? (
+          <div className="kb-error-state" role="alert">
+            <strong>测评历史加载失败</strong>
+            <p>{runsError}</p>
+            <button className="kb-button" onClick={() => void loadRuns()}>重试</button>
+          </div>
         ) : runs.length === 0 ? (
           <div className="kb-empty">还没有测评任务</div>
         ) : (
@@ -500,7 +516,7 @@ export function EvaluationSection({ userId, knowledgeBaseId, knowledgeBaseName, 
                   <div className="kb-eval-run-main" onClick={() => handleViewRun(run.id)}>
                     <div className="kb-eval-run-head">
                       <strong>{dataset?.name ?? `测评集 #${run.dataset_id}`}</strong>
-                      <span className={`kb-status kb-status-${run.status === 'completed' ? 'ready' : run.status === 'failed' ? 'failed' : 'processing'}`}>
+                      <span className={`kb-eval-status kb-eval-status-${run.status}`}>
                         {statusLabel}
                       </span>
                     </div>
@@ -1063,7 +1079,7 @@ export function EvaluationSection({ userId, knowledgeBaseId, knowledgeBaseName, 
               </div>
             </div>
           ) : selectedRun.status === 'failed' ? (
-            <div className="kb-error">
+            <div className="kb-error" role="alert">
               测评失败: {selectedRun.error_message}
             </div>
           ) : (

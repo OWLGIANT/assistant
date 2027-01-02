@@ -124,6 +124,9 @@ export interface KnowledgeRuntimeInfo {
   embedding_configured: boolean
   embedding_model: string
   embedding_dimensions: number
+  embedding_provider?: string
+  rerank_configured?: boolean
+  rerank_model?: string
 }
 
 export interface KnowledgeSearchHit {

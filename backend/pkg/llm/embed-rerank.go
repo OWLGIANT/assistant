@@ -173,6 +173,8 @@ func NewRerankClient(cfg *config.Settings) *RerankClient {
 
 // NewRerankClientWithSettings 创建 Rerank 客户端，允许用户级检索设置覆盖环境配置。
 // 配置优先级：用户传入 > cfg.Rerank* > cfg.Embedding* > cfg.LLM*（逐级降级）。
+// Ollama 只提供 Embedding/对话接口，不支持 /rerank，因此不把 Embedding 地址回退给精排，
+// 避免每次检索都向 Ollama 发一个必 404 的请求再白等一次失败。
 func NewRerankClientWithSettings(cfg *config.Settings, baseURL, model string, timeoutSeconds float64) *RerankClient {
 	resolvedBaseURL := strings.TrimSpace(baseURL)
 	apiKey := ""
@@ -180,7 +182,8 @@ func NewRerankClientWithSettings(cfg *config.Settings, baseURL, model string, ti
 		if resolvedBaseURL == "" {
 			resolvedBaseURL = cfg.RerankBaseURL
 		}
-		if resolvedBaseURL == "" {
+		provider := strings.ToLower(strings.TrimSpace(cfg.EmbeddingProvider))
+		if resolvedBaseURL == "" && provider != "ollama" {
 			resolvedBaseURL = cfg.EmbeddingBaseURL
 		}
 		if strings.TrimSpace(model) == "" {
@@ -229,6 +232,11 @@ type rerankResponse struct {
 type RerankResult struct {
 	Index int     // 文档在原始列表中的索引
 	Score float64 // 相关性分数
+}
+
+// Configured 表示精排服务地址与密钥均已具备，可跳过无效请求。
+func (c *RerankClient) Configured() bool {
+	return c != nil && strings.TrimSpace(c.baseURL) != "" && strings.TrimSpace(c.apiKey) != ""
 }
 
 // Rerank 对候选文档进行精确打分，返回按分数降序排列的结果。

@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom'
 import { lazy, Suspense, type ReactNode } from 'react'
+import { PageLoading } from '@/components/PageLoading'
 import { RequireAuth } from '@/app/RequireAuth'
 import { LoginPage } from '@/pages/login/LoginPage'
 
@@ -20,7 +21,7 @@ const TasksPage = lazy(() => import('@/pages/tasks/TasksPage'))
 function protectedPage(page: ReactNode) {
   return (
     <RequireAuth>
-      <Suspense fallback={<div role="status">加载中…</div>}>{page}</Suspense>
+      <Suspense fallback={<PageLoading />}>{page}</Suspense>
     </RequireAuth>
   )
 }

@@ -183,6 +183,7 @@
 
 .lg-input {
   width: 100%;
+  min-height: 44px;
   padding: 11px 14px;
   border: 1px solid var(--spark-panel-border);
   border-radius: 10px;
@@ -257,6 +258,7 @@
 
 .lg-code-btn {
   flex-shrink: 0;
+  min-height: 44px;
   padding: 0 14px;
   border: 1px solid var(--spark-border);
   border-radius: 8px;
@@ -293,6 +295,7 @@
 
 .lg-submit {
   width: 100%;
+  min-height: 44px;
   padding: 12px 0;
   margin-top: 8px;
   border: none;
@@ -315,9 +318,10 @@
 
 .lg-reg {
   display: flex;
+  align-items: center;
   justify-content: center;
-  gap: 4px;
-  margin-top: 20px;
+  gap: 2px;
+  margin-top: 14px;
 }
 
 .lg-reg-text {
@@ -326,17 +330,28 @@
 }
 
 .lg-reg-link {
-  background: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 4px 8px;
   border: none;
-  padding: 0;
+  border-radius: 6px;
+  background: none;
   font-size: 12px;
   font-weight: 500;
+  line-height: 1.4;
   color: var(--spark-gold);
   cursor: pointer;
 }
 
 .lg-reg-link:hover {
   color: var(--spark-gold-highlight);
+  background: var(--spark-gold-dim);
+}
+.lg-reg-link:focus-visible {
+  outline: 2px solid var(--spark-gold);
+  outline-offset: 2px;
 }
 
 .lg-foot {
@@ -489,4 +504,6 @@
   .lg-brand { flex: none; padding: 20px; }
   .lg-hero, .lg-stats { display: none; }
   .lg-form-wrap { padding: 24px 20px; align-items: flex-start; }
+  .lg-reg { margin-top: 10px; }
+  .lg-reg-link { min-height: 44px; padding: 10px 12px; }
 }

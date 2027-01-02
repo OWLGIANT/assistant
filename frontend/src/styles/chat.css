@@ -196,8 +196,9 @@ body.adm-overflow-hidden { overflow: hidden; }
 }
 
 .as-session-checkbox {
-  width: 16px;
-  height: 16px;
+  width: 24px;
+  height: 24px;
+  margin: 0;
   cursor: pointer;
   flex-shrink: 0;
   accent-color: var(--spark-gold);
@@ -432,6 +433,7 @@ body.adm-overflow-hidden { overflow: hidden; }
 
 .as-kb-picker {
   position: relative;
+  flex: none;
   margin-left: auto;
 }
 
@@ -442,6 +444,7 @@ body.adm-overflow-hidden { overflow: hidden; }
   padding: 5px 12px;
   border-radius: 8px;
   font-size: 12px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -499,12 +502,20 @@ body.adm-overflow-hidden { overflow: hidden; }
 
 .as-kb-option {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) auto;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   padding: 8px;
   border-radius: 8px;
   font-size: 13px;
+  cursor: pointer;
+}
+
+.as-kb-option input[type='checkbox'] {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--spark-gold);
   cursor: pointer;
 }
 
@@ -894,10 +905,12 @@ body.adm-overflow-hidden { overflow: hidden; }
     overflow-y: auto;
   }
   .as-burger, .as-kb-button, .as-session, .as-new,
-  .as-composer-tools .as-model-trigger { min-height: 44px; }
+  .as-composer-tools .as-model-trigger,
+  .as-kb-secondary, .as-kb-primary { min-height: 44px; }
   .as-session-del, .as-composer-send { width: 44px; height: 44px; flex: none; }
   .as-composer-tools .as-model-trigger { min-width: 0; }
-  .as-composer-tools label { display: flex; align-items: center; min-height: 44px; }
+  .as-composer-tools label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+  .as-kb-option { min-height: 44px; }
   .as-msg-body { overflow-wrap: anywhere; }
 
   .as-content {

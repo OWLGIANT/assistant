@@ -170,6 +170,12 @@ function formatTraceNumber(value: number | null | undefined, digits = 4): string
   return typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : '—'
 }
 
+function rerankErrorText(message: string): string {
+  if (/not configured/i.test(message)) return '服务端未配置独立重排服务，本次按 RRF 排序返回'
+  if (/404|page not found|not found/i.test(message)) return '重排服务未就绪（接口 404），本次按 RRF 排序返回'
+  return '重排暂不可用，本次按 RRF 排序返回'
+}
+
 function traceCandidateTitle(candidate: {
   document_title?: string
   document_path?: string
@@ -433,6 +439,8 @@ export function KnowledgePage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const folderInputRef = useRef<HTMLInputElement>(null)
   const [bases, setBases] = useState<KnowledgeBase[]>([])
+  const [basesError, setBasesError] = useState('')
+  const [basesLoading, setBasesLoading] = useState(true)
   const [selectedKbId, setSelectedKbId] = useState<number | null>(null)
   const [showCreateKb, setShowCreateKb] = useState(false)
   const [newKbName, setNewKbName] = useState('')
@@ -442,6 +450,7 @@ export function KnowledgePage() {
   const [deletingKb, setDeletingKb] = useState(false)
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([])
   const [loading, setLoading] = useState(true)
+  const [docsError, setDocsError] = useState('')
   const [uploading, setUploading] = useState(false)
   const [uploadParameters, setUploadParameters] = useState<IngestParameters>({
     chunk_size: 700,
@@ -540,30 +549,36 @@ export function KnowledgePage() {
       if (kbId !== activeKb.current) return
       setDocuments(result.items)
       setAuditLogs(logs)
-      setError('')
+      setDocsError('')
     } catch (err) {
-      setError(errorMessage(err))
+      if (kbId !== activeKb.current) return
+      // 文档列表加载失败时单独记录，页面展示错误与重试，不再伪装成“暂无资料”空态
+      setDocsError(errorMessage(err))
     } finally {
       if (!silent) setLoading(false)
     }
   }, [userId, selectedKbId])
 
-  useEffect(() => {
-    let cancelled = false
-    async function loadBases() {
-      try {
-        const items = await listKnowledgeBases(userId)
-        if (cancelled) return
-        setBases(items)
-        setSelectedKbId((current) =>
-          current !== null && items.some((item) => item.id === current)
-            ? current
-            : items[0]?.id ?? null,
-        )
-      } catch (err) {
-        if (!cancelled) setError(errorMessage(err))
-      }
+  const loadBases = useCallback(async () => {
+    setBasesLoading(true)
+    setBasesError('')
+    try {
+      const items = await listKnowledgeBases(userId)
+      setBases(items)
+      setSelectedKbId((current) =>
+        current !== null && items.some((item) => item.id === current)
+          ? current
+          : items[0]?.id ?? null,
+      )
+    } catch (err) {
+      // 列表加载失败不能当成“还没有知识库”，否则会误导用户重复创建
+      setBasesError(errorMessage(err))
+    } finally {
+      setBasesLoading(false)
     }
+  }, [userId])
+
+  useEffect(() => {
     void loadBases()
     void getIngestDefaults(userId).then(setUploadParameters).catch(() => undefined)
     void getRAGSettings(userId).then((settings) => {
@@ -575,14 +590,14 @@ export function KnowledgePage() {
       setRagSettings(settings)
     }).catch(() => undefined)
     void getKnowledgeRuntimeInfo().then(setRuntimeInfo).catch(() => undefined)
-    return () => { cancelled = true }
-  }, [userId])
+  }, [userId, loadBases])
 
   useEffect(() => {
     setSamples({})
     setVision(false)
     setQuery('')
     setDocuments([])
+    setDocsError('')
     setView('docs')
     if (selectedKbId === null) {
       setDocuments([])
@@ -1030,6 +1045,11 @@ export function KnowledgePage() {
     return true
   })
 
+  const rerankUserConfigured = Boolean(ragSettings.rerank_base_url.trim())
+  const rerankAvailabilityKnown = runtimeInfo !== null && typeof runtimeInfo.rerank_configured === 'boolean'
+  const rerankConfigured = rerankUserConfigured || runtimeInfo?.rerank_configured === true
+  const rerankUnavailable = ragSettings.rerank_enabled && rerankAvailabilityKnown && !rerankConfigured
+
   return (
     <div className="kb-root">
       <div className="hub-header">
@@ -1050,7 +1070,7 @@ export function KnowledgePage() {
               }}
               disabled={uploading || searching || bases.length === 0}
             >
-              {bases.length === 0 && <option value="">暂无知识库</option>}
+              {bases.length === 0 && <option value="">{basesError ? '加载失败' : basesLoading ? '加载中…' : '暂无知识库'}</option>}
               {bases.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}{item.is_owner ? '' : '（公开）'}
@@ -1060,7 +1080,7 @@ export function KnowledgePage() {
           </label>
           {selectedKb && (
             <div className="kb-library-meta">
-              <span className={`kb-status ${selectedKb.enabled ? 'kb-status-ready' : 'kb-status-queued'}`}>
+              <span className={`kb-status ${selectedKb.enabled ? 'kb-status-enabled' : 'kb-status-disabled'}`}>
                 {selectedKb.enabled ? '已启用' : '已停用'}
               </span>
               <span>{selectedKb.visibility === 'public' ? '公开 · 所有人可检索' : '私有 · 仅自己可用'}</span>
@@ -1099,14 +1119,14 @@ export function KnowledgePage() {
                 )}
               </>
             )}
-            <button className="kb-button kb-button-primary" onClick={() => setShowCreateKb((value) => !value)}>
+            {!basesError && <button className="kb-button kb-button-primary" onClick={() => setShowCreateKb((value) => !value)}>
               新建知识库
-            </button>
+            </button>}
           </div>
         </section>
 
         {deleteKbConfirm && selectedKb && (
-          <div className="kb-error">
+          <div className="kb-error" role="alert">
             确认永久删除“{selectedKb.name}”？该库的 {documents.length} 份文档、全部向量片段，以及所有会话和 Agent 绑定都会一并删除，且不可恢复。
           </div>
         )}
@@ -1148,7 +1168,7 @@ export function KnowledgePage() {
             </button>)}
         </nav>
         {view === 'docs' && selectedKb && <>
-        <section className="kb-summary">
+        {!docsError && <section className="kb-summary">
           <div><strong>{documents.length}</strong><span>全部文档</span></div>
           <div><strong>{queuedCount}</strong><span>等待中</span></div>
           <div><strong>{processingCount}</strong><span>处理中</span></div>
@@ -1186,9 +1206,9 @@ export function KnowledgePage() {
             hidden
             onChange={(event) => void handleUpload(event.target.files)}
           />
-        </section>
+        </section>}
 
-        {runtimeInfo?.vision_model && canManageSelectedKb && <label className="kb-sample-actions">
+        {!docsError && runtimeInfo?.vision_model && canManageSelectedKb && <label className="kb-sample-actions">
           <input type="checkbox" checked={vision} onChange={e => setVision(e.target.checked)} />使用 {runtimeInfo.vision_model} 识别图表（上传和重新解析会发送原图给模型，可能收费）
         </label>}
         <p className="kb-format-hint">
@@ -1196,16 +1216,23 @@ export function KnowledgePage() {
         </p>
 
         </>}
-        {notice && <div className="kb-notice">{notice}</div>}
-        {error && <div className="kb-error">{error}</div>}
+        {notice && <div className="kb-notice" role="status">{notice}</div>}
+        {error && <div className="kb-error" role="alert">{error}</div>}
         {rejected.length > 0 && (
-          <div className="kb-error">
+          <div className="kb-error" role="alert">
             {rejected.map((item) => <div key={item}>{item}</div>)}
           </div>
         )}
+        {!selectedKb && !basesLoading && basesError && (
+          <section className="kb-state-error" role="alert">
+            <strong>知识库列表加载失败</strong>
+            <p>{basesError}</p>
+            <button className="kb-button kb-button-primary" onClick={() => void loadBases()}>重试</button>
+          </section>
+        )}
 
         <div className="kb-layout">
-          {view === 'docs' && !selectedKb && !loading && !showCreateKb && <section className="kb-welcome">
+          {view === 'docs' && !selectedKb && !loading && !basesLoading && !basesError && !showCreateKb && <section className="kb-welcome">
             <h2>建立你的第一个知识库</h2>
             <p>创建私有知识库，上传资料。索引就绪后，用真实问题检查检索结果，再标注样本批量测评。</p>
             <button className="kb-button kb-button-primary" onClick={() => setShowCreateKb(true)}>创建私有知识库</button>
@@ -1246,6 +1273,12 @@ export function KnowledgePage() {
             )}
             {loading ? (
               <div className="kb-empty">加载中…</div>
+            ) : docsError ? (
+              <div className="kb-error-state" role="alert">
+                <strong>文档列表加载失败</strong>
+                <p>{docsError}</p>
+                <button className="kb-button" onClick={() => void refresh()}>重试</button>
+              </div>
             ) : documents.length === 0 ? (
               <div className="kb-empty">
                 {canManageSelectedKb ? '上传文档或文件夹，索引就绪后即可试检索。' : '该知识库暂无资料。'}
@@ -1283,7 +1316,7 @@ export function KnowledgePage() {
                     <span>更新于 {formatTime(detail.updated_at)}</span>
                   </div>
                   {detail.error_message && (
-                    <div className="kb-error">{detail.error_message}</div>
+                    <div className="kb-error" role="alert">{detail.error_message}</div>
                   )}
                   <div className="kb-editor-grid">
                     <label className="kb-field">
@@ -1550,12 +1583,38 @@ export function KnowledgePage() {
               <span className={runtimeInfo?.embedding_configured ? 'kb-green' : 'kb-red'}>
                 {runtimeInfo ? (runtimeInfo.embedding_configured ? '已配置' : '未配置') : ''}
               </span>
+              <span>Rerank：{runtimeInfo?.rerank_model || ragSettings.rerank_model || '—'}</span>
+              <span className={rerankUnavailable ? 'kb-warning-text' : 'kb-green'}>
+                {runtimeInfo
+                  ? rerankUnavailable
+                    ? '未配置（自动回退 RRF）'
+                    : rerankConfigured
+                      ? '已配置'
+                      : ragSettings.rerank_enabled ? '' : '已关闭'
+                  : ''}
+              </span>
               <span>模型、维度和 API Key 由环境变量管理，不在页面回显或修改</span>
             </div>
 
-            <div className="kb-settings-banner">
-              ✓ 所有检索能力默认已启用（自适应召回、父子上下文、Rerank 精排、图谱召回），开箱即用。
-              参数均为实测标定的推荐预设值，<strong>无需日常调整</strong>；只有排查具体检索问题时才需要改动，改完立即生效、可随时改回默认。
+            <div className={`kb-settings-banner${rerankUnavailable || !ragSettings.rerank_enabled ? ' kb-settings-banner-warn' : ''}`}>
+              {rerankUnavailable ? (
+                <>
+                  ⚠ Rerank 精排服务端未配置独立端点（Ollama 不支持 /rerank），检索会自动按 RRF 排序，不影响使用。
+                  向量 + 关键词混合召回、自适应召回、父子上下文默认开启；图谱召回{ragSettings.graph_enabled ? '已开启' : '默认关闭，可按需开启'}。
+                  参数为实测标定预设值，<strong>无需日常调整</strong>。
+                </>
+              ) : !ragSettings.rerank_enabled ? (
+                <>
+                  ⚠ Rerank 精排已手动关闭，检索按混合召回 + RRF 排序。其余主链路能力与推荐参数保持不变，
+                  <strong>无需日常调整</strong>。
+                </>
+              ) : (
+                <>
+                  ✓ 检索主链路已就绪：向量 + 关键词混合召回、RRF 融合、自适应召回、父子上下文
+                  {ragSettings.graph_enabled ? '、图谱召回' : ''}，Rerank 精排{rerankConfigured ? '已配置' : '按服务端配置生效'}。
+                  参数均为实测标定的推荐预设值，<strong>无需日常调整</strong>；只有排查具体检索问题时才需要改动，改完立即生效、可随时改回默认。
+                </>
+              )}
             </div>
 
             <div className="kb-settings-group">
@@ -1725,7 +1784,7 @@ export function KnowledgePage() {
           </>}
           {view === 'test' && <section className="kb-panel kb-search">
             <div className="kb-panel-title"><span>检索测试</span></div>
-            {(!readyCount || !selectedKb?.enabled) && <p className="kb-error">请先启用知识库并等待至少一份文档就绪。</p>}
+            {(!readyCount || !selectedKb?.enabled) && <p className="kb-error" role="status">请先启用知识库并等待至少一份文档就绪。</p>}
             <label className="kb-field-label">真实用户问题</label>
             <textarea
               className="kb-textarea kb-search-input"
@@ -1838,13 +1897,16 @@ export function KnowledgePage() {
                         ? searchResult.query_plan?.applied
                           ? `已完成（各查询合计 ${searchResult.pipeline.rerank_candidates} 候选，合并后 ${searchResult.chunks.length}）`
                           : `已完成（${searchResult.pipeline.rerank_candidates} 进 ${searchResult.chunks.length}）`
-                        : searchResult.pipeline.rerank_enabled ? '未完成，保留 RRF 顺序' : '未启用'}
+                        : searchResult.pipeline.rerank_enabled
+                          ? (/not configured/i.test(searchResult.pipeline.rerank_error || '') ? '未配置，保留 RRF 顺序' : '未完成，保留 RRF 顺序')
+                          : '未启用'}
                     </span>
                     {searchResult.pipeline.rerank_error && (
-                      <span className="kb-pipeline-error" title={searchResult.pipeline.rerank_error}>
-                        {/404|page not found|not found/i.test(searchResult.pipeline.rerank_error)
-                          ? '重排服务未就绪（接口 404），本次按 RRF 排序返回'
-                          : '重排暂不可用，本次按 RRF 排序返回'}
+                      <span
+                        className={/not configured|404|page not found|not found/i.test(searchResult.pipeline.rerank_error) ? 'kb-pipeline-note' : 'kb-pipeline-error'}
+                        title={searchResult.pipeline.rerank_error}
+                      >
+                        {rerankErrorText(searchResult.pipeline.rerank_error)}
                       </span>
                     )}
                   </div>
